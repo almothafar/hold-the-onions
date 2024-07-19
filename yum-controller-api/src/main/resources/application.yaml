@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: yum-controller-api
+
+  docker:
+    compose:
+      enabled: false
