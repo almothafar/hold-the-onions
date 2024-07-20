@@ -1,0 +1,7 @@
+*
+!src
+!gradle
+!build.gradle
+!gradlew
+!gradlew.bat
+!settings.gradle.json

@@ -1,0 +1,38 @@
+services:
+  gateway:
+    build: gateway
+    ports:
+      - 9000:9000
+    restart: always
+    environment:
+      API_URI: http://backend:8080
+    networks:
+      - api-gateway
+      - gateway-ui
+    depends_on:
+      - backend
+  backend:
+    build: api
+    restart: always
+    environment:
+      SPOONACULAR_API_KEY: $SPOONACULAR_API_KEY
+    networks:
+      - api-gateway
+  ui:
+    build:
+      context: ui
+    environment:
+      GATEWAY_API_URL: http://gateway:9000
+    ports:
+      - 3000:3000
+    volumes:
+      - ./ui/src:/app/src
+      - /project/node_modules
+    networks:
+      - gateway-ui
+    depends_on:
+      - gateway
+
+networks:
+  api-gateway: { }
+  gateway-ui: { }

@@ -10,11 +10,11 @@ spring:
       mvc:
         routes:
           - id: recipes-service
-            uri: http://127.0.0.1:8080
+            uri: ${API_URI:http://127.0.0.1:8080}
             predicates:
               - Path=/api/recipes/**
               - Header=Authorization, Bearer [0-9a-zA-Z-.]*
           - id: misc-service
-            uri: http://127.0.0.1:8080
+            uri: ${API_URI:http://127.0.0.1:8080}
             predicates:
               - Path=/api/jokes/**

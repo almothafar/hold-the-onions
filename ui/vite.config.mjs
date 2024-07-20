@@ -4,6 +4,9 @@ import path from 'node:path'
 import autoprefixer from 'autoprefixer'
 
 export default defineConfig(() => {
+  const env = process.env;
+  const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`;
+
   return {
     base: './',
     build: {
@@ -49,7 +52,7 @@ export default defineConfig(() => {
       host: true,
       proxy: {
         '/api': {
-          target: 'http://127.0.0.1:9000',
+          target: API_URL,
           changeOrigin: true,
         },
       },

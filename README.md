@@ -28,6 +28,35 @@ So the idea is to show a structure for this simple project, we got:
 
 ## How to Run
 
+### Prerequisites
+
+* Docker installed, I recommend using [Rancher Desktop](https://rancherdesktop.io/)
+* You have Spoonacular account created -> [Sign Up/Log In](https://spoonacular.com/food-api/console#Dashboard)
+
+Docker compose file is ready to load the whole thing, except you need to provide Spoonacular API key to environment variables before running the compose file, so the steps are:
+
+### Running the project
+
+1. Sign In to Spoonacular website, and then go to [console from profile tab](https://spoonacular.com/food-api/console#Profile)
+2. "Show API Key" and copy the API key.
+3. Set the environment variable:
+
+    **Powershell**:
+    
+    ```shell
+    $env:SPOONACULAR_API_KEY=<API_KEY>; docker compose up --build
+    ```
+    
+    **bash/zsh**:
+    ```shell
+    export SPOONACULAR_API_KEY=<API_KEY> 
+    docker-compose up
+    ```
+
+    Or any other way you prefer.
+
+4.  Once the service started, go to http://localhost:3000/
+
 ## Areas to improve
 
 ### TODO
