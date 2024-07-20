@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 @Service
 public interface RecipeService {
     /**
+     * Search for recipe by ingredient or name
+     *
      * @param query    any part of recipe name or ingredients
      * @param pageNo   the page number start from 1 for the first page
      * @param pageSize the number of items per page

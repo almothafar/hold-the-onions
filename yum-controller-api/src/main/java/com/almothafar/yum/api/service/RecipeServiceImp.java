@@ -8,7 +8,6 @@ import com.almothafar.yum.api.model.PaginatedResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -18,22 +17,15 @@ import static java.util.Objects.isNull;
 
 @Slf4j
 @Component
-public class RecipeServiceImp implements RecipeService {
-    private static final String SPOONACULAR_BASE_URL = "https://api.spoonacular.com";
-    private static final String SPOONACULAR_AUTH_HEADER = "x-api-key";
+public class RecipeServiceImp extends AbstractSpoonacularService implements RecipeService {
     private static final String SPOONACULAR_RECIPE_URL = "/recipes/complexSearch";
     private static final String SPOONACULAR_RECIPE_INFO_URL = "/recipes/{id}/information";
-
-    private final RestClient restClient;
 
     public RecipeServiceImp(
             RestClient.Builder restClientBuilder,
             @Value("${SPOONACULAR_API_KEY}") String apiKey
     ) {
-        this.restClient = restClientBuilder.baseUrl(SPOONACULAR_BASE_URL).defaultHeaders(headers -> {
-            headers.set(SPOONACULAR_AUTH_HEADER, apiKey);
-            headers.set(HttpHeaders.ACCEPT_CHARSET, "UTF-8");
-        }).build();
+        super(restClientBuilder, apiKey);
     }
 
     /**
