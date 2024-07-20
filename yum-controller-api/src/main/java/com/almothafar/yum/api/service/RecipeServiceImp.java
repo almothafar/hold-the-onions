@@ -1,8 +1,9 @@
 package com.almothafar.yum.api.service;
 
-import com.almothafar.yum.api.dto.PaginatedResponse;
+import com.almothafar.yum.api.dto.PaginatedResult;
 import com.almothafar.yum.api.dto.Recipe;
 import com.almothafar.yum.api.dto.RecipeDetails;
+import com.almothafar.yum.api.model.PaginatedResponse;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,14 +42,14 @@ public class RecipeServiceImp implements RecipeService {
     @Override
     public PaginatedResponse<Recipe> searchForRecipes(String query, int pageNo, int pageSize) {
         log.info("Retrieving recipes from {}", SPOONACULAR_RECIPE_URL);
-        final ParameterizedTypeReference<PaginatedResponse<Recipe>> typeReference = new ParameterizedTypeReference<>() {
+        final ParameterizedTypeReference<PaginatedResult<Recipe>> typeReference = new ParameterizedTypeReference<>() {
         };
 
-        final PaginatedResponse<Recipe> response = restClient.get()
+        final PaginatedResult<Recipe> response = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path(SPOONACULAR_RECIPE_URL)
                         .queryParam("query", query)
-                        .queryParam("pageNo", pageNo)
+                        .queryParam("offset", pageNo - 1) // Spoonacular start from 0 for the first page, when we start from 1
                         .queryParam("number", pageSize)
                         .build())
                 .retrieve()
@@ -58,7 +59,8 @@ public class RecipeServiceImp implements RecipeService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipes");
         }
 
-        return response;
+        int fixedPageNo = response.getPageNo() + 1; // Spoonacular start from 0 for the first page, but I want to start from 1
+        return new PaginatedResponse<>(response.getResult(), fixedPageNo, response.getPageSize(), response.getTotal());
     }
 
     /**

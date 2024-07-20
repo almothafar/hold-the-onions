@@ -1,8 +1,8 @@
 package com.almothafar.yum.api.service;
 
-import com.almothafar.yum.api.dto.PaginatedResponse;
 import com.almothafar.yum.api.dto.Recipe;
 import com.almothafar.yum.api.dto.RecipeDetails;
+import com.almothafar.yum.api.model.PaginatedResponse;
 
 import org.springframework.stereotype.Service;
 
@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 public interface RecipeService {
     /**
      * @param query    any part of recipe name or ingredients
-     * @param pageNo   the page number start from 0 for the first page
+     * @param pageNo   the page number start from 1 for the first page
      * @param pageSize the number of items per page
      * @return List of recopies that found for that query inside paginated class
      */

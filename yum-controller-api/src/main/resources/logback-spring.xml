@@ -32,7 +32,7 @@
     </appender>
 
     <!-- Custom Classes levels -->
-    <logger name="org.apache.hc.client5.http" level="DEBUG" />
+    <logger name="org.apache.hc.client5.http" level="DEBUG"/>
 
     <!-- Logging at INFO level -->
     <root level="info">
