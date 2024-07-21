@@ -17,6 +17,7 @@ import {
 import CIcon from '@coreui/icons-react'
 import { cilLockLocked, cilUser } from '@coreui/icons'
 import { fetchJoke } from 'src/services/apiService'
+import { userLogin } from 'src/services/authService'
 
 const Login = () => {
   const [username, setUsername] = useState('')
@@ -30,7 +31,9 @@ const Login = () => {
     return validPassword() && validUsername()
   }
 
-  const login = () => {
+  const login = async () => {
+    const user = await userLogin(username, password)
+    console.info('User logged-in YAY', user)
     navigate('/recipes', { replace: true })
   }
 

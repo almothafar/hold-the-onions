@@ -4,12 +4,6 @@ import AppFooter from './AppFooter'
 import AppHeader from './AppHeader'
 import AppSidebar from './AppSidebar'
 import DocsCallout from './DocsCallout'
+import RequireAuth from './RequireAuth'
 
-export {
-  AppBreadcrumb,
-  AppContent,
-  AppFooter,
-  AppHeader,
-  AppSidebar,
-  DocsCallout,
-}
+export { AppBreadcrumb, AppContent, AppFooter, AppHeader, AppSidebar, DocsCallout, RequireAuth }
