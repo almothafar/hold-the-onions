@@ -1,7 +1,6 @@
 package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.dto.PaginatedResult;
-import com.almothafar.yum.api.dto.Recipe;
 import com.almothafar.yum.api.dto.RecipeDetails;
 import com.almothafar.yum.api.model.PaginatedResponse;
 
@@ -32,17 +31,19 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
      * {@inheritDoc}
      */
     @Override
-    public PaginatedResponse<Recipe> searchForRecipes(String query, int pageNo, int pageSize) {
-        log.info("Retrieving recipes from {}", SPOONACULAR_RECIPE_URL);
-        final ParameterizedTypeReference<PaginatedResult<Recipe>> typeReference = new ParameterizedTypeReference<>() {
+    public PaginatedResponse<RecipeDetails> searchForRecipes(String query, int pageNo, int pageSize) {
+        final int offset = pageNo - 1;
+        log.info("Retrieving recipes from {}?query={}&offset={}&number={}", SPOONACULAR_RECIPE_URL, query, offset, pageSize);
+        final ParameterizedTypeReference<PaginatedResult<RecipeDetails>> typeReference = new ParameterizedTypeReference<>() {
         };
 
-        final PaginatedResult<Recipe> response = restClient.get()
+        final PaginatedResult<RecipeDetails> response = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path(SPOONACULAR_RECIPE_URL)
                         .queryParam("query", query)
-                        .queryParam("offset", pageNo - 1) // Spoonacular start from 0 for the first page, when we start from 1
+                        .queryParam("offset", offset) // Spoonacular start from 0 for the first page, when we start from 1
                         .queryParam("number", pageSize)
+                        .queryParam("addRecipeNutrition", true)
                         .build())
                 .retrieve()
                 .body(typeReference);

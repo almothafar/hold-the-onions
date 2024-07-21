@@ -35,7 +35,7 @@
     <logger name="org.apache.hc.client5.http" level="DEBUG"/>
 
     <!-- Logging at INFO level -->
-    <root level="info">
+    <root level="debug">
         <appender-ref ref="LogFile"/>
         <appender-ref ref="ConsoleOutput"/>
     </root>

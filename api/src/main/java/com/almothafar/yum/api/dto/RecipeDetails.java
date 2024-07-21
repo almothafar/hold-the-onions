@@ -2,8 +2,10 @@ package com.almothafar.yum.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@NoArgsConstructor
 public class RecipeDetails extends Recipe {
     private Integer servings;
     private Integer readyInMinutes;
@@ -15,5 +17,5 @@ public class RecipeDetails extends Recipe {
     @JsonAlias("pricePerServing")
     private Float price;
     private Nutrition nutrition;
-    private boolean glutenFree;
+    private Boolean glutenFree;
 }

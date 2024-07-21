@@ -1,6 +1,5 @@
 package com.almothafar.yum.api.controller;
 
-import com.almothafar.yum.api.dto.Recipe;
 import com.almothafar.yum.api.dto.RecipeDetails;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.service.RecipeService;
@@ -35,7 +34,7 @@ public class RecipeController {
 
     @GetMapping
     @Operation(summary = "Search for recipes by a name, getting back some recipes that contains that ingredient or name on it")
-    public PaginatedResponse<Recipe> searchForRecipes(
+    public PaginatedResponse<RecipeDetails> searchForRecipes(
             @RequestParam String query,
             @RequestParam(required = false, defaultValue = "1") @Positive(message = "Page number must be greater than 0") int pageNo,
             @RequestParam(required = false, defaultValue = "10") @Min(value = 5) @Max(value = 50) int pageSize) {
