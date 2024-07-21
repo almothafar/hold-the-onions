@@ -15,6 +15,6 @@ public class PaginatedResult<T extends BaseDTO> {
     private int pageNo;
     @JsonAlias("number")
     private int pageSize;
-    @JsonAlias("pageSize")
+    @JsonAlias("totalResults")
     private int total;
 }

@@ -70,6 +70,7 @@ const Login = () => {
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="Username"
                         autoComplete="username"
+                        minLength={6}
                         feedbackInvalid="Please provide a valid username (demo hint: it should be at least 6 characters long)."
                         required
                       />
@@ -84,6 +85,7 @@ const Login = () => {
                         type="password"
                         placeholder="Password"
                         autoComplete="current-password"
+                        minLength={6}
                         feedbackInvalid="Please provide a valid password (demo hint: it should be at least 6 characters long)."
                         required
                       />

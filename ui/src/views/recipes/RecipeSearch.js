@@ -1,72 +1,112 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
+  CButton,
   CCard,
   CCardBody,
   CCardHeader,
   CCol,
+  CForm,
   CFormInput,
-  CFormLabel,
-  CFormTextarea,
   CInputGroup,
   CInputGroupText,
   CRow,
+  CTable,
+  CTableBody,
+  CTableDataCell,
+  CTableHead,
+  CTableHeaderCell,
+  CTableRow,
 } from '@coreui/react'
 import { RequireAuth } from 'src/components'
+import { searchRecipe } from 'src/services/apiService'
 
 const RecipeList = () => {
+  const [query, setQuery] = useState('')
+  const [previousQuery, setPreviousQuery] = useState('')
+  const [rowsData, serRowsData] = useState({ result: [], total: 0, pageSize: 0, page: 1 })
+
+  const validQuery = () => !!query && query.length >= 3
+  const sameQuery = () => query.trim() === previousQuery
+
+  const searchForRecipe = async () => {
+    const response = await searchRecipe(query)
+    console.log(response)
+    serRowsData(response)
+    setPreviousQuery(query.trim())
+  }
+
+  const isValidForm = () => {
+    return validQuery() && !sameQuery()
+  }
+
   return (
     <RequireAuth>
       <CRow>
         <CCol xs={12}>
           <CCard className="mb-4">
-            <CCardHeader>
-              <strong>React Input group</strong> <small>Basic example</small>
-            </CCardHeader>
-            <CCardBody>
-              <p className="text-body-secondary small">
-                Place one add-on or button on either side of an input. You may also place one on
-                both sides of an input. Remember to place <code>&lt;CFormLabel&gt;</code>s outside
-                the input group.
-              </p>
-              <CInputGroup className="mb-3">
-                <CInputGroupText id="basic-addon1">@</CInputGroupText>
-                <CFormInput
-                  placeholder="Username"
-                  aria-label="Username"
-                  aria-describedby="basic-addon1"
-                />
-              </CInputGroup>
-              <CInputGroup className="mb-3">
-                <CFormInput
-                  placeholder="Recipient&#39;s username"
-                  aria-label="Recipient&#39;s username"
-                  aria-describedby="basic-addon2"
-                />
-                <CInputGroupText id="basic-addon2">@example.com</CInputGroupText>
-              </CInputGroup>
-              <CFormLabel htmlFor="basic-url">Your vanity URL</CFormLabel>
-              <CInputGroup className="mb-3">
-                <CInputGroupText id="basic-addon3">https://example.com/users/</CInputGroupText>
-                <CFormInput id="basic-url" aria-describedby="basic-addon3" />
-              </CInputGroup>
-              <CInputGroup className="mb-3">
-                <CInputGroupText>$</CInputGroupText>
-                <CFormInput aria-label="Amount (to the nearest dollar)" />
-                <CInputGroupText>.00</CInputGroupText>
-              </CInputGroup>
-              <CInputGroup className="mb-3">
-                <CFormInput placeholder="Username" aria-label="Username" />
-                <CInputGroupText>@</CInputGroupText>
-                <CFormInput placeholder="Server" aria-label="Server" />
-              </CInputGroup>
-              <CInputGroup>
-                <CInputGroupText>With textarea</CInputGroupText>
-                <CFormTextarea aria-label="With textarea"></CFormTextarea>
-              </CInputGroup>
-            </CCardBody>
+            <CForm onSubmit={searchForRecipe}>
+              <CCardHeader>
+                <strong>Recipe Search</strong>
+              </CCardHeader>
+              <CCardBody>
+                <p className="text-body-secondary">
+                  Please define query for recipe that you want to search for, can contains a name of
+                  recipe or ingredient
+                </p>
+
+                <CRow className="g-3">
+                  <CCol xs>
+                    <CInputGroup className="mb-3">
+                      <CInputGroupText id="basic-addon3">Query</CInputGroupText>
+                      <CFormInput
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Try search for (Honey)"
+                        feedbackInvalid="Query is required"
+                        minLength={3}
+                        required
+                      />
+                    </CInputGroup>
+                  </CCol>
+                </CRow>
+                <CRow className="g-3">
+                  <CCol xs={12}>
+                    <CButton color="primary" type="submit" disabled={!isValidForm()}>
+                      Search
+                    </CButton>
+                  </CCol>
+                </CRow>
+              </CCardBody>
+            </CForm>
           </CCard>
         </CCol>
       </CRow>
+
+      <CCard>
+        <CCardHeader>Header</CCardHeader>
+        <CCardBody>
+          <CTable striped hover>
+            <CTableHead>
+              <CTableRow>
+                <CTableHeaderCell scope="col">#</CTableHeaderCell>
+                <CTableHeaderCell scope="col">ID</CTableHeaderCell>
+                <CTableHeaderCell scope="col">Title</CTableHeaderCell>
+                <CTableHeaderCell scope="col">Image</CTableHeaderCell>
+              </CTableRow>
+            </CTableHead>
+            <CTableBody>
+              {rowsData.result.map((row, index) => (
+                <CTableRow key={row.id}>
+                  <CTableHeaderCell scope="row">{index + 1}</CTableHeaderCell>
+                  <CTableDataCell>{row.id}</CTableDataCell>
+                  <CTableDataCell>{row.title}</CTableDataCell>
+                  <CTableDataCell>{row.image}</CTableDataCell>
+                </CTableRow>
+              ))}
+            </CTableBody>
+          </CTable>
+        </CCardBody>
+      </CCard>
     </RequireAuth>
   )
 }

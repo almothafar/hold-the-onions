@@ -133,7 +133,7 @@ const AppHeader = () => {
               <div className="vr h-100 mx-2 text-body text-opacity-75"></div>
             </li>
             <CNavItem>
-              <CNavLink href="javascript:;" onClick={() => setIsLogoutModalVisible(true)}>
+              <CNavLink href="#" onClick={() => setIsLogoutModalVisible(true)}>
                 <CIcon icon={cilAccountLogout} size="lg" />
               </CNavLink>
             </CNavItem>
