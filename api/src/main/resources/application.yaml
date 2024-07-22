@@ -3,8 +3,15 @@ spring:
     name: api
 
 server:
+  forward-headers-strategy: framework
   compression:
     enabled: true
     min-response-size: 1KB
   servlet:
     context-path: "/api"
+
+api:
+  recipe:
+    search:
+      allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories
+      strictParams: true

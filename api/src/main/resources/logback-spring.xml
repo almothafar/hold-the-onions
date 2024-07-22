@@ -34,16 +34,10 @@
     <!-- Custom Classes levels -->
     <logger name="org.apache.hc.client5.http" level="DEBUG"/>
 
-    <!-- Logging at INFO level -->
-    <root level="debug">
+    <!-- Logging at DEBUG level -->
+    <root level="DEBUG">
         <appender-ref ref="LogFile"/>
         <appender-ref ref="ConsoleOutput"/>
     </root>
-
-    <!-- Logging at TRACE level -->
-    <logger name="com.log" level="trace" additivity="false">
-        <appender-ref ref="LogFile"/>
-        <appender-ref ref="ConsoleOutput"/>
-    </logger>
 
 </configuration>

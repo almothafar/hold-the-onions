@@ -9,7 +9,5 @@ import java.util.List;
 @AllArgsConstructor
 public class PaginatedResponse<T> extends BaseModel {
     private List<T> result;
-    private int pageNo;
-    private int pageSize;
-    private int total;
+    private int pageNo, pageSize, total;
 }

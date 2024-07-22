@@ -6,8 +6,6 @@ import java.util.List;
 
 @Data
 public class Nutrition extends BaseDTO {
-    private List<NutritionUnit> nutrients;
-    private List<NutritionUnit> properties;
-    private List<Ingredient> ingredients;
+    private List<NutritionUnit> nutrients, properties, ingredients;
     private NutritionUnit weight;
 }

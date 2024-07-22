@@ -3,7 +3,10 @@ package com.almothafar.yum.api.service;
 import com.almothafar.yum.api.dto.PaginatedResult;
 import com.almothafar.yum.api.dto.RecipeDetails;
 import com.almothafar.yum.api.model.PaginatedResponse;
+import com.almothafar.yum.api.model.SearchParams;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -11,14 +14,31 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriBuilder;
+
+import java.net.URI;
+import java.util.AbstractMap;
+import java.util.Map;
 
 import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 
 @Slf4j
 @Component
 public class RecipeServiceImp extends AbstractSpoonacularService implements RecipeService {
     private static final String SPOONACULAR_RECIPE_URL = "/recipes/complexSearch";
     private static final String SPOONACULAR_RECIPE_INFO_URL = "/recipes/{id}/information";
+
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    // So I have better naming for my service, these are different in Spoonacular, hence we need some kind of mapping for these names.
+    // this will be "<MyParam, SpoonacularParam>
+    private final Map<String, String> keyFixes = Map.ofEntries(
+            new AbstractMap.SimpleEntry<>("pageNo", "offset"),
+            new AbstractMap.SimpleEntry<>("pageSize", "number"),
+            new AbstractMap.SimpleEntry<>("sortBy", "sort"),
+            new AbstractMap.SimpleEntry<>("sortOrder", "sortDirection")
+    );
 
     public RecipeServiceImp(
             RestClient.Builder restClientBuilder,
@@ -31,20 +51,17 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
      * {@inheritDoc}
      */
     @Override
-    public PaginatedResponse<RecipeDetails> searchForRecipes(String query, int pageNo, int pageSize) {
-        final int offset = pageNo - 1;
-        log.info("Retrieving recipes from {}?query={}&offset={}&number={}", SPOONACULAR_RECIPE_URL, query, offset, pageSize);
+    public PaginatedResponse<RecipeDetails> searchForRecipes(SearchParams params, int pageNo, int pageSize) {
+        final int offset = pageNo - 1; // Spoonacular start from 0 for the first page, when we start from 1
+        log.info("Retrieving recipes from {}?{}&offset={}&number={}", SPOONACULAR_RECIPE_URL, params, offset, pageSize);
+
+        validateParams(params);
+
         final ParameterizedTypeReference<PaginatedResult<RecipeDetails>> typeReference = new ParameterizedTypeReference<>() {
         };
 
         final PaginatedResult<RecipeDetails> response = restClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path(SPOONACULAR_RECIPE_URL)
-                        .queryParam("query", query)
-                        .queryParam("offset", offset) // Spoonacular start from 0 for the first page, when we start from 1
-                        .queryParam("number", pageSize)
-                        .queryParam("addRecipeNutrition", true)
-                        .build())
+                .uri(uriBuilder -> buildSearchQuery(uriBuilder, params, offset, pageSize))
                 .retrieve()
                 .body(typeReference);
 
@@ -78,5 +95,37 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
         }
 
         return response;
+    }
+
+    private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
+        final UriBuilder base = uriBuilder
+                .path(SPOONACULAR_RECIPE_URL)
+                .queryParam("query", params.getQuery())
+                .queryParam("offset", offset)
+                .queryParam("number", pageSize)
+                .queryParam("addRecipeNutrition", true);
+
+        final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
+        });
+
+        paramsMap.forEach((key, value) -> {
+            if (nonNull(value)) {
+                // Why? Check my note on "keyFixes" above.
+                base.queryParam(keyFixes.getOrDefault(key, key), value);
+            }
+        });
+
+        return base.build();
+    }
+
+    private void validateParams(SearchParams params) {
+        if (isNull(params)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing search parameters");
+        }
+
+        if (isNull(params.getQuery()) || params.getQuery().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing required parameter: \"query\"");
+        }
+
     }
 }

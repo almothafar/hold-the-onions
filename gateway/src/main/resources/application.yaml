@@ -1,5 +1,6 @@
 server:
   port: 9000
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -18,3 +19,12 @@ spring:
             uri: ${API_URI:http://127.0.0.1:8080}
             predicates:
               - Path=/api/jokes/**
+          - id: swagger-service
+            uri: ${API_URI:http://127.0.0.1:8080}
+            filters:
+              - AddResponseHeader=Access-Control-Allow-Origin, *
+            metadata:
+              cors:
+                allowedOrigins: '*'
+            predicates:
+              - Path=/api/swagger-ui/**,/api/v3/api-docs/**

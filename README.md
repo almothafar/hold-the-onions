@@ -26,6 +26,16 @@ So the idea is to show a structure for this simple project, we got:
 
 ![UML](assets/uml.png)
 
+### Journey & Challenges
+
+So when I started this project, I could count some challenges that I faced, but I'll keep them in bullets:
+
+* I never worked with React before, this is my first time ever, I decided to YOLO and go to the bleeding edge the latest
+* However, for Backend, I worked with Java 8/11 and Spring 4 (not Spring boot) and Play Framework 2.8 before, but I did choose to go with Java 17 and Spring Boot 3.3.x / Spring
+  6.1.x
+* I like TypeScript more whenever possible, but when I choose a template to start UI, already spent enough time to look for something, so I decided to go with .js and live with it
+* I tried to stick with Scrum way, so I do have a lot of "better ideas".
+
 ## How to Run
 
 ### Prerequisites
@@ -41,21 +51,37 @@ Docker compose file is ready to load the whole thing, except you need to provide
 2. "Show API Key" and copy the API key.
 3. Set the environment variable:
 
-    **Powershell**:
-    
+   **Powershell**:
+
     ```shell
     $env:SPOONACULAR_API_KEY=<API_KEY>; docker compose up --build
     ```
-    
-    **bash/zsh**:
+
+   **bash/zsh**:
     ```shell
     export SPOONACULAR_API_KEY=<API_KEY> 
     docker-compose up
     ```
 
-    Or any other way you prefer.
+   Or any other way you prefer.
 
-4.  Once the service started, go to http://localhost:3000/
+4. Once the service started, go to http://localhost:3000/
+
+## Run API
+
+For API doc, once you start API, please go to Swagger Page http://localhost:9000/api/swagger-ui/index.html you can change the port to `8080` if you start API standalone if you are
+not using docker compose.
+
+**Note**: make sure you "Authorize" first, since currently auth service is not implemented, any random text will work, but header itself is required
+
+![swagger_auth.png](assets/swagger_auth.png)
+
+Or you can run using Postman
+
+```shell
+curl --location 'http://localhost:9000/api/recipes?query=tea&pageNo=1&sortBy=calories&sortOrder=asc&excludeIngredients=coffee' \
+--header 'Authorization: Bearer randomtext'
+```
 
 ## Areas to improve
 
@@ -67,6 +93,8 @@ Nice to have if there is a time
     * An actual security service, it can be seperated Auth Server or Inside gateway project itself, I have "gateway" just for the sake of showing a structure and making the idea
       more clear
     * In the gateway we need to validate user
+    * Some notes added about possible enhancements
+    * More tests
 * **UI**:
     * If the user is not logged in for example, it should be logged out to log in, and we need a logout logic too
     * Error handler for server side errors
