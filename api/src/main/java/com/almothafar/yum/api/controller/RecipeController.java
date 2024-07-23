@@ -1,6 +1,7 @@
 package com.almothafar.yum.api.controller;
 
-import com.almothafar.yum.api.dto.RecipeDetails;
+import com.almothafar.yum.api.dto.IngredientDTO;
+import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 import com.almothafar.yum.api.service.RecipeService;
@@ -26,10 +27,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.toSet;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
@@ -54,13 +58,13 @@ public class RecipeController {
             @Value("${api.recipe.search.strictParams}") boolean strictParams
     ) {
         this.recipeService = recipeService;
-        this.allowedParams = Set.of(allowedParams);
+        this.allowedParams = new TreeSet<>(Set.of(allowedParams));
         this.strictParams = strictParams;
     }
 
     @GetMapping(produces = APPLICATION_JSON_VALUE)
     @Operation(summary = "Search for recipes by a name, getting back some recipes that contains that ingredient or name on it")
-    public PaginatedResponse<RecipeDetails> searchForRecipes(
+    public PaginatedResponse<RecipeDetailsDTO> searchForRecipes(
             @RequestParam String query,
             @RequestParam(required = false, defaultValue = "1") @Positive(message = "Page number must be greater than 0") int pageNo,
             @RequestParam(required = false, defaultValue = "10") @Min(value = 5) @Max(value = 50) int pageSize,
@@ -75,8 +79,14 @@ public class RecipeController {
 
     @GetMapping(value = "/{id}", produces = APPLICATION_JSON_VALUE)
     @Operation(summary = "Get specific recipe details")
-    public RecipeDetails retrieveRecipeDetails(@PathVariable int id) {
-        return recipeService.recipeDetails(id);
+    public RecipeDetailsDTO retrieveRecipeDetails(@PathVariable int id, @RequestParam(required = false) Set<String> excludeIngredients) {
+        final RecipeDetailsDTO recipeDetails = recipeService.recipeDetails(id);
+
+        if (nonNull(excludeIngredients) && !excludeIngredients.isEmpty()) {
+            return getFilteredRecipeDetails(recipeDetails, excludeIngredients);
+        }
+
+        return recipeDetails;
     }
 
     /**
@@ -116,5 +126,16 @@ public class RecipeController {
             log.error("Can't parse search parameters: {}", options, ex);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Parameter values");
         }
+    }
+
+    private RecipeDetailsDTO getFilteredRecipeDetails(RecipeDetailsDTO recipeDetails, Set<String> excludeIngredients) {
+        log.info("Excluding ingredients {} from: {}:{}", excludeIngredients, recipeDetails.getId(), recipeDetails.getTitle());
+
+        final Set<String> normalizedExcludeList = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
+
+        final List<IngredientDTO> filteredIngredients = recipeDetails.getNutrition().getIngredients().stream().parallel().filter(ingredient -> !normalizedExcludeList.contains(ingredient.getName().toLowerCase())).toList();
+        recipeDetails.getNutrition().setIngredients(filteredIngredients);
+
+        return recipeDetails;
     }
 }

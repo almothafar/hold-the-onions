@@ -8,7 +8,7 @@ import java.util.List;
 
 @Data
 @NoArgsConstructor
-public class PaginatedResult<T extends BaseDTO> {
+public class PaginatedResultDTO<T extends BaseDTO> {
     @JsonAlias("results")
     private List<T> result;
     @JsonAlias("offset")

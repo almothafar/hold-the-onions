@@ -1,0 +1,17 @@
+package com.almothafar.yum.api.dto;
+
+import org.junit.jupiter.api.Test;
+
+import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class RecipeDetailsDTOUnitTest {
+
+    @Test
+    void testTransitiveProperties() {
+        final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe");
+
+        assertThat(recipeDetailsDTO.getCalories()).isEqualTo(144.75);
+        assertThat(recipeDetailsDTO.getCalculatedCalories()).isEqualTo(5.42); // 0.32F + 5.1F
+    }
+}

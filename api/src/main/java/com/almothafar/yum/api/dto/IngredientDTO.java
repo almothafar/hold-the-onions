@@ -1,14 +1,13 @@
 package com.almothafar.yum.api.dto;
 
 import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
+import java.util.List;
+
 @Data
-@NoArgsConstructor
 @Accessors(chain = true)
-public class Recipe extends BaseDTO {
+public class IngredientDTO extends NutritionUnitDTO {
     private int id;
-    private String title;
-    private String image;
+    private List<NutritionUnitDTO> nutrients;
 }

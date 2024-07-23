@@ -1,7 +1,7 @@
 package com.almothafar.yum.api.service;
 
-import com.almothafar.yum.api.dto.PaginatedResult;
-import com.almothafar.yum.api.dto.RecipeDetails;
+import com.almothafar.yum.api.dto.PaginatedResultDTO;
+import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 
@@ -26,7 +26,7 @@ import static java.util.Objects.nonNull;
 @Slf4j
 @Component
 public class RecipeServiceImp extends AbstractSpoonacularService implements RecipeService {
-    private static final String SPOONACULAR_RECIPE_URL = "/recipes/complexSearch";
+    private static final String SPOONACULAR_SEARCH_RECIPE_URL = "/recipes/complexSearch";
     private static final String SPOONACULAR_RECIPE_INFO_URL = "/recipes/{id}/information";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -51,17 +51,17 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
      * {@inheritDoc}
      */
     @Override
-    public PaginatedResponse<RecipeDetails> searchForRecipes(SearchParams params, int pageNo, int pageSize) {
+    public PaginatedResponse<RecipeDetailsDTO> searchForRecipes(SearchParams params, int pageNo, int pageSize) {
         final int offset = pageNo - 1; // Spoonacular start from 0 for the first page, when we start from 1
-        log.info("Retrieving recipes from {}?{}&offset={}&number={}", SPOONACULAR_RECIPE_URL, params, offset, pageSize);
+        log.info("Retrieving recipes from {}?{}", SPOONACULAR_SEARCH_RECIPE_URL, params);
 
         validateParams(params);
 
-        final ParameterizedTypeReference<PaginatedResult<RecipeDetails>> typeReference = new ParameterizedTypeReference<>() {
+        final ParameterizedTypeReference<PaginatedResultDTO<RecipeDetailsDTO>> typeReference = new ParameterizedTypeReference<>() {
         };
 
-        final PaginatedResult<RecipeDetails> response = restClient.get()
-                .uri(uriBuilder -> buildSearchQuery(uriBuilder, params, offset, pageSize))
+        final PaginatedResultDTO<RecipeDetailsDTO> response = restClient.get()
+                .uri(uriBuilder -> buildSearchQuery(uriBuilder.path(SPOONACULAR_SEARCH_RECIPE_URL), params, offset, pageSize))
                 .retrieve()
                 .body(typeReference);
 
@@ -77,12 +77,12 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
      * {@inheritDoc}
      */
     @Override
-    public RecipeDetails recipeDetails(int id) {
-        log.info("Retrieving recipe information for ID {} from {}", id, SPOONACULAR_RECIPE_URL);
-        final ParameterizedTypeReference<RecipeDetails> typeReference = new ParameterizedTypeReference<>() {
+    public RecipeDetailsDTO recipeDetails(int id) {
+        log.info("Retrieving recipe information for ID {} from {}", id, SPOONACULAR_RECIPE_INFO_URL);
+        final ParameterizedTypeReference<RecipeDetailsDTO> typeReference = new ParameterizedTypeReference<>() {
         };
 
-        final RecipeDetails response = restClient.get().uri(uriBuilder ->
+        final RecipeDetailsDTO response = restClient.get().uri(uriBuilder ->
                         uriBuilder.path(SPOONACULAR_RECIPE_INFO_URL)
                                 .queryParam("includeNutrition", true)
                                 .queryParam("addWinePairing", false)
@@ -99,7 +99,6 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
 
     private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
         final UriBuilder base = uriBuilder
-                .path(SPOONACULAR_RECIPE_URL)
                 .queryParam("query", params.getQuery())
                 .queryParam("offset", offset)
                 .queryParam("number", pageSize)
