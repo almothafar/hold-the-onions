@@ -37,7 +37,8 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             new AbstractMap.SimpleEntry<>("pageNo", "offset"),
             new AbstractMap.SimpleEntry<>("pageSize", "number"),
             new AbstractMap.SimpleEntry<>("sortBy", "sort"),
-            new AbstractMap.SimpleEntry<>("sortOrder", "sortDirection")
+            new AbstractMap.SimpleEntry<>("sortOrder", "sortDirection"),
+            new AbstractMap.SimpleEntry<>("mealType", "type")
     );
 
     public RecipeServiceImp(

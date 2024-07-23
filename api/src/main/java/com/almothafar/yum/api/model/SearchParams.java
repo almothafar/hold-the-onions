@@ -18,6 +18,7 @@ public class SearchParams extends BaseModel {
     @JsonDeserialize(using = StringToSetDeserializer.class)
     private Set<String> excludeIngredients, includeIngredients;
     private Integer minCalories, maxCalories;
+    private MealType mealType;
 
     @Override
     public String toString() {
@@ -28,7 +29,8 @@ public class SearchParams extends BaseModel {
                 "includeIngredients=" + includeIngredients,
                 "excludeIngredients=" + excludeIngredients,
                 "minCalories=" + minCalories,
-                "maxCalories=" + maxCalories
+                "maxCalories=" + maxCalories,
+                "mealType=" + mealType
         );
     }
 }

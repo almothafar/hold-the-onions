@@ -9,8 +9,21 @@ appealingly displays recipes.
 
 There should be two main features of this application:
 
+### UI
+
 * **Search Recipes**
 * **Display information about the recipe**
+
+### API Only
+
+* **Get recipe details with ability to exclude ingredient and calculate calories**
+    * Please note that this will still get all details, but you will find calculated calories in `calculatedCalories` property, in case you want to exclude ingredient, send
+      ingredient you want to exclude as comma seperated under query param `excludeIngredients`
+    * An example for a request
+  ```shell
+  curl --location 'http://localhost:8080/api/recipes/641644?excludeIngredients=brown%20sugar%2Cvanilla%20essence' \
+  --header 'Authorization: Bearer randomtext'
+  ```
 
 ### Structure
 
@@ -26,6 +39,8 @@ So the idea is to show a structure for this simple project, we got:
 
 ![UML](assets/uml.png)
 
+_**Note**: this might not so accurate, I did it on fly using text tool and GUI tool, I would improve it if this is required by assigment_
+
 ### Journey & Challenges
 
 So when I started this project, I could count some challenges that I faced, but I'll keep them in bullets:
@@ -34,7 +49,8 @@ So when I started this project, I could count some challenges that I faced, but 
 * However, for Backend, I worked with Java 8/11 and Spring 4 (not Spring boot) and Play Framework 2.8 before, but I did choose to go with Java 17 and Spring Boot 3.3.x / Spring
   6.1.x
 * I like TypeScript more whenever possible, but when I choose a template to start UI, already spent enough time to look for something, so I decided to go with .js and live with it
-* I tried to stick with Scrum way, so I do have a lot of "better ideas".
+* Also, the more I work with CoreUI, the more I regret choosing it, I mean I saved a lot of time, but this theme is awful, I would choose some Material UI if I had to choose again
+* I tried to stick with Scrum way, so I do have a lot of "better ideas", but maybe out of scoop.
 
 ## How to Run
 
@@ -66,6 +82,7 @@ Docker compose file is ready to load the whole thing, except you need to provide
    Or any other way you prefer.
 
 4. Once the service started, go to http://localhost:3000/
+5. The login page is just "mock" and fake, "hover on "Forgot Password" for a hint
 
 ## Run API
 
@@ -99,6 +116,7 @@ Nice to have if there is a time
     * If the user is not logged in for example, it should be logged out to log in, and we need a logout logic too
     * Error handler for server side errors
     * Dockerfile to use nginx instead of `vite preview`
+    * Better numeric component for min/max calories
 
 ### Refactors and Improvements
 

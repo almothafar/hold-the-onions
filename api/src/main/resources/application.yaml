@@ -13,5 +13,5 @@ server:
 api:
   recipe:
     search:
-      allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories
+      allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories,mealType
       strictParams: true

@@ -30,12 +30,9 @@ export const fetchJoke = async () => {
 }
 
 export const searchRecipe = async (query, args = {}) => {
-  const pageSize = args.pageSize
-  const pageNo = args.pageNo
-
   try {
     const response = await apiService.get(SEARCH_RECIPE_URL, {
-      params: { query, pageSize, pageNo },
+      params: { query, ...args },
       headers: headers(),
     })
     return response.data

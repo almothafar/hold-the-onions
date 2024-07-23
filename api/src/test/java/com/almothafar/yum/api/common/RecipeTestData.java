@@ -5,25 +5,27 @@ import com.almothafar.yum.api.dto.NutritionDTO;
 import com.almothafar.yum.api.dto.NutritionUnitDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public class RecipeTestData {
     public static RecipeDetailsDTO getSingleSample(int id, String title) {
-        final NutritionUnitDTO calories = new NutritionUnitDTO().setName("Calories").setAmount(144.75).setUnit("kcal").setPercentOfDailyNeeds(7.24F);
-        final NutritionUnitDTO sugar = new NutritionUnitDTO().setName("Sugar").setAmount(22.91).setUnit("g").setPercentOfDailyNeeds(25.46F);
-        final NutritionUnitDTO fat = new NutritionUnitDTO().setName("Fat").setAmount(0.23).setUnit("g").setPercentOfDailyNeeds(0.35F);
 
-        final NutritionUnitDTO flourCalories = new NutritionUnitDTO().setName("Calories").setAmount(5.1).setUnit("kcal");
-        final NutritionUnitDTO flourFat = new NutritionUnitDTO().setName("Fat").setAmount(0.04).setUnit("g");
-        final IngredientDTO flour = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(flourCalories, flourFat)).setName("flour").setAmount(0.1).setUnit("cups");
+        final NutritionUnitDTO calories = new NutritionUnitDTO().setName("Calories").setAmount(BigDecimal.valueOf(144.75)).setUnit("kcal").setPercentOfDailyNeeds(BigDecimal.valueOf(7.24F));
+        final NutritionUnitDTO sugar = new NutritionUnitDTO().setName("Sugar").setAmount(BigDecimal.valueOf(22.91)).setUnit("g").setPercentOfDailyNeeds(BigDecimal.valueOf(25.46F));
+        final NutritionUnitDTO fat = new NutritionUnitDTO().setName("Fat").setAmount(BigDecimal.valueOf(0.23)).setUnit("g").setPercentOfDailyNeeds(BigDecimal.valueOf(0.35F));
 
-        final NutritionUnitDTO saltCalories = new NutritionUnitDTO().setName("Calories").setAmount(0.0).setUnit("kcal");
-        final NutritionUnitDTO saltFat = new NutritionUnitDTO().setName("Fat").setAmount(0.0).setUnit("g");
-        final IngredientDTO salt = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(saltCalories, saltFat)).setName("salt").setAmount(0.5).setUnit("tsp");
+        final NutritionUnitDTO flourCalories = new NutritionUnitDTO().setName("Calories").setAmount(BigDecimal.valueOf(5.1)).setUnit("kcal");
+        final NutritionUnitDTO flourFat = new NutritionUnitDTO().setName("Fat").setAmount(BigDecimal.valueOf(0.04)).setUnit("g");
+        final IngredientDTO flour = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(flourCalories, flourFat)).setName("flour").setAmount(BigDecimal.valueOf(0.1)).setUnit("cups");
 
-        final NutritionUnitDTO cinnamonCalories = new NutritionUnitDTO().setName("Calories").setAmount(0.32).setUnit("kcal");
-        final NutritionUnitDTO cinnamonFat = new NutritionUnitDTO().setName("Fat").setAmount(0.0).setUnit("g");
-        final IngredientDTO cinnamon = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(cinnamonCalories, cinnamonFat)).setName("cinnamon").setAmount(0.5).setUnit("tsp");
+        final NutritionUnitDTO saltCalories = new NutritionUnitDTO().setName("Calories").setAmount(BigDecimal.ZERO).setUnit("kcal");
+        final NutritionUnitDTO saltFat = new NutritionUnitDTO().setName("Fat").setAmount(BigDecimal.ZERO).setUnit("g");
+        final IngredientDTO salt = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(saltCalories, saltFat)).setName("salt").setAmount(BigDecimal.valueOf(0.5)).setUnit("tsp");
+
+        final NutritionUnitDTO cinnamonCalories = new NutritionUnitDTO().setName("Calories").setAmount(BigDecimal.valueOf(0.32)).setUnit("kcal");
+        final NutritionUnitDTO cinnamonFat = new NutritionUnitDTO().setName("Fat").setAmount(BigDecimal.ZERO).setUnit("g");
+        final IngredientDTO cinnamon = (IngredientDTO) new IngredientDTO().setId(20080).setNutrients(List.of(cinnamonCalories, cinnamonFat)).setName("cinnamon").setAmount(BigDecimal.valueOf(0.5)).setUnit("tsp");
 
         final NutritionDTO nutritionDTO = new NutritionDTO().setNutrients(List.of(calories, sugar, fat)).setIngredients(List.of(flour, salt, cinnamon));
 
