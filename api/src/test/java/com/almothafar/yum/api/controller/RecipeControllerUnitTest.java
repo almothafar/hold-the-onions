@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -182,8 +183,8 @@ class RecipeControllerUnitTest {
         assertThat(recipeController.retrieveRecipeDetails(1, excludeIngredients))
                 .as(description)
                 .isNotNull()
-                .satisfies(recipeDetails -> assertThat(recipeDetails.getCalories()).isEqualTo(expectedCalories))
-                .satisfies(recipeDetails -> assertThat(recipeDetails.getCalculatedCalories()).isEqualTo(expectedCalculatedCalories));
+                .satisfies(recipeDetails -> assertThat(recipeDetails.getCalories()).isEqualTo(BigDecimal.valueOf(expectedCalories)))
+                .satisfies(recipeDetails -> assertThat(recipeDetails.getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(expectedCalculatedCalories)));
 
     }
 
