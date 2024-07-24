@@ -234,11 +234,7 @@ const RecipeList = () => {
             {havingResult() ? (
               rowsData.result.map((row) => (
                 <CCol key={row.id} xs>
-                  <RecipeSearchCard
-                    title={row.title}
-                    imgSrc={row.image}
-                    model={row}
-                  ></RecipeSearchCard>
+                  <RecipeSearchCard model={row}></RecipeSearchCard>
                 </CCol>
               ))
             ) : (

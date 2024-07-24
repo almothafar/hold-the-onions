@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   CButton,
   CCard,
@@ -6,6 +6,11 @@ import {
   CCardFooter,
   CCardImage,
   CCardTitle,
+  CCloseButton,
+  COffcanvas,
+  COffcanvasBody,
+  COffcanvasHeader,
+  COffcanvasTitle,
   CProgress,
   CProgressBar,
   CTable,
@@ -13,11 +18,18 @@ import {
   CTableDataCell,
   CTableHeaderCell,
   CTableRow,
+  CTooltip,
 } from '@coreui/react'
-import PropTypes from 'prop-types'
+import CIcon from '@coreui/icons-react'
+import { cilInfo } from '@coreui/icons'
+import RecipeDetails from 'src/views/recipes/RecipeDetails'
+import RecipeModel from 'src/views/recipes/RecipeModel'
+import NoImageSrc from 'src/assets/recipe-no-image.png'
 
 const RecipeSearchCard = (props) => {
-  const { imgSrc, title, model, ...rest } = props
+  const [visibleDetails, setVisibleDetails] = useState(false)
+  const [imageError, setImageError] = useState(false)
+  const { model, ...rest } = props
   const ratingColor = (rating) => {
     if (rating <= 25) {
       return 'danger'
@@ -32,10 +44,14 @@ const RecipeSearchCard = (props) => {
 
   return (
     <CCard>
-      <CCardImage orientation="top" src={imgSrc} />
+      {imageError ? (
+        <CCardImage orientation="top" src={NoImageSrc} />
+      ) : (
+        <CCardImage orientation="top" src={model.image} onError={() => setImageError(true)} />
+      )}
       <CCardBody className="pb-0">
         <CCardTitle className="text-truncate-2" style={{ height: '2lh' }} as="h6">
-          {title}
+          {model.title}
         </CCardTitle>
       </CCardBody>
       <CTable className="mb-0">
@@ -50,36 +66,62 @@ const RecipeSearchCard = (props) => {
             <CTableDataCell>kcal</CTableDataCell>
           </CTableRow>
           <CTableRow>
+            <CTableHeaderCell scope="row">
+              <span className="me-1">Calculated</span>
+              <CTooltip content="Calculated Calories: per assigmnent should show calories summing calories from ingredients">
+                <CIcon icon={cilInfo} className="text-info" />
+              </CTooltip>
+            </CTableHeaderCell>
+            <CTableDataCell>{model.calculatedCalories}</CTableDataCell>
+            <CTableDataCell>kcal</CTableDataCell>
+          </CTableRow>
+          <CTableRow>
             <CTableHeaderCell scope="row">Rating</CTableHeaderCell>
             <CTableDataCell colSpan={2}>
-              {model.rating > 0 ? (
-                <CProgress color={ratingColor(model.rating)} value={model.rating}>
+              {model.rating > 5 ? (
+                <CProgress
+                  color={ratingColor(model.rating)}
+                  value={model.rating}
+                  progressBarClassName="overflow-visible"
+                >
                   <CProgressBar>{Math.round(model.rating)}%</CProgressBar>
                 </CProgress>
               ) : (
-                'N/A'
+                '---'
               )}
             </CTableDataCell>
           </CTableRow>
         </CTableBody>
       </CTable>
       <CCardFooter className="d-grid">
-        <CButton color="primary" variant="ghost" className="fw-medium">
+        <CButton
+          color="primary"
+          variant="ghost"
+          className="fw-medium"
+          onClick={() => setVisibleDetails(true)}
+        >
           Recipe Details
         </CButton>
+        <COffcanvas
+          placement="start"
+          visible={visibleDetails}
+          onHide={() => setVisibleDetails(false)}
+        >
+          <COffcanvasHeader>
+            <COffcanvasTitle>Recipe Details</COffcanvasTitle>
+            <CCloseButton className="text-reset" onClick={() => setVisibleDetails(false)} />
+          </COffcanvasHeader>
+          <COffcanvasBody>
+            <RecipeDetails model={model}></RecipeDetails>
+          </COffcanvasBody>
+        </COffcanvas>{' '}
       </CCardFooter>
     </CCard>
   )
 }
 
 RecipeSearchCard.propTypes = {
-  imgSrc: PropTypes.string,
-  title: PropTypes.string,
-  model: PropTypes.shape({
-    id: PropTypes.number,
-    calories: PropTypes.number,
-    rating: PropTypes.number,
-  }),
+  model: RecipeModel,
 }
 
 export default RecipeSearchCard
