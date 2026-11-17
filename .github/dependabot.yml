@@ -76,9 +76,9 @@ updates:
       day: saturday
       time: "06:00"
       timezone: Etc/UTC
+    # Docker tags aren't semver to Dependabot, so only default-days is allowed here.
     cooldown:
       default-days: 5
-      semver-major-days: 14
     labels: [ dependencies, "area: infra" ]
     commit-message:
       prefix: build
