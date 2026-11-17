@@ -6,7 +6,6 @@ import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 import com.almothafar.yum.api.service.RecipeService;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
@@ -26,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -122,7 +123,7 @@ public class RecipeController {
     private SearchParams getSearchOptions(Map<String, String> options) {
         try {
             return mapper.convertValue(options, SearchParams.class);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | JacksonException ex) { // Jackson 3 throws JacksonException for bad values instead of wrapping it
             log.error("Can't parse search parameters: {}", options, ex);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Parameter values");
         }

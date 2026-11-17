@@ -1,4 +1,4 @@
-FROM gradle:8.9.0-jdk17-alpine as build-api
+FROM gradle:9.9.1-jdk25-alpine AS build-api
 
 WORKDIR /api
 
@@ -6,7 +6,7 @@ COPY . .
 
 RUN gradle bootJar
 
-FROM amazoncorretto:17
+FROM amazoncorretto:25
 
 WORKDIR /api
 COPY --from=build-api /api/build/libs/*.jar /api/app.jar

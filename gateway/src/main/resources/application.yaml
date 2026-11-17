@@ -8,23 +8,24 @@ spring:
 
   cloud:
     gateway:
-      mvc:
-        routes:
-          - id: recipes-service
-            uri: ${API_URI:http://127.0.0.1:8080}
-            predicates:
-              - Path=/api/recipes/**
-              - Header=Authorization, Bearer [0-9a-zA-Z-.]*
-          - id: misc-service
-            uri: ${API_URI:http://127.0.0.1:8080}
-            predicates:
-              - Path=/api/jokes/**
-          - id: swagger-service
-            uri: ${API_URI:http://127.0.0.1:8080}
-            filters:
-              - AddResponseHeader=Access-Control-Allow-Origin, *
-            metadata:
-              cors:
-                allowedOrigins: '*'
-            predicates:
-              - Path=/api/swagger-ui/**,/api/v3/api-docs/**
+      server:
+        webmvc:
+          routes:
+            - id: recipes-service
+              uri: ${API_URI:http://127.0.0.1:8080}
+              predicates:
+                - Path=/api/recipes/**
+                - Header=Authorization, Bearer [0-9a-zA-Z-.]*
+            - id: misc-service
+              uri: ${API_URI:http://127.0.0.1:8080}
+              predicates:
+                - Path=/api/jokes/**
+            - id: swagger-service
+              uri: ${API_URI:http://127.0.0.1:8080}
+              filters:
+                - AddResponseHeader=Access-Control-Allow-Origin, *
+              metadata:
+                cors:
+                  allowedOrigins: '*'
+              predicates:
+                - Path=/api/swagger-ui/**,/api/v3/api-docs/**

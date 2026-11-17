@@ -28,7 +28,7 @@ class RecipeServiceImpUnitTest {
 
     @BeforeEach
     void setup() {
-        when(restClientBuilder.baseUrl(any())).thenReturn(restClientBuilder);
+        when(restClientBuilder.baseUrl(any(String.class))).thenReturn(restClientBuilder);
         when(restClientBuilder.defaultHeaders(any())).thenReturn(restClientBuilder);
         when(restClientBuilder.build()).thenReturn(restClient);
         recipeService = new RecipeServiceImp(restClientBuilder, "MOCK-API-KEY");

@@ -1,12 +1,12 @@
 package com.almothafar.yum.api.service;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.node.ObjectNode;
 
 import static java.util.Objects.isNull;
 
@@ -38,6 +38,6 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve a joke! what a joke!");
         }
 
-        return response.get("text").asText("No joke for today :(");
+        return response.get("text").asString("No joke for today :(");
     }
 }

@@ -1,4 +1,4 @@
-FROM gradle:8.9.0-jdk17-alpine as build-gateway
+FROM gradle:9.9.1-jdk25-alpine AS build-gateway
 
 WORKDIR /gateway
 
@@ -6,7 +6,7 @@ COPY . .
 
 RUN gradle bootJar
 
-FROM amazoncorretto:17
+FROM amazoncorretto:25
 
 WORKDIR /gateway
 COPY --from=build-gateway /gateway/build/libs/*.jar /gateway/app.jar
