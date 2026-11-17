@@ -1,0 +1,76 @@
+# YUM Controller
+
+Recipe search on top of the Spoonacular food API. This glossary pins down the terms the code, the API and the UI use, so they don't drift. Where our name differs from Spoonacular's, both are given, because the translation between them is where bugs live.
+
+## Language
+
+**Recipe**:
+A Spoonacular recipe, identified by its Spoonacular id. Search results and recipe details are both recipes; details carry more fields.
+_Avoid_: meal, dish.
+
+**Recipe search**:
+`GET /api/recipes`: finds recipes matching a query and optional search options, one page at a time. Backed by Spoonacular's `complexSearch` with nutrition included.
+
+**Query**:
+The free text a recipe search matches against recipe names and ingredients. Required.
+_Avoid_: keyword, term.
+
+**Search options**:
+The optional filters on a recipe search: include ingredients, exclude ingredients, min/max calories, meal type, plus sort field and order. Only the names listed in `api.recipe.search.allowedParams` are accepted; with `strictParams` on, any other parameter is a 400.
+_Avoid_: filters, extra params.
+
+**Page number** (`pageNo`):
+The 1-based page of results in our API. Spoonacular has no page number; it takes an `offset`, the number of results to skip, which `RecipeServiceImp` derives from the page number and page size.
+_Avoid_: offset (Spoonacular's term), page index.
+
+**Page size** (`pageSize`):
+How many recipes one page holds, 5 to 50. Spoonacular calls it `number`.
+_Avoid_: limit, count.
+
+**Recipe details**:
+`GET /api/recipes/{id}`: one recipe with its full nutrition. Accepts excluded ingredients (see below).
+
+**Nutrition**:
+A recipe's nutrients, properties, ingredients and weight, as Spoonacular reports them.
+
+**Nutrient**:
+A named amount with a unit and, where known, a percentage of daily needs, such as Calories, Fat or Sugar. Modelled by `NutritionUnitDTO`, which also models ingredient amounts and weight.
+
+**Ingredient**:
+One item of a recipe, with its amount, unit and its own nutrients.
+
+**Calories**:
+The recipe's calories as Spoonacular reports them: the `Calories` entry among the recipe's nutrients.
+_Avoid_: total calories, kcal (that is the unit).
+
+**Calculated calories**:
+Calories we compute by adding up the `Calories` nutrient of each of the recipe's ingredients, after any excluded ingredients have been removed. It is not a Spoonacular value and need not match calories.
+_Avoid_: adjusted calories, net calories, real calories.
+
+**Excluded ingredients**:
+Two meanings, one name. In a recipe search, they are passed to Spoonacular so recipes containing them are left out. In recipe details, they are removed from that recipe's ingredient list before calculated calories are computed; the recipe itself is still returned. Matching is case-insensitive.
+
+**Meal type**:
+The kind of dish to search for (main course, dessert, drink, …), the `MealType` enum. Spoonacular's parameter is `type`.
+_Avoid_: category, dish type.
+
+**Rating**:
+Spoonacular's recipe score (`spoonacularScore`), shown in the UI as a percentage.
+_Avoid_: stars, likes.
+
+**Price**:
+Spoonacular's price per serving (`pricePerServing`), passed through unchanged.
+
+**Gateway**:
+The entry point on `:9000`. It routes `/api/**` to the api and decides which routes need a bearer token. It does not validate tokens yet.
+_Avoid_: proxy, API gateway service.
+
+**Spoonacular**:
+The third-party food API behind every recipe. Quota-limited per key; the key comes from `SPOONACULAR_API_KEY` and never leaves the api.
+
+**Mock login**:
+The UI's login page. It checks nothing on a server: any username and password of six or more characters is accepted and kept in `localStorage`.
+_Avoid_: authentication, sign-in (until there is real authentication).
+
+**Joke**:
+A random food joke from Spoonacular (`GET /api/jokes/random`), shown on the login page. Not behind the bearer-token route.
