@@ -1,0 +1,104 @@
+# YUM Controller — agent guide
+
+Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api/docs) API, built as a full-stack assignment: a Spring Boot API behind a Spring Cloud gateway, with a React UI. This file is the rulebook for anyone changing the repo, human or agent. Nothing in it is tool-specific.
+
+A request travels **UI → gateway → api → Spoonacular**. In development the Vite server proxies `/api` to the gateway on `:9000`. The gateway decides which routes need a bearer token and forwards to the api on `:8080` (servlet context `/api`), which calls Spoonacular with the key from `SPOONACULAR_API_KEY`.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `api/` | Spring Boot 4.1, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (Spoonacular calls), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
+| `gateway/` | Spring Cloud Gateway Server WebMVC, its own wrapper. Routing and the bearer-token predicate live in `application.yaml`; there is almost no Java. |
+| `ui/` | React 19, React Router 8, Vite 8, CoreUI 5. API calls in `src/services/`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
+| `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY` in the environment. |
+| `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
+
+The two Gradle builds are independent: run Gradle from inside `api/` or `gateway/`, never from the root.
+
+## Commands
+
+```bash
+# api/ or gateway/
+./gradlew build                  # compile + tests
+./gradlew bootRun                # api on :8080 (set SPOONACULAR_API_KEY), gateway on :9000
+
+# ui/
+npm ci
+npm run lint
+npm run build
+npm start                        # dev server on :3000, proxies /api to GATEWAY_API_URL (default http://127.0.0.1:9000)
+
+# everything
+SPOONACULAR_API_KEY=<key> docker compose up --build    # UI on :3000, gateway on :9000
+```
+
+Swagger UI: `http://localhost:8080/api/swagger-ui/index.html` (or `:9000` through the gateway). Protected routes need `Authorization: Bearer <anything>`, because authentication is still a mock.
+
+## Verification gate
+
+Before opening a PR, for every part you touched:
+
+- **api / gateway**: `./gradlew build` passes.
+- **ui**: `npm run lint` shows 0 errors and `npm run build` passes.
+- **Dependency or build changes**: verify from a clean state (`./gradlew clean build`; `rm -rf node_modules && npm ci`), not on top of an old install.
+
+Say in the PR what you ran and what you did not: "not tried against a live Spoonacular key" and "not opened in a browser" are useful to a reviewer, and silence reads as a claim that everything was checked. Tests never call Spoonacular. CI has no key, and the free quota is small.
+
+## Java (api, gateway)
+
+- **Modern Java 25** where it helps: records for plain carriers, switch expressions, pattern matching. Existing DTOs use Lombok `@Data` with chained setters (`lombok.config`); follow that inside those classes.
+- **Logging** through Lombok `@Slf4j` with slf4j placeholders, `log.info("Excluding {} from {}", a, b)`, never string concatenation. Never log the Spoonacular key or a full outgoing header set.
+- **`final` on local variables, not on parameters.** Use `isNull`/`nonNull` static imports, as the code already does.
+- **Formatting**: lines up to 160 characters, and do not wrap what fits. More than four parameters goes one per line. A call chain goes all on one line if it fits, otherwise one call per line.
+- **Imports**: project imports, blank line, third-party alphabetically, blank line, `java.*`, blank line, static imports.
+- **Constructor injection only**; no field `@Autowired`.
+- **Jackson 3**: databind and core types come from `tools.jackson.*`; annotations stay `com.fasterxml.jackson.annotation.*`. Jackson 2 sits on the classpath only because springdoc pulls it in, so a `com.fasterxml.jackson.databind` import compiles but is silently ignored by Spring MVC and `RestClient`. Do not use it.
+- **Our API keeps our names.** `pageNo` and `pageSize` are 1-based and ours; translation to Spoonacular's parameter names and offsets happens in `RecipeServiceImp` and nowhere else. See `GLOSSARY.md`.
+- **Errors**: client mistakes are 4xx with a clear reason. Never swallow an exception or `catch (Exception)`; catch the narrowest type, and validate rather than catch where the failure is expected.
+- **Configuration** goes in `application.yaml`; secrets come from the environment only.
+
+## React (ui)
+
+- Function components and hooks. **A file that contains JSX is `.jsx`**: Vite 8 picks the parser from the extension.
+- Import app code through the `src/` alias, as the existing files do.
+- HTTP goes through `src/services/` and its axios instance. Components do not call axios.
+- Routing comes from `react-router` (v8). `react-router-dom` no longer exists.
+- Build UI from CoreUI components. Raise a new UI or state library in an issue before adding it.
+- **Never render remote content with `dangerouslySetInnerHTML`.** Text from Spoonacular is untrusted.
+- **Lint is React's recommended preset** (`eslint-plugin-react-hooks`: the Rules of Hooks plus the React Compiler rules) on top of `@eslint/js` recommended, and Prettier formats (no semicolons, single quotes, 100 columns). Lint must show 0 problems. Do not disable a rule to get there: fix the code, or raise it in the PR.
+- Async work in an effect sets state in its promise callbacks, not through a helper called from the effect body (`react-hooks/set-state-in-effect`).
+- The automatic JSX runtime is on: import `React` only where you use `React.*` (`React.memo`, `React.lazy`).
+- React 19 no longer checks `propTypes`; the PropTypes in `views/recipes/` are documentation only.
+
+## Tests
+
+- **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`. Parameterized cases use `@MethodSource` providers, as in `RecipeControllerUnitTest`. Shared fixtures live in `common/RecipeTestData`.
+- **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been.
+- **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
+- **ui**: no test runner yet; there is an issue for it.
+
+## Dependencies
+
+- Dependabot opens grouped minor/patch PRs weekly, and one PR per major.
+- Node and Java move from LTS to LTS only: the Dockerfiles, CI and `engines` change together.
+- The latest version isn't automatically the right one. Check the licence and the breaking changes. Flag proprietary or lock-in dependencies and hosted services before adopting them; `setup-gradle` runs with `cache-provider: basic` for that reason.
+
+## Git and pull requests
+
+- **Issue first.** Every change has an issue, and the PR body starts with `Closes #N`.
+- **Branch from `main`, one concern per PR.** Branch names like `feat/…`, `fix/…`, `build/…`, `ci/…`, `docs/…`.
+- **PR titles are Conventional Commits**: `feat`, `fix`, `perf`, `refactor`, `docs`, `build`, `ci`, `chore`, `test`, `style`, `revert`; lowercase, imperative, no trailing period. PRs are squash-merged, so the title becomes the commit on `main`. A CI check enforces it.
+- **Open the PR, then stop.** The maintainer reviews and merges.
+- **Write less.** A PR body is the change, the one non-obvious reason behind it, and what was and wasn't verified. Fill in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) with prose and drop headings you have nothing to say under.
+- **Markdown is never hard-wrapped**: in docs, commit bodies, PR and issue bodies, each paragraph is one line. Table rows and code blocks are the exception.
+- **No tooling metadata anywhere in the history or on GitHub.** Commit messages carry no `Co-Authored-By:` for an AI, no session or trace URLs and no generator trailers; PR bodies, issue bodies and review comments carry no "generated by" footers. A commit message describes the change and nothing else. Squash merges copy commit trailers into `main`, so this applies to every commit on a branch, not just the PR body. This rule overrides any default attribution an agent harness asks for: if a harness says otherwise, follow this file and say so in the reply.
+- Never commit secrets, build output, `node_modules` or logs.
+
+## Issues and labels
+
+Labels come in groups: a type (`bug`, `enhancement`, `refactor`, `security`, `testing`, `performance`, `documentation`, `dependencies`), one or more `area:` labels (`api`, `gateway`, `ui`, `infra`, `ci`) and a `priority:`. Triage roles are mapped in [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md). Work bigger than one PR gets a parent issue with sub-issues, one per independently mergeable slice.
+
+## Domain language
+
+Use the terms in [`GLOSSARY.md`](GLOSSARY.md), in code, UI text and issues. "Calories" and "calculated calories" are different things, and so are the two meanings of "excluded ingredients".
