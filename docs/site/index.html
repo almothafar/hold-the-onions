@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="YUM Controller: recipe search API reference and test reports">
+  <title>YUM Controller</title>
+  <style>
+    :root { color-scheme: light dark; --fg: #1d2125; --muted: #5c6670; --line: #d8dde2; --accent: #2f6f4f; --bg: #fbfbf9; }
+    @media (prefers-color-scheme: dark) { :root { --fg: #e8eaec; --muted: #9aa3ab; --line: #343a40; --accent: #7cc39c; --bg: #16191c; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+    main { max-width: 42rem; margin: 0 auto; padding: 4rem 1.5rem 3rem; }
+    h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    .lede { color: var(--muted); margin: 0 0 2.5rem; }
+    ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+    li { border-bottom: 1px solid var(--line); }
+    a.row { display: block; padding: 1rem 0; color: inherit; text-decoration: none; }
+    a.row strong { color: var(--accent); }
+    a.row:hover strong, a.row:focus-visible strong { text-decoration: underline; }
+    a.row span { display: block; color: var(--muted); font-size: .925rem; }
+    footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>YUM Controller</h1>
+  <p class="lede">Recipe search on top of the Spoonacular API: a Spring Boot API behind a Spring Cloud gateway, with a React UI.</p>
+  <ul>
+    <li><a class="row" href="api/"><strong>API reference</strong><span>Endpoints, parameters and response shapes, generated from the OpenAPI spec.</span></a></li>
+    <li><a class="row" href="api/openapi.json"><strong>OpenAPI spec</strong><span>The raw spec (JSON), for Postman, client generators and the like.</span></a></li>
+    <li><a class="row" href="reports/api/"><strong>API test report</strong><span>JUnit results for the recipe API.</span></a></li>
+    <li><a class="row" href="reports/gateway/"><strong>Gateway test report</strong><span>JUnit results for the gateway.</span></a></li>
+  </ul>
+  <footer>Built from {{SHA}} on {{DATE}}.</footer>
+</main>
+</body>
+</html>

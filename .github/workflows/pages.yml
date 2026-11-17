@@ -1,0 +1,108 @@
+name: Pages
+
+# Publishes the API reference (rendered from the OpenAPI spec springdoc generates) and the JUnit reports of api and gateway.
+# The site is also built on pull requests that touch it, so a broken build shows up before merge; only main deploys.
+#
+# Prerequisite for the deploy job: Pages enabled with source "GitHub Actions" (Settings -> Pages, or
+# `gh api repos/<owner>/<repo>/pages -X POST -f build_type=workflow`). GITHUB_TOKEN cannot create a Pages site.
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'api/**', 'gateway/**', 'docs/site/**', '.github/workflows/pages.yml' ]
+  # Any base branch, so stacked PRs are checked too; only main deploys.
+  pull_request:
+    paths: [ 'api/**', 'gateway/**', 'docs/site/**', '.github/workflows/pages.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # The default 'enhanced' provider is Gradle's proprietary cache service; 'basic' is the open-source one on the GitHub Actions cache.
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: Build and test
+        run: |
+          (cd api && ./gradlew build --stacktrace)
+          (cd gateway && ./gradlew build --stacktrace)
+
+      # springdoc serves the spec at runtime only, so boot the jar and fetch it. No Spoonacular key is needed for that.
+      - name: Generate OpenAPI spec
+        run: |
+          mkdir -p _site/api
+          java -jar api/build/libs/api-*-SNAPSHOT.jar --server.port=8080 > api.log 2>&1 &
+          APP_PID=$!
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/api/v3/api-docs -o _site/api/openapi.json && break
+            sleep 1
+          done
+          kill "$APP_PID"
+          test -s _site/api/openapi.json || { cat api.log; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      # Pinned: build-docs writes a single self-contained HTML file.
+      - name: Render API reference
+        run: npx --yes @redocly/cli@2.79.0 build-docs _site/api/openapi.json --output _site/api/index.html
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/reports
+          cp -r api/build/reports/tests/test _site/reports/api
+          cp -r gateway/build/reports/tests/test _site/reports/gateway
+          sed -e "s/{{SHA}}/${GITHUB_SHA::7}/g" -e "s/{{DATE}}/$(date -u +%Y-%m-%d)/g" docs/site/index.html > _site/index.html
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # One deployment at a time, never cancelled midway: a half-replaced site is worse than a late one.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Deploy to Pages
+        id: deploy
+        uses: actions/deploy-pages@v5
