@@ -1,4 +1,3 @@
-import React from 'react'
 import { CCol, CContainer, CRow } from '@coreui/react'
 
 const Page404 = () => {

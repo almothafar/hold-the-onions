@@ -21,35 +21,23 @@ const headers = () => {
 }
 
 export const fetchJoke = async () => {
-  try {
-    const response = await apiService.get(RANDOM_JOKE_URL)
-    return response.data
-  } catch (error) {
-    throw error
-  }
+  const response = await apiService.get(RANDOM_JOKE_URL)
+  return response.data
 }
 
 export const searchRecipe = async (query, args = {}) => {
-  try {
-    const response = await apiService.get(SEARCH_RECIPE_URL, {
-      params: { query, ...args },
-      headers: headers(),
-    })
-    return response.data
-  } catch (error) {
-    throw error
-  }
+  const response = await apiService.get(SEARCH_RECIPE_URL, {
+    params: { query, ...args },
+    headers: headers(),
+  })
+  return response.data
 }
 
 export const searchDetails = async (id) => {
-  try {
-    const response = await apiService.get(RECIPE_DETAILS_URL(id), {
-      headers: headers(),
-    })
-    return response.data
-  } catch (error) {
-    throw error
-  }
+  const response = await apiService.get(RECIPE_DETAILS_URL(id), {
+    headers: headers(),
+  })
+  return response.data
 }
 
 export const login = async (username, password) => {

@@ -1,9 +1,8 @@
-import React from 'react'
 import { CPagination, CPaginationItem } from '@coreui/react'
 import PropTypes from 'prop-types'
 
 const RecipePagination = (props) => {
-  const { currenPage, total, pageSize, hasResult, onClick, visiblePagination = 8, ...rest } = props
+  const { currenPage, total, pageSize, hasResult, onClick, visiblePagination = 8 } = props
 
   const pages = []
 

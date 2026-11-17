@@ -1,25 +1,18 @@
 import PropTypes from 'prop-types'
 import React, { useEffect, useState } from 'react'
 import { isLoggedIn } from 'src/services/authService'
-import { Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router'
 
 const RequireAuth = (props) => {
   const { children } = props
   const [userIsLogged, setUserIsLogged] = useState(false)
   const [isChecked, setIsChecked] = useState(false)
 
-  const fetchUser = async () => {
-    try {
-      setUserIsLogged(await isLoggedIn())
-      setIsChecked(true)
-    } catch (error) {
-      console.error('Error fetching data:', error)
-      setIsChecked(true)
-    }
-  }
-
   useEffect(() => {
-    fetchUser()
+    isLoggedIn()
+      .then((loggedIn) => setUserIsLogged(loggedIn))
+      .catch((error) => console.error('Error fetching data:', error))
+      .finally(() => setIsChecked(true))
   }, [userIsLogged])
 
   if (isChecked) {

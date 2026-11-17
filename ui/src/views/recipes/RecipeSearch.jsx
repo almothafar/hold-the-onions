@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
   CButton,
   CCard,
@@ -51,7 +51,7 @@ const RecipeList = () => {
 
     let newPage = rowsData.pageNo
 
-    if (!!pageNoOperationAttr) {
+    if (pageNoOperationAttr) {
       if (pageNoOperationAttr === 'next') {
         newPage++
       } else {

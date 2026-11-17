@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
   CCard,
   CCardBody,
@@ -19,7 +19,7 @@ import { cilCheckCircle, cilInfo, cilXCircle } from '@coreui/icons'
 
 const RecipeDetails = (props) => {
   const [imageError, setImageError] = useState(false)
-  const { model, ...rest } = props
+  const { model } = props
 
   const sortedNutrition = (arr) => {
     arr.sort((n1, n2) => n1.name.localeCompare(n2.name))
