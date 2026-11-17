@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import {
   CButton,
   CCard,
@@ -37,17 +37,10 @@ const Login = () => {
     navigate('/recipes', { replace: true })
   }
 
-  const fetchJokeMessage = async () => {
-    try {
-      const result = await fetchJoke()
-      setSmileMessage({ __html: result.replaceAll('\n', '<br /><br />') })
-    } catch (error) {
-      console.error('Error fetching data:', error)
-    }
-  }
-
   useEffect(() => {
-    fetchJokeMessage()
+    fetchJoke()
+      .then((result) => setSmileMessage({ __html: result.replaceAll('\n', '<br /><br />') }))
+      .catch((error) => console.error('Error fetching data:', error))
   }, [])
 
   return (

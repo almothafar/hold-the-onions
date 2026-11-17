@@ -19,25 +19,15 @@ export default defineConfig(() => {
         ],
       },
     },
-    esbuild: {
-      loader: 'jsx',
-      include: /src\/.*\.jsx?$/,
-      exclude: [],
-    },
     optimizeDeps: {
       force: true,
-      esbuildOptions: {
-        loader: {
-          '.js': 'jsx',
-        },
-      },
     },
     plugins: [react()],
     resolve: {
       alias: [
         {
           find: 'src/',
-          replacement: `${path.resolve(__dirname, 'src')}/`,
+          replacement: `${path.resolve(import.meta.dirname, 'src')}/`,
         },
       ],
       extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.scss'],

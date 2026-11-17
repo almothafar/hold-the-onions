@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {
   CButton,
   CCard,
@@ -29,7 +29,7 @@ import NoImageSrc from 'src/assets/recipe-no-image.png'
 const RecipeSearchCard = (props) => {
   const [visibleDetails, setVisibleDetails] = useState(false)
   const [imageError, setImageError] = useState(false)
-  const { model, ...rest } = props
+  const { model } = props
   const ratingColor = (rating) => {
     if (rating <= 25) {
       return 'danger'

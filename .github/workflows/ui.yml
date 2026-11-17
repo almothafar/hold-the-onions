@@ -32,11 +32,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
-      # No lockfile is committed yet, so this resolves the package.json ranges fresh on every run.
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Lint
         run: npm run lint
