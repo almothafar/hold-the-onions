@@ -1,0 +1,109 @@
+# Weekly dependency PRs for every ecosystem in the repo. Minor/patch bumps are grouped; majors are left out of every group so each arrives as its own PR
+# with its own CI run. Prefixes keep the titles valid Conventional Commits for the PR Title check (`build(deps): ...`, `ci(deps): ...`).
+version: 2
+
+updates:
+  # Spring Boot / Spring Cloud / springdoc and the Gradle wrapper, one entry per service so each PR carries the right area label.
+  - package-ecosystem: gradle
+    directory: /api
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    labels: [ dependencies, "area: api" ]
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      gradle-minor-patch:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: gradle
+    directory: /gateway
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    labels: [ dependencies, "area: gateway" ]
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      gradle-minor-patch:
+        update-types: [ minor, patch ]
+
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    labels: [ dependencies, "area: ui" ]
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      react:
+        patterns: [ react, react-dom, react-router ]
+        update-types: [ minor, patch ]
+      coreui:
+        patterns: [ "@coreui/*" ]
+        update-types: [ minor, patch ]
+      tooling:
+        patterns: [ vite, "@vitejs/*", sass, postcss, autoprefixer, eslint, "eslint-*", prettier ]
+        update-types: [ minor, patch ]
+
+  # Base images of the three Dockerfiles.
+  - package-ecosystem: docker
+    directories: [ /api, /gateway, /ui ]
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    labels: [ dependencies, "area: infra" ]
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      docker-minor-patch:
+        update-types: [ minor, patch ]
+    ignore:
+      # Node and Java majors alternate between LTS and short-lived releases; move to the next LTS deliberately, together with CI and engines.
+      - dependency-name: node
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: amazoncorretto
+        update-types: [ "version-update:semver-major" ]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Etc/UTC
+    labels: [ dependencies, "area: ci" ]
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: [ "*" ]
