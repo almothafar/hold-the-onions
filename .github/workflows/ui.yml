@@ -1,0 +1,49 @@
+name: UI CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'ui/**', '.github/workflows/ui.yml' ]
+  # Any base branch, so stacked PRs are checked too.
+  pull_request:
+    paths: [ 'ui/**', '.github/workflows/ui.yml' ]
+  workflow_dispatch:
+
+# Cancel superseded runs on a PR branch, never on main.
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint & build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # No lockfile is committed yet, so this resolves the package.json ranges fresh on every run.
+      - name: Install
+        run: npm install
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      # Builds the same image compose.yaml runs, so a broken Dockerfile fails here instead of on someone's machine.
+      - name: Build Docker image
+        run: docker build --tag yum-ui:ci .

@@ -1,0 +1,62 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'api/**', 'gateway/**', '.github/workflows/backend.yml' ]
+  # Any base branch, so stacked PRs are checked too.
+  pull_request:
+    paths: [ 'api/**', 'gateway/**', '.github/workflows/backend.yml' ]
+  workflow_dispatch:
+
+# Cancel superseded runs on a PR branch, never on main.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [ api, gateway ]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # The default 'enhanced' provider is Gradle's proprietary cache service; 'basic' is the open-source one on the GitHub Actions cache.
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Build and test
+        run: ./gradlew build --stacktrace
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-${{ matrix.service }}
+          path: ${{ matrix.service }}/build/reports/tests/test/
+          retention-days: 14
+
+      # Builds the same image compose.yaml runs, so a broken Dockerfile fails here instead of on someone's machine.
+      - name: Build Docker image
+        run: docker build --tag yum-${{ matrix.service }}:ci .
