@@ -4,9 +4,8 @@ on:
   push:
     branches: [ main ]
     paths: [ 'api/**', 'gateway/**', '.github/workflows/backend.yml' ]
-  # Any base branch, so stacked PRs are checked too.
+  # Every PR and any base branch: these checks are meant to be required, and a required check that never runs blocks the merge.
   pull_request:
-    paths: [ 'api/**', 'gateway/**', '.github/workflows/backend.yml' ]
   workflow_dispatch:
 
 # Cancel superseded runs on a PR branch, never on main.
