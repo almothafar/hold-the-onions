@@ -2,9 +2,9 @@ package com.almothafar.yum.api.model;
 
 import com.almothafar.yum.api.mapper.StringToSetDeserializer;
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.Data;
 import lombok.experimental.Accessors;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.util.Set;
 
