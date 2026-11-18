@@ -1,0 +1,1 @@
+Throwaway file to probe path-scoped CI; never merged.
