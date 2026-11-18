@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main ]
     paths: [ 'api/**', 'gateway/**', '.github/workflows/backend.yml' ]
-  # Every PR and any base branch: these checks are meant to be required, and a required check that never runs blocks the merge.
+  # Every PR on any base branch, with no paths filter: a workflow skipped by a filter never reports, and a required check that never reports blocks the merge. The changes job decides what builds instead.
   pull_request:
   workflow_dispatch:
 
@@ -17,13 +17,40 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect backend changes
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.detect.outputs.services }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # A PR checks out its merge commit; its first parent is the base, so HEAD^1..HEAD is exactly what the PR changes.
+          fetch-depth: 2
+
+      - name: Pick the services to build
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Pushes to main are already path-filtered, and manual runs build everything.
+          if [ "$EVENT" = pull_request ]; then changed=$(git diff --name-only HEAD^1 HEAD); fi
+          services=()
+          for service in api gateway; do
+            if [ "$EVENT" != pull_request ] || grep -q -e "^$service/" -e '^\.github/workflows/backend\.yml$' <<< "$changed"; then services+=("\"$service\""); fi
+          done
+          echo "services=[$(IFS=,; echo "${services[*]}")]" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build & test (${{ matrix.service }})
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: [ api, gateway ]
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     defaults:
       run:
         working-directory: ${{ matrix.service }}
@@ -59,3 +86,18 @@ jobs:
       # Builds the same image compose.yaml runs, so a broken Dockerfile fails here instead of on someone's machine.
       - name: Build Docker image
         run: docker build --tag yum-${{ matrix.service }}:ci .
+
+  # The check to require in the ruleset. It always reports, so a PR that touches no backend code isn't left waiting: it passes when every build that was needed passed, or when nothing needed building.
+  result:
+    name: Backend result
+    needs: [ changes, build ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the build result
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes: $CHANGES, build: $BUILD"
+          [ "$CHANGES" = success ] && { [ "$BUILD" = success ] || [ "$BUILD" = skipped ]; }
