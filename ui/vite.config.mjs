@@ -2,6 +2,8 @@ import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import autoprefixer from 'autoprefixer'
+import postcssPresetMantine from 'postcss-preset-mantine'
+import postcssSimpleVars from 'postcss-simple-vars'
 
 export default defineConfig(() => {
   const env = process.env;
@@ -14,7 +16,18 @@ export default defineConfig(() => {
     },
     css: {
       postcss: {
+        // Mantine's preset and breakpoint variables, as in its Vite guide (https://mantine.dev/guides/vite/).
         plugins: [
+          postcssPresetMantine(),
+          postcssSimpleVars({
+            variables: {
+              'mantine-breakpoint-xs': '36em',
+              'mantine-breakpoint-sm': '48em',
+              'mantine-breakpoint-md': '62em',
+              'mantine-breakpoint-lg': '75em',
+              'mantine-breakpoint-xl': '88em',
+            },
+          }),
           autoprefixer({}), // add options if needed
         ],
       },
