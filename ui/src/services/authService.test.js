@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isLoggedIn, userLogin, userLogout } from 'src/services/authService'
 
-// What the session must keep doing through the auth fixes. The header these functions build is #14's to test.
+// What the mock login must keep doing through its fix in #14, which tests the header these functions build.
 describe('authService', () => {
   it('is logged out before anyone logs in', async () => {
     expect(await isLoggedIn()).toBe(false)

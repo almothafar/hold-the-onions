@@ -77,7 +77,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`. Parameterized cases use `@MethodSource` providers, as in `RecipeControllerUnitTest`. Shared fixtures live in `common/RecipeTestData`.
 - **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been.
 - **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
-- **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.js`, or `*.test.jsx` when it renders), imports `describe`, `it`, `expect` and `vi` from `vitest`, and finds elements by role and text rather than by CoreUI markup. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real, as `RecipeSearch.test.jsx` does. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.
+- **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.js`, or `*.test.jsx` when it renders) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.jsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.
 
 ## Dependencies
 

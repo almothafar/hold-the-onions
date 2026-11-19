@@ -29,8 +29,8 @@ const recipe = (id) => ({
   nutrition: { ingredients: [], nutrients: [] },
 })
 
-// Answers like the gateway would for a query matching `total` recipes: the requested page of them.
-const matchingRecipes = (total) =>
+// The gateway answers as if the query found `total` recipes, with the page that was asked for.
+const searchFinds = (total) =>
   searchRecipe.mockImplementation(async (query, { pageNo, pageSize }) => {
     const first = (pageNo - 1) * pageSize
     const count = Math.max(0, Math.min(pageSize, total - first))
@@ -40,9 +40,11 @@ const matchingRecipes = (total) =>
 
 // The form has no labels yet (#40), so a field is found through the text beside it.
 const field = (name) => screen.getByText(name).parentElement
+const queryInput = () => within(field('Query')).getByRole('textbox')
+const selectField = (name) => within(field(name)).getByRole('combobox')
 
 const pagination = () => screen.getByRole('navigation')
-const pageControls = () =>
+const pageControlLabels = () =>
   within(pagination())
     .getAllByRole('listitem')
     .map((item) => item.textContent)
@@ -57,14 +59,14 @@ const renderSearchPage = async () => {
 }
 
 const search = async (user, query) => {
-  await user.type(within(field('Query')).getByRole('textbox'), query)
+  await user.type(queryInput(), query)
   await user.click(screen.getByRole('button', { name: 'Search' }))
 }
 
 describe('RecipeSearch', () => {
   beforeEach(async () => {
     await userLogin('tester', 'secret1')
-    matchingRecipes(0)
+    searchFinds(0)
   })
 
   it('searches the first page for the query alone when no option is chosen', async () => {
@@ -77,23 +79,22 @@ describe('RecipeSearch', () => {
 
   it('needs a query of at least three characters before it searches', async () => {
     const user = await renderSearchPage()
-    const queryInput = within(field('Query')).getByRole('textbox')
     const searchButton = screen.getByRole('button', { name: 'Search' })
 
-    await user.type(queryInput, 'ho')
+    await user.type(queryInput(), 'ho')
     expect(searchButton).toBeDisabled()
 
-    await user.type(queryInput, 'n')
+    await user.type(queryInput(), 'n')
     expect(searchButton).toBeEnabled()
   })
 
   it('sends the chosen sort, meal type and calorie range with the query', async () => {
     const user = await renderSearchPage()
 
-    await user.selectOptions(within(field('Sort By')).getByRole('combobox'), 'Calories (Desc)')
-    await user.selectOptions(within(field('Meal Type')).getByRole('combobox'), 'Dessert')
-    await user.selectOptions(within(field('Min Calories')).getByRole('combobox'), '100')
-    await user.selectOptions(within(field('Max Calories')).getByRole('combobox'), '400')
+    await user.selectOptions(selectField('Sort By'), 'Calories (Desc)')
+    await user.selectOptions(selectField('Meal Type'), 'Dessert')
+    await user.selectOptions(selectField('Min Calories'), '100')
+    await user.selectOptions(selectField('Max Calories'), '400')
     await search(user, 'honey')
 
     expect(sentSearch()).toEqual({
@@ -108,31 +109,53 @@ describe('RecipeSearch', () => {
     })
   })
 
+  it('leaves cleared options out of the next search', async () => {
+    const user = await renderSearchPage()
+    await user.selectOptions(selectField('Sort By'), 'Time (Asc)')
+    await user.selectOptions(selectField('Meal Type'), 'Drink')
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await search(user, 'honey')
+
+    expect(sentSearch()).toEqual({ query: 'honey', pageNo: '1', pageSize: '12' })
+  })
+
+  it('does not search again until the query or an option changes', async () => {
+    const user = await renderSearchPage()
+    const searchButton = screen.getByRole('button', { name: 'Search' })
+    await search(user, 'honey')
+
+    await waitFor(() => expect(searchButton).toBeDisabled())
+
+    await user.selectOptions(selectField('Meal Type'), 'Drink')
+    expect(searchButton).toBeEnabled()
+  })
+
   // The page window and paging after the form was edited are #22's to test.
   describe('pagination', () => {
     it('offers only a disabled first page before there are results', async () => {
       await renderSearchPage()
 
-      expect(pageControls()).toEqual(['Previous', '1', 'Next'])
+      expect(pageControlLabels()).toEqual(['Previous', '1', 'Next'])
       expect(pageControl('Previous')).toHaveAttribute('aria-disabled', 'true')
       expect(pageControl('1')).toHaveAttribute('aria-disabled', 'true')
       expect(pageControl('Next')).toHaveAttribute('aria-disabled', 'true')
     })
 
     it('shows a page for each page of results, with the first one current', async () => {
-      matchingRecipes(36)
+      searchFinds(36)
       const user = await renderSearchPage()
 
       await search(user, 'honey')
 
-      await waitFor(() => expect(pageControls()).toEqual(['Previous', '1', '2', '3', 'Next']))
+      await waitFor(() => expect(pageControlLabels()).toEqual(['Previous', '1', '2', '3', 'Next']))
       expect(currentPage()).toHaveTextContent('1')
     })
 
     it('asks for the clicked page with the same query and options, and makes it current', async () => {
-      matchingRecipes(36)
+      searchFinds(36)
       const user = await renderSearchPage()
-      await user.selectOptions(within(field('Sort By')).getByRole('combobox'), 'Time (Asc)')
+      await user.selectOptions(selectField('Sort By'), 'Time (Asc)')
       await search(user, 'honey')
 
       await user.click(await within(pagination()).findByText('2'))
@@ -148,7 +171,7 @@ describe('RecipeSearch', () => {
     })
 
     it('moves one page forward with Next and one page back with Previous', async () => {
-      matchingRecipes(36)
+      searchFinds(36)
       const user = await renderSearchPage()
       await search(user, 'honey')
       await within(pagination()).findByText('3')
@@ -164,7 +187,7 @@ describe('RecipeSearch', () => {
 
     // Only the disabled state: what stops a click today is CoreUI's pointer-events CSS, which jsdom does not load.
     it('disables Previous on the first page and Next on the last', async () => {
-      matchingRecipes(36)
+      searchFinds(36)
       const user = await renderSearchPage()
       await search(user, 'honey')
       await within(pagination()).findByText('3')
@@ -179,7 +202,7 @@ describe('RecipeSearch', () => {
     })
 
     it('keeps the first and last of many pages in reach, with a gap between', async () => {
-      matchingRecipes(240)
+      searchFinds(240)
       const user = await renderSearchPage()
 
       await search(user, 'honey')
