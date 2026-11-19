@@ -1,25 +1,24 @@
 import { login } from 'src/services/apiService'
 
+// Only the token is kept: the password never reaches localStorage.
+const TOKEN_KEY = 'token'
+
+// Earlier versions kept the whole login response under 'user', password included. Runs once, when the app loads.
+localStorage.removeItem('user')
+
 export const userLogin = async (username, password) => {
   const response = await login(username, password)
-  localStorage.setItem('user', JSON.stringify(response.data))
-  return await login(username, password)
+  localStorage.setItem(TOKEN_KEY, response.data.token)
 }
 
 export const userLogout = async () => {
-  localStorage.removeItem('user')
+  localStorage.removeItem(TOKEN_KEY)
 }
 
-export const currentUser = async () => {
-  const storedUser = localStorage.getItem('user')
-  return storedUser ?? JSON.parse(storedUser)
-}
-
-export const isLoggedIn = async () => {
-  return !!(await currentUser())
-}
+// Still a promise, because App and RequireAuth wait on it.
+export const isLoggedIn = async () => !!localStorage.getItem(TOKEN_KEY)
 
 export const authHeader = () => {
-  const user = currentUser()
-  return (user && user.token) ?? { Authorization: 'Bearer ' + user.token }
+  const token = localStorage.getItem(TOKEN_KEY)
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }

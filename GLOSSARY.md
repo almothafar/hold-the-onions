@@ -69,7 +69,7 @@ _Avoid_: proxy, API gateway service.
 The third-party food API behind every recipe. Quota-limited per key; the key comes from `SPOONACULAR_API_KEY` and never leaves the api.
 
 **Mock login**:
-The UI's login page. It checks nothing on a server: any username and password of six or more characters is accepted and kept in `localStorage`.
+The UI's login page. It checks nothing on a server: any username and password of six or more characters is accepted, and only the mock token it returns is kept in `localStorage`, then sent as `Authorization: Bearer <token>`.
 _Avoid_: authentication, sign-in (until there is real authentication).
 
 **Joke**:
