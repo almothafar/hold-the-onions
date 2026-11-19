@@ -22,8 +22,11 @@ import { userLogin } from 'src/services/authService'
 const Login = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [smileMessage, setSmileMessage] = useState({ __html: '' })
+  const [joke, setJoke] = useState('')
   const navigate = useNavigate()
+
+  // Third-party text, so it is rendered as text: one paragraph per line, never as markup.
+  const jokeLines = joke.split('\n').filter((line) => line.trim())
 
   const validPassword = () => !!password && password.length >= 6
   const validUsername = () => !!username && username.length >= 6
@@ -38,7 +41,7 @@ const Login = () => {
 
   useEffect(() => {
     fetchJoke()
-      .then((result) => setSmileMessage({ __html: result.replaceAll('\n', '<br /><br />') }))
+      .then((result) => setJoke(result))
       .catch((error) => console.error('Error fetching data:', error))
   }, [])
 
@@ -114,7 +117,13 @@ const Login = () => {
                   <div>
                     <h4>Smile 😊</h4>
                     <br />
-                    <p dangerouslySetInnerHTML={smileMessage} className="text-start mb-0"></p>
+                    <div className="d-flex flex-column gap-3 text-start">
+                      {jokeLines.map((line, index) => (
+                        <p key={index} className="mb-0">
+                          {line}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 </CCardBody>
               </CCard>
