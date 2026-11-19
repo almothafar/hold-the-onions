@@ -3,15 +3,18 @@ Yummy?
 
 ### Installation
 
+Needs pnpm, which Node 26 no longer ships. Install it once and it switches itself to the version `packageManager` in `package.json` pins.
+
 ``` bash
-$ npm install
+$ npm install --global --allow-scripts=pnpm pnpm
+$ pnpm install
 ```
 
 ### Basic usage
 
 ``` bash
 # dev server with hot reload at http://localhost:3000
-$ npm start 
+$ pnpm start
 ```
 
 
@@ -23,7 +26,7 @@ Run `build` to build the project. The build artifacts will be stored in the `bui
 
 ```bash
 # build for production with minification
-$ npm run build
+$ pnpm run build
 ```
 
 ## What's included

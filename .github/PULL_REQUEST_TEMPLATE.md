@@ -12,7 +12,7 @@ Closes #
 
 ## Verified
 
-<!-- What you ran: `./gradlew build` in api/ or gateway/, `npm run lint` and `npm run build` in ui/. For UI changes, what you clicked through. For anything that talks to Spoonacular, whether you tried a real key. -->
+<!-- What you ran: `./gradlew build` in api/ or gateway/, `pnpm run lint` and `pnpm run build` in ui/. For UI changes, what you clicked through. For anything that talks to Spoonacular, whether you tried a real key. -->
 
 ## Not verified
 
