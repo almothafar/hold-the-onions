@@ -40,7 +40,7 @@ jobs:
           echo "ui=$ui" | tee -a "$GITHUB_OUTPUT"
 
   build:
-    name: Lint & build
+    name: Lint, test & build
     needs: changes
     if: needs.changes.outputs.ui == 'true'
     runs-on: ubuntu-latest
@@ -70,6 +70,9 @@ jobs:
 
       - name: Lint
         run: pnpm run lint
+
+      - name: Test
+        run: pnpm test
 
       - name: Build
         run: pnpm run build

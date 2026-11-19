@@ -26,6 +26,7 @@ The two Gradle builds are independent: run Gradle from inside `api/` or `gateway
 # ui/
 pnpm install --frozen-lockfile
 pnpm run lint
+pnpm test                        # Vitest, once; `pnpm vitest` keeps watching
 pnpm run build
 pnpm start                       # dev server on :3000, proxies /api to GATEWAY_API_URL (default http://127.0.0.1:9000)
 
@@ -40,7 +41,7 @@ Swagger UI: `http://localhost:8080/api/swagger-ui/index.html` (or `:9000` throug
 Before opening a PR, for every part you touched:
 
 - **api / gateway**: `./gradlew build` passes.
-- **ui**: `pnpm run lint` shows 0 errors and `pnpm run build` passes.
+- **ui**: `pnpm run lint` shows 0 errors, and `pnpm test` and `pnpm run build` pass.
 - **Dependency or build changes**: verify from a clean state (`./gradlew clean build`; `rm -rf node_modules && pnpm install --frozen-lockfile`), not on top of an old install.
 
 Say in the PR what you ran and what you did not: "not tried against a live Spoonacular key" and "not opened in a browser" are useful to a reviewer, and silence reads as a claim that everything was checked. Tests never call Spoonacular. CI has no key, and the free quota is small.
@@ -76,7 +77,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`. Parameterized cases use `@MethodSource` providers, as in `RecipeControllerUnitTest`. Shared fixtures live in `common/RecipeTestData`.
 - **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been.
 - **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
-- **ui**: no test runner yet; there is an issue for it.
+- **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.js`, or `*.test.jsx` when it renders) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.jsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.
 
 ## Dependencies
 
