@@ -1,0 +1,6 @@
+# Which dependencies may run build scripts on install. pnpm fails the install on a script nobody has decided on.
+allowBuilds:
+  # Optional dependency of sass, for its CLI's --watch. The script only builds from source when no @parcel/watcher-<platform> binary fits.
+  '@parcel/watcher': false
+  # Prints a funding banner.
+  core-js: false

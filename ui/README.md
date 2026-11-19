@@ -4,14 +4,14 @@ Yummy?
 ### Installation
 
 ``` bash
-$ npm install
+$ pnpm install
 ```
 
 ### Basic usage
 
 ``` bash
 # dev server with hot reload at http://localhost:3000
-$ npm start 
+$ pnpm start
 ```
 
 
@@ -23,7 +23,7 @@ Run `build` to build the project. The build artifacts will be stored in the `bui
 
 ```bash
 # build for production with minification
-$ npm run build
+$ pnpm run build
 ```
 
 ## What's included

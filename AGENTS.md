@@ -24,10 +24,10 @@ The two Gradle builds are independent: run Gradle from inside `api/` or `gateway
 ./gradlew bootRun                # api on :8080 (set SPOONACULAR_API_KEY), gateway on :9000
 
 # ui/
-npm ci
-npm run lint
-npm run build
-npm start                        # dev server on :3000, proxies /api to GATEWAY_API_URL (default http://127.0.0.1:9000)
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run build
+pnpm start                       # dev server on :3000, proxies /api to GATEWAY_API_URL (default http://127.0.0.1:9000)
 
 # everything
 SPOONACULAR_API_KEY=<key> docker compose up --build    # UI on :3000, gateway on :9000
@@ -40,8 +40,8 @@ Swagger UI: `http://localhost:8080/api/swagger-ui/index.html` (or `:9000` throug
 Before opening a PR, for every part you touched:
 
 - **api / gateway**: `./gradlew build` passes.
-- **ui**: `npm run lint` shows 0 errors and `npm run build` passes.
-- **Dependency or build changes**: verify from a clean state (`./gradlew clean build`; `rm -rf node_modules && npm ci`), not on top of an old install.
+- **ui**: `pnpm run lint` shows 0 errors and `pnpm run build` passes.
+- **Dependency or build changes**: verify from a clean state (`./gradlew clean build`; `rm -rf node_modules && pnpm install --frozen-lockfile`), not on top of an old install.
 
 Say in the PR what you ran and what you did not: "not tried against a live Spoonacular key" and "not opened in a browser" are useful to a reviewer, and silence reads as a claim that everything was checked. Tests never call Spoonacular. CI has no key, and the free quota is small.
 
@@ -82,6 +82,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 - Dependabot opens grouped minor/patch PRs weekly, and one PR per major.
 - Node and Java move from LTS to LTS only: the Dockerfiles, CI and `engines` change together.
+- **The UI uses pnpm**, pinned once in `packageManager` in `ui/package.json`; CI and the Dockerfile read it from there. Its strict `node_modules` resolves an import only when `package.json` declares the package: declare what you import, and keep the isolated layout. Dependency build scripts stay denied in `ui/pnpm-workspace.yaml` (`allowBuilds`); allow one only when the package cannot work without it, and say why in the PR.
 - The latest version isn't automatically the right one. Check the licence and the breaking changes. Flag proprietary or lock-in dependencies and hosted services before adopting them; `setup-gradle` runs with `cache-provider: basic` for that reason.
 
 ## Git and pull requests
