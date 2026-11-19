@@ -12,14 +12,6 @@ const apiService = axios.create({
   timeout: 10000,
 })
 
-const headers = () => {
-  const headers = {} // we can add whatever here
-
-  if (authHeader()) {
-    return { ...headers, ...authHeader() }
-  }
-}
-
 export const fetchJoke = async () => {
   const response = await apiService.get(RANDOM_JOKE_URL)
   return response.data
@@ -28,14 +20,14 @@ export const fetchJoke = async () => {
 export const searchRecipe = async (query, args = {}) => {
   const response = await apiService.get(SEARCH_RECIPE_URL, {
     params: { query, ...args },
-    headers: headers(),
+    headers: authHeader(),
   })
   return response.data
 }
 
 export const searchDetails = async (id) => {
   const response = await apiService.get(RECIPE_DETAILS_URL(id), {
-    headers: headers(),
+    headers: authHeader(),
   })
   return response.data
 }

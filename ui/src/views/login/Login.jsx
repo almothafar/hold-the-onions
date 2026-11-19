@@ -32,8 +32,7 @@ const Login = () => {
   }
 
   const login = async () => {
-    const user = await userLogin(username, password)
-    console.info('User logged-in YAY', user)
+    await userLogin(username, password)
     navigate('/recipes', { replace: true })
   }
 
