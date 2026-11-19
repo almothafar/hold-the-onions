@@ -47,5 +47,11 @@ export default defineConfig(() => {
         },
       },
     },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['src/test/setup.js'],
+      // Each test sets the responses it needs; none leak into the next.
+      mockReset: true,
+    },
   }
 })
