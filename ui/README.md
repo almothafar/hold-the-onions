@@ -3,7 +3,10 @@ Yummy?
 
 ### Installation
 
+Needs pnpm, which Node 26 no longer ships. Install it once and it switches itself to the version `packageManager` in `package.json` pins.
+
 ``` bash
+$ npm install --global --allow-scripts=pnpm pnpm
 $ pnpm install
 ```
 
