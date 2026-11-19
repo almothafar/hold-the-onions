@@ -138,7 +138,7 @@ const RecipeList = () => {
                           makeDirty()
                         }}
                         options={[
-                          { label: '---' },
+                          { value: '', label: '---' },
                           { value: 'calories:asc', label: 'Calories (Asc)' },
                           { value: 'calories:desc', label: 'Calories (Desc)' },
                           { value: 'healthiness:asc', label: 'Healthiness (Asc)' },
@@ -153,7 +153,7 @@ const RecipeList = () => {
                     <CInputGroup className="mb-2">
                       <CInputGroupText>Min Calories</CInputGroupText>
                       <CFormSelect
-                        options={[{ label: '0' }, '50', '100', '150']}
+                        options={[{ value: '', label: '0' }, '50', '100', '150']}
                         value={minCalories}
                         onChange={(e) => {
                           setMinCalories(e.target.value)
@@ -173,7 +173,7 @@ const RecipeList = () => {
                           makeDirty()
                         }}
                         options={[
-                          { label: 'Unlimited' },
+                          { value: '', label: 'Unlimited' },
                           { value: '200', label: '200' },
                           { value: '300', label: '300' },
                           { value: '400', label: '400' },
@@ -194,7 +194,7 @@ const RecipeList = () => {
                           makeDirty()
                         }}
                         options={[
-                          { label: 'N/A' },
+                          { value: '', label: 'N/A' },
                           { value: 'main course', label: 'Main Course' },
                           { value: 'dessert', label: 'Dessert' },
                           { value: 'drink', label: 'Drink' },

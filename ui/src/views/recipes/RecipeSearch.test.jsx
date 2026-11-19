@@ -120,6 +120,21 @@ describe('RecipeSearch', () => {
     expect(sentSearch()).toEqual({ query: 'honey', pageNo: '1', pageSize: '12' })
   })
 
+  it.each([
+    ['Sort By', 'Time (Asc)', '---'],
+    ['Meal Type', 'Drink', 'N/A'],
+    ['Min Calories', '50', '0'],
+    ['Max Calories', '200', 'Unlimited'],
+  ])('sends no %s after choosing %s and going back to %s', async (name, choice, placeholder) => {
+    const user = await renderSearchPage()
+    await user.selectOptions(selectField(name), choice)
+    await user.selectOptions(selectField(name), placeholder)
+
+    await search(user, 'honey')
+
+    expect(sentSearch()).toEqual({ query: 'honey', pageNo: '1', pageSize: '12' })
+  })
+
   it('does not search again until the query or an option changes', async () => {
     const user = await renderSearchPage()
     const searchButton = screen.getByRole('button', { name: 'Search' })
