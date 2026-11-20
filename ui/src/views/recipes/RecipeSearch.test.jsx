@@ -150,6 +150,93 @@ describe('RecipeSearch', () => {
     expect(searchButton).toBeEnabled()
   })
 
+  describe('while a search is on its way', () => {
+    // Holds the gateway's answer back until the test lets it through.
+    const searchWaits = () => {
+      let answer
+      searchRecipe.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+      return (response) => answer(response)
+    }
+
+    it('disables the form until the answer comes', async () => {
+      const user = await renderSearchPage()
+      const answer = searchWaits()
+
+      await search(user, 'honey')
+
+      expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled()
+      expect(queryInput()).toBeDisabled()
+      expect(selectField('Sort By')).toBeDisabled()
+
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+
+      await waitFor(() => expect(queryInput()).toBeEnabled())
+      expect(selectField('Sort By')).toBeEnabled()
+    })
+
+    it('disables the pages until the page asked for comes', async () => {
+      searchFinds(36)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+      await within(pagination()).findByRole('button', { name: '3' })
+      const answer = searchWaits()
+
+      await user.click(pageControl('2'))
+
+      expect(pageControl('3')).toBeDisabled()
+      expect(pageControl('Next page')).toBeDisabled()
+
+      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2 })
+
+      await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
+      expect(pageControl('3')).toBeEnabled()
+    })
+  })
+
+  describe('when the search fails', () => {
+    it('says so', async () => {
+      searchRecipe.mockRejectedValue(new Error('Request failed with status code 500'))
+      const user = await renderSearchPage()
+
+      await search(user, 'honey')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Search failed')
+      expect(queryInput()).toBeEnabled()
+    })
+
+    it('keeps the page it had when the next page fails', async () => {
+      searchFinds(36)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+      await within(pagination()).findByRole('button', { name: '3' })
+      searchRecipe.mockRejectedValueOnce(new Error('timeout of 10000ms exceeded'))
+
+      await user.click(pageControl('2'))
+
+      await screen.findByRole('alert')
+      expect(currentPage()).toHaveTextContent('1')
+      expect(screen.getByText('Recipe 1')).toBeInTheDocument()
+    })
+
+    it('stops saying so once a search succeeds', async () => {
+      searchRecipe.mockRejectedValueOnce(new Error('Network Error'))
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+      await screen.findByRole('alert')
+
+      await user.click(screen.getByRole('button', { name: 'Search' }))
+
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      expect(sentSearch()).toEqual({ query: 'honey', pageNo: '1', pageSize: '12' })
+    })
+  })
+
   // Paging after the form was edited is #22's to test, and so is the window around the current page that replaces
   // the one pinned here.
   describe('pagination', () => {

@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import {
+  Alert,
   Button,
   Card,
+  Fieldset,
   Flex,
   Grid,
   Group,
+  LoadingOverlay,
   NativeSelect,
   SimpleGrid,
   Text,
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconChevronDown } from '@tabler/icons-react'
+import { IconAlertTriangle, IconChevronDown } from '@tabler/icons-react'
 import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
@@ -58,6 +61,8 @@ const RecipeList = () => {
 
   const [previousQuery, setPreviousQuery] = useState('')
   const [rowsData, setRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
+  const [searching, setSearching] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   const validQuery = () => !!query && query.length >= 3
   const sameQuery = () => query.trim() === previousQuery
@@ -97,11 +102,19 @@ const RecipeList = () => {
       opts.maxCalories = maxCalories
     }
 
-    const response = await searchRecipe(query, opts)
-
-    setRowsData(response)
-    setPreviousQuery(query.trim())
-    setDirtyForm(false)
+    setSearching(true)
+    setFailed(false)
+    try {
+      const response = await searchRecipe(query, opts)
+      setRowsData(response)
+      setPreviousQuery(query.trim())
+      setDirtyForm(false)
+    } catch {
+      // The results stay those of the last search that worked, and the form stays as it was, so it can be sent again.
+      setFailed(true)
+    } finally {
+      setSearching(false)
+    }
   }
 
   const submit = (event) => {
@@ -131,71 +144,82 @@ const RecipeList = () => {
           Please define query for recipe that you want to search for, can contains a name of recipe
           or ingredient
         </Text>
-        <Grid>
-          <Grid.Col span={{ base: 12, sm: 8 }}>
-            <TextInput
-              label="Query"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Try search for (Honey)"
-              minLength={3}
-              required
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 4 }}>
-            <NativeSelect
-              label="Sort By"
-              data={sortOptions}
-              value={sortBy}
-              onChange={selectChange(setSortBy)}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
-            <NativeSelect
-              label="Min Calories"
-              data={minCaloriesOptions}
-              value={minCalories}
-              onChange={selectChange(setMinCalories)}
-              rightSection={kcalSection}
-              rightSectionWidth={56}
-              rightSectionPointerEvents="none"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
-            <NativeSelect
-              label="Max Calories"
-              data={maxCaloriesOptions}
-              value={maxCalories}
-              onChange={selectChange(setMaxCalories)}
-              rightSection={kcalSection}
-              rightSectionWidth={56}
-              rightSectionPointerEvents="none"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
-            <NativeSelect
-              label="Meal Type"
-              data={mealTypeOptions}
-              value={mealType}
-              onChange={selectChange(setMealType)}
-            />
-          </Grid.Col>
-        </Grid>
-        <Flex direction={{ base: 'column', sm: 'row' }} justify="flex-end" gap="xs" mt="md">
-          <Button variant="default" onClick={reset}>
-            Clear
-          </Button>
-          <Button type="submit" disabled={!isValidForm()}>
-            Search
-          </Button>
-        </Flex>
+        {/* Disables every field and button at once while a search is on its way. Mantine's unstyled fieldset keeps the
+            browser's own side margin, hence m={0}. */}
+        <Fieldset variant="unstyled" m={0} disabled={searching}>
+          <Grid>
+            <Grid.Col span={{ base: 12, sm: 8 }}>
+              <TextInput
+                label="Query"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                placeholder="Try search for (Honey)"
+                minLength={3}
+                required
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 4 }}>
+              <NativeSelect
+                label="Sort By"
+                data={sortOptions}
+                value={sortBy}
+                onChange={selectChange(setSortBy)}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+              <NativeSelect
+                label="Min Calories"
+                data={minCaloriesOptions}
+                value={minCalories}
+                onChange={selectChange(setMinCalories)}
+                rightSection={kcalSection}
+                rightSectionWidth={56}
+                rightSectionPointerEvents="none"
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+              <NativeSelect
+                label="Max Calories"
+                data={maxCaloriesOptions}
+                value={maxCalories}
+                onChange={selectChange(setMaxCalories)}
+                rightSection={kcalSection}
+                rightSectionWidth={56}
+                rightSectionPointerEvents="none"
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+              <NativeSelect
+                label="Meal Type"
+                data={mealTypeOptions}
+                value={mealType}
+                onChange={selectChange(setMealType)}
+              />
+            </Grid.Col>
+          </Grid>
+          <Flex direction={{ base: 'column', sm: 'row' }} justify="flex-end" gap="xs" mt="md">
+            <Button variant="default" onClick={reset}>
+              Clear
+            </Button>
+            <Button type="submit" disabled={!isValidForm()}>
+              Search
+            </Button>
+          </Flex>
+        </Fieldset>
       </Card>
 
       <Card withBorder>
         <Card.Section withBorder inheritPadding py="sm" className={cardClasses.cap}>
           <Text>Result</Text>
         </Card.Section>
-        <Card.Section inheritPadding py="md">
+        <Card.Section inheritPadding py="md" pos="relative" aria-busy={searching}>
+          {/* Below the header (z-index 100), which Mantine's default of 400 would cover on a scrolled page. */}
+          <LoadingOverlay visible={searching} zIndex={1} />
+          {failed && (
+            <Alert color="red" icon={<IconAlertTriangle />} title="Search failed" mb="md">
+              The recipes could not be loaded. Please try again.
+            </Alert>
+          )}
           {havingResult() ? (
             <SimpleGrid cols={{ base: 1, sm: 4 }}>
               {rowsData.result.map((row) => (
@@ -224,6 +248,7 @@ const RecipeList = () => {
           pageSize={rowsData.pageSize}
           total={rowsData.total}
           hasResult={havingResult()}
+          disabled={searching}
           visiblePagination={10}
           onChange={searchForRecipe}
         />
