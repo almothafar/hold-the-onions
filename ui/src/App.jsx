@@ -1,8 +1,7 @@
-import React, { Suspense, useEffect, useState } from 'react'
+import React, { Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
-import { useSelector } from 'react-redux'
 
-import { CSpinner, useColorModes } from '@coreui/react'
+import { Center, Loader, useComputedColorScheme } from '@mantine/core'
 import { LoginPage, NotFoundPage } from 'src/routes'
 
 import './scss/style.scss'
@@ -13,33 +12,25 @@ const DefaultLayout = React.lazy(() => import('./layout/DefaultLayout'))
 
 const App = () => {
   const [userIsLogged, setUserIsLogged] = useState(false)
-
-  const { isColorModeSet, setColorMode } = useColorModes('coreui-free-react-admin-template-theme')
-  const storedTheme = useSelector((state) => state.theme)
+  const colorScheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.href.split('?')[1])
-    const theme = urlParams.get('theme') && urlParams.get('theme').match(/^[A-Za-z0-9\s]+/)[0]
-    if (theme) {
-      setColorMode(theme)
-    }
-
-    if (isColorModeSet()) {
-      return
-    }
-
-    setColorMode(storedTheme)
-
     isLoggedIn().then((loggedIn) => setUserIsLogged(loggedIn))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
+
+  // The pages still built with CoreUI follow its data-coreui-theme attribute: keep it in step with Mantine's colour scheme
+  // until CoreUI is removed (#56). A layout effect, like Mantine's own, so the two never differ on screen.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-coreui-theme', colorScheme)
+  }, [colorScheme])
 
   return (
     <BrowserRouter>
       <Suspense
         fallback={
-          <div className="pt-3 text-center">
-            <CSpinner color="primary" variant="grow" />
-          </div>
+          <Center pt="md">
+            <Loader />
+          </Center>
         }
       >
         <Routes>

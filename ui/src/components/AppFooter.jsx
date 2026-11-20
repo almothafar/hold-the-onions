@@ -1,14 +1,13 @@
-import React from 'react'
-import { CFooter } from '@coreui/react'
+import { Group, Text } from '@mantine/core'
 
-const AppFooter = () => {
-  return (
-    <CFooter className="px-4">
-      <div className="ms-auto">
-        <span className="ms-1">&copy; 2024 Al-Mothafar Al-Hasan</span>
-      </div>
-    </CFooter>
-  )
-}
+const year = new Date().getFullYear()
 
-export default React.memo(AppFooter)
+const AppFooter = () => (
+  <Group h="100%" px="md" justify="flex-end">
+    <Text size="sm" c="dimmed">
+      &copy; {year} Al-Mothafar Al-Hasan
+    </Text>
+  </Group>
+)
+
+export default AppFooter

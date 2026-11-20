@@ -7,3 +7,24 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
 })
+
+// Browser APIs Mantine needs and jsdom lacks, from https://mantine.dev/guides/vitest/. Plain functions, not vi.fn():
+// mockReset would empty a mock before each test.
+const { getComputedStyle } = window
+window.getComputedStyle = (element) => getComputedStyle(element)
+window.HTMLElement.prototype.scrollIntoView = () => {}
+window.matchMedia = (query) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: () => {},
+  removeListener: () => {},
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => false,
+})
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}

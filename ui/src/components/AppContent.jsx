@@ -1,33 +1,26 @@
-import React, { Suspense } from 'react'
+import { Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { CContainer, CSpinner } from '@coreui/react'
+import { Center, Container, Loader } from '@mantine/core'
 
-// routes config
-import routes from '../routes'
+import routes from 'src/routes'
 
-const AppContent = () => {
-  return (
-    <CContainer className="px-4" lg>
-      <Suspense fallback={<CSpinner color="primary" />}>
-        <Routes>
-          {routes.map((route, idx) => {
-            return (
-              route.element && (
-                <Route
-                  key={idx}
-                  path={route.path}
-                  exact={route.exact}
-                  name={route.name}
-                  element={<route.element />}
-                />
-              )
-            )
-          })}
-          <Route path="/" element={<Navigate to="/recipes/list" replace />} />
-        </Routes>
-      </Suspense>
-    </CContainer>
-  )
-}
+const AppContent = () => (
+  <Container size="xl" px={0}>
+    <Suspense
+      fallback={
+        <Center>
+          <Loader />
+        </Center>
+      }
+    >
+      <Routes>
+        {routes.map((route) => (
+          <Route key={route.path} path={route.path} element={<route.element />} />
+        ))}
+        <Route path="/" element={<Navigate to="/recipes/list" replace />} />
+      </Routes>
+    </Suspense>
+  </Container>
+)
 
-export default React.memo(AppContent)
+export default AppContent

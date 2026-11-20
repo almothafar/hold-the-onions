@@ -1,13 +1,10 @@
-import CIcon from '@coreui/icons-react'
-import { cilFastfood } from '@coreui/icons'
-import { CNavItem } from '@coreui/react'
+import { IconToolsKitchen2 } from '@tabler/icons-react'
 
 const _nav = [
   {
-    component: CNavItem,
     name: 'Recipe List',
     to: '/recipes',
-    icon: <CIcon icon={cilFastfood} customClassName="nav-icon" />,
+    icon: <IconToolsKitchen2 size={18} stroke={1.5} />,
   },
 ]
 
