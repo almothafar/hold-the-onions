@@ -1,5 +1,6 @@
 package com.almothafar.yum.api.controller;
 
+import com.almothafar.yum.api.dto.IngredientDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -91,6 +92,18 @@ class RecipeControllerUnitTest {
                 Arguments.of(singleton("banana"), 144.75, 5.42, "Exclude not in the list of ingredient"),
                 Arguments.of(singleton("flour"), 144.75, 0.32, "Exclude in the list of ingredient"),
                 Arguments.of(singleton("FlOuR"), 144.75, 0.32, "Exclude in the list of ingredient, case insensitive")
+        );
+    }
+
+    private static Stream<Arguments> retrieveRecipeDetailsWithoutIngredientsDataProvider() {
+        final RecipeDetailsDTO withoutNutrition = getSingleSample(1, "First Recipe").setNutrition(null);
+        final RecipeDetailsDTO withoutIngredients = getSingleSample(1, "First Recipe");
+        withoutIngredients.getNutrition().setIngredients(null);
+
+        return Stream.of(
+                // recipe, description
+                Arguments.of(withoutNutrition, "Recipe without nutrition data"),
+                Arguments.of(withoutIngredients, "Nutrition data without ingredients")
         );
     }
 
@@ -186,6 +199,30 @@ class RecipeControllerUnitTest {
                 .satisfies(recipeDetails -> assertThat(recipeDetails.getCalories()).isEqualTo(BigDecimal.valueOf(expectedCalories)))
                 .satisfies(recipeDetails -> assertThat(recipeDetails.getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(expectedCalculatedCalories)));
 
+    }
+
+    @ParameterizedTest
+    @MethodSource("retrieveRecipeDetailsWithoutIngredientsDataProvider")
+    void retrieveRecipeDetailsExcludingFromRecipeWithoutIngredients(RecipeDetailsDTO recipe, String description) {
+        when(recipeService.recipeDetails(1)).thenReturn(recipe);
+
+        // Nothing to exclude, so the recipe comes back as it was: calculated calories stay unknown rather than becoming 0.
+        assertThat(recipeController.retrieveRecipeDetails(1, singleton("flour")))
+                .as(description)
+                .isSameAs(recipe)
+                .satisfies(recipeDetails -> assertThat(recipeDetails.getCalculatedCalories()).isNull());
+    }
+
+    @Test
+    void retrieveRecipeDetailsKeepsIngredientsWithoutNameWhenExcluding() {
+        final RecipeDetailsDTO recipe = getSingleSample(1, "First Recipe");
+        recipe.getNutrition().getIngredients().get(1).setName(null);
+        when(recipeService.recipeDetails(1)).thenReturn(recipe);
+
+        assertThat(recipeController.retrieveRecipeDetails(1, singleton("flour")).getNutrition().getIngredients())
+                .as("An ingredient without a name can't match an excluded one, so it stays")
+                .extracting(IngredientDTO::getName)
+                .containsExactly(null, "cinnamon");
     }
 
     private PaginatedResponse<RecipeDetailsDTO> getMockRecipeDetails() {

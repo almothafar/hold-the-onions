@@ -26,10 +26,10 @@ const recipe = {
   },
 }
 
-const renderDetails = () =>
+const renderDetails = (model = recipe) =>
   render(
     <MantineProvider env="test">
-      <RecipeDetails model={recipe} />
+      <RecipeDetails model={model} />
     </MantineProvider>,
   )
 
@@ -55,6 +55,31 @@ describe('RecipeDetails', () => {
       ['Gluten Free', ''],
       ['honey', '2', 'tbsp'],
       ['oats', '80', 'g'],
+      ['Calories', '428', 'kcal'],
+      ['Sugar', '31', 'g'],
+    ])
+  })
+
+  it('leaves the order of the recipe it was given alone', () => {
+    renderDetails()
+
+    const names = (items) => items.map((item) => item.name)
+    expect(names(recipe.nutrition.ingredients)).toEqual(['oats', 'honey'])
+    expect(names(recipe.nutrition.nutrients)).toEqual(['Sugar', 'Calories'])
+  })
+
+  it('says there are no ingredients or nutrients for a recipe without nutrition data', () => {
+    // The api sends what a recipe lacks as null.
+    renderDetails({ ...recipe, nutrition: null, calories: null, calculatedCalories: null })
+
+    expect(rows().slice(-2)).toEqual([['None listed'], ['None listed']])
+  })
+
+  it('lists the nutrients of a recipe without an ingredient list', () => {
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: null } })
+
+    expect(rows().slice(-3)).toEqual([
+      ['None listed'],
       ['Calories', '428', 'kcal'],
       ['Sugar', '31', 'g'],
     ])
