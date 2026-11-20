@@ -39,9 +39,7 @@ const DefaultLayout = () => {
           <AppHeader />
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="xs">
-        <AppSidebar onNavigate={closeMobileNavbar} />
-      </AppShell.Navbar>
+      <AppSidebar onNavigate={closeMobileNavbar} />
       <AppShell.Main>
         <AppContent />
       </AppShell.Main>

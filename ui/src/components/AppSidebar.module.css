@@ -1,0 +1,21 @@
+/* The navbar stays dark in both colour schemes, as the CoreUI sidebar was. */
+.navbar {
+  background-color: var(--mantine-color-dark-7);
+}
+
+.link {
+  /* NavLink's own variables for the current page's background. */
+  --nl-bg: var(--mantine-color-dark-5);
+  --nl-hover: var(--mantine-color-dark-5);
+
+  color: var(--mantine-color-dark-0);
+  border-radius: var(--mantine-radius-sm);
+
+  &:hover {
+    background-color: var(--mantine-color-dark-6);
+  }
+
+  &[aria-current='page'] {
+    color: var(--mantine-color-white);
+  }
+}
