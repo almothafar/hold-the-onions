@@ -4,7 +4,15 @@ import PropTypes from 'prop-types'
 // The same window as before: the first and the last few pages, with dots between when there are more, wherever the
 // current page is. #22 replaces it with a window around the current page, which Mantine's <Pagination.Items> draws.
 const RecipePagination = (props) => {
-  const { currentPage, total, pageSize, hasResult, onChange, visiblePagination = 8 } = props
+  const {
+    currentPage,
+    total,
+    pageSize,
+    hasResult,
+    disabled,
+    onChange,
+    visiblePagination = 8,
+  } = props
 
   const noOfPages = hasResult && total > 0 && pageSize ? Math.ceil(total / pageSize) : 1
   const pages = Array.from({ length: noOfPages }, (_, index) => index + 1)
@@ -31,7 +39,7 @@ const RecipePagination = (props) => {
         total={noOfPages}
         value={currentPage}
         onChange={onChange}
-        disabled={!hasResult}
+        disabled={!hasResult || disabled}
       >
         <Group gap={5} justify="center">
           <Pagination.Previous aria-label="Previous page" />
@@ -47,6 +55,7 @@ const RecipePagination = (props) => {
 
 RecipePagination.propTypes = {
   hasResult: PropTypes.bool,
+  disabled: PropTypes.bool,
   currentPage: PropTypes.number,
   total: PropTypes.number,
   pageSize: PropTypes.number,
