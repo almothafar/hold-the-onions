@@ -1,0 +1,4 @@
+/* A card's header and footer sections, tinted as CoreUI's were: a step off the card's own white or dark-6. */
+.cap {
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
+}
