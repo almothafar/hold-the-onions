@@ -1,23 +1,51 @@
 import { useState } from 'react'
 import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardFooter,
-  CCardHeader,
-  CCardTitle,
-  CCol,
-  CForm,
-  CFormInput,
-  CFormSelect,
-  CInputGroup,
-  CInputGroupText,
-  CRow,
-} from '@coreui/react'
+  Button,
+  Card,
+  Flex,
+  Grid,
+  Group,
+  NativeSelect,
+  SimpleGrid,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { IconChevronDown } from '@tabler/icons-react'
 import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
+
+const sortOptions = [
+  { value: '', label: '---' },
+  { value: 'calories:asc', label: 'Calories (Asc)' },
+  { value: 'calories:desc', label: 'Calories (Desc)' },
+  { value: 'healthiness:asc', label: 'Healthiness (Asc)' },
+  { value: 'healthiness:desc', label: 'Healthiness (Desc)' },
+  { value: 'time:asc', label: 'Time (Asc)' },
+  { value: 'time:desc', label: 'Time (Desc)' },
+]
+const minCaloriesOptions = [{ value: '', label: '0' }, '50', '100', '150']
+const maxCaloriesOptions = [{ value: '', label: 'Unlimited' }, '200', '300', '400', '500', '600']
+const mealTypeOptions = [
+  { value: '', label: 'N/A' },
+  { value: 'main course', label: 'Main Course' },
+  { value: 'dessert', label: 'Dessert' },
+  { value: 'drink', label: 'Drink' },
+  { value: 'breakfast', label: 'Breakfast' },
+  { value: 'side dish', label: 'Side dish' },
+]
+
+// The unit, next to the chevron NativeSelect would otherwise show alone.
+const kcalSection = (
+  <Group gap={4} wrap="nowrap">
+    <Text size="sm" c="dimmed">
+      kcal
+    </Text>
+    <IconChevronDown size={14} />
+  </Group>
+)
 
 const RecipeList = () => {
   const [query, setQuery] = useState('')
@@ -28,7 +56,7 @@ const RecipeList = () => {
   const [dirtyForm, setDirtyForm] = useState(false)
 
   const [previousQuery, setPreviousQuery] = useState('')
-  const [rowsData, serRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
+  const [rowsData, setRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
 
   const validQuery = () => !!query && query.length >= 3
   const sameQuery = () => query.trim() === previousQuery
@@ -43,29 +71,11 @@ const RecipeList = () => {
 
   const makeDirty = () => setDirtyForm(true)
 
-  const searchForRecipe = async (event) => {
-    event.preventDefault()
-
-    const pageNoOperationAttr = event.currentTarget.getAttribute('data-page-operation')
-    const pageNoAttr = event.currentTarget.getAttribute('data-page')
-
-    let newPage = rowsData.pageNo
-
-    if (pageNoOperationAttr) {
-      if (pageNoOperationAttr === 'next') {
-        newPage++
-      } else {
-        newPage--
-      }
-    } else {
-      // In case not operation (next/previous) then it is a submit or select page
-      // So, In case page selected, it will be available on pageNoAttr, otherwise reset the page
-      newPage = pageNoAttr || 1
-    }
-
+  // Every search, and every page of one, is built from the form as it is now.
+  const searchForRecipe = async (pageNo) => {
     const opts = {
       pageSize: rowsData.pageSize,
-      pageNo: newPage,
+      pageNo,
     }
 
     if (sortBy) {
@@ -88,9 +98,14 @@ const RecipeList = () => {
 
     const response = await searchRecipe(query, opts)
 
-    serRowsData(response)
+    setRowsData(response)
     setPreviousQuery(query.trim())
     setDirtyForm(false)
+  }
+
+  const submit = (event) => {
+    event.preventDefault()
+    searchForRecipe(1)
   }
 
   const havingResult = () => rowsData?.result?.length > 0
@@ -99,175 +114,119 @@ const RecipeList = () => {
     return validQuery() && (dirtyForm || !sameQuery())
   }
 
+  const selectChange = (setValue) => (event) => {
+    setValue(event.currentTarget.value)
+    makeDirty()
+  }
+
   return (
     <RequireAuth>
-      <CRow>
-        <CCol xs={12}>
-          <CCard className="mb-4">
-            <CForm onSubmit={searchForRecipe}>
-              <CCardHeader>
-                <strong>Recipe Search</strong>
-              </CCardHeader>
-              <CCardBody>
-                <p className="text-body-secondary">
-                  Please define query for recipe that you want to search for, can contains a name of
-                  recipe or ingredient
-                </p>
+      {/* The card is the form, so its sections stay its direct children, as Card.Section needs. */}
+      <Card withBorder mb="lg" component="form" onSubmit={submit}>
+        <Card.Section withBorder inheritPadding py="sm">
+          <Text fw={700}>Recipe Search</Text>
+        </Card.Section>
+        <Text c="dimmed" my="md">
+          Please define query for recipe that you want to search for, can contains a name of recipe
+          or ingredient
+        </Text>
+        <Grid>
+          <Grid.Col span={{ base: 12, sm: 8 }}>
+            <TextInput
+              label="Query"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Try search for (Honey)"
+              minLength={3}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 4 }}>
+            <NativeSelect
+              label="Sort By"
+              data={sortOptions}
+              value={sortBy}
+              onChange={selectChange(setSortBy)}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+            <NativeSelect
+              label="Min Calories"
+              data={minCaloriesOptions}
+              value={minCalories}
+              onChange={selectChange(setMinCalories)}
+              rightSection={kcalSection}
+              rightSectionWidth={56}
+              rightSectionPointerEvents="none"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+            <NativeSelect
+              label="Max Calories"
+              data={maxCaloriesOptions}
+              value={maxCalories}
+              onChange={selectChange(setMaxCalories)}
+              rightSection={kcalSection}
+              rightSectionWidth={56}
+              rightSectionPointerEvents="none"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+            <NativeSelect
+              label="Meal Type"
+              data={mealTypeOptions}
+              value={mealType}
+              onChange={selectChange(setMealType)}
+            />
+          </Grid.Col>
+        </Grid>
+        <Flex direction={{ base: 'column', sm: 'row' }} justify="flex-end" gap="xs" mt="md">
+          <Button variant="default" onClick={reset}>
+            Clear
+          </Button>
+          <Button type="submit" disabled={!isValidForm()}>
+            Search
+          </Button>
+        </Flex>
+      </Card>
 
-                <CRow className="g-3">
-                  <CCol xs={12} md={8}>
-                    <CInputGroup className="mb-2">
-                      <CInputGroupText id="basic-addon3">Query</CInputGroupText>
-                      <CFormInput
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Try search for (Honey)"
-                        feedbackInvalid="Query is required"
-                        minLength={3}
-                        required
-                      />
-                    </CInputGroup>
-                  </CCol>
-                  <CCol xs={12} md={4}>
-                    <CInputGroup className="mb-2">
-                      <CInputGroupText>Sort By</CInputGroupText>
-                      <CFormSelect
-                        value={sortBy}
-                        onChange={(e) => {
-                          setSortBy(e.target.value)
-                          makeDirty()
-                        }}
-                        options={[
-                          { value: '', label: '---' },
-                          { value: 'calories:asc', label: 'Calories (Asc)' },
-                          { value: 'calories:desc', label: 'Calories (Desc)' },
-                          { value: 'healthiness:asc', label: 'Healthiness (Asc)' },
-                          { value: 'healthiness:desc', label: 'Healthiness (Desc)' },
-                          { value: 'time:asc', label: 'Time (Asc)' },
-                          { value: 'time:desc', label: 'Time (Desc)' },
-                        ]}
-                      ></CFormSelect>
-                    </CInputGroup>
-                  </CCol>
-                  <CCol xs={12} md={6} xl={4}>
-                    <CInputGroup className="mb-2">
-                      <CInputGroupText>Min Calories</CInputGroupText>
-                      <CFormSelect
-                        options={[{ value: '', label: '0' }, '50', '100', '150']}
-                        value={minCalories}
-                        onChange={(e) => {
-                          setMinCalories(e.target.value)
-                          makeDirty()
-                        }}
-                      ></CFormSelect>
-                      <CInputGroupText>kcal</CInputGroupText>
-                    </CInputGroup>
-                  </CCol>
-                  <CCol xs={12} md={6} xl={4}>
-                    <CInputGroup className="mb-2">
-                      <CInputGroupText>Max Calories</CInputGroupText>
-                      <CFormSelect
-                        value={maxCalories}
-                        onChange={(e) => {
-                          setMaxCalories(e.target.value)
-                          makeDirty()
-                        }}
-                        options={[
-                          { value: '', label: 'Unlimited' },
-                          { value: '200', label: '200' },
-                          { value: '300', label: '300' },
-                          { value: '400', label: '400' },
-                          { value: '500', label: '500' },
-                          { value: '600', label: '600' },
-                        ]}
-                      ></CFormSelect>
-                      <CInputGroupText>kcal</CInputGroupText>
-                    </CInputGroup>
-                  </CCol>
-                  <CCol xs={12} md={6} xl={4}>
-                    <CInputGroup className="mb-2">
-                      <CInputGroupText>Meal Type</CInputGroupText>
-                      <CFormSelect
-                        value={mealType}
-                        onChange={(e) => {
-                          setMealType(e.target.value)
-                          makeDirty()
-                        }}
-                        options={[
-                          { value: '', label: 'N/A' },
-                          { value: 'main course', label: 'Main Course' },
-                          { value: 'dessert', label: 'Dessert' },
-                          { value: 'drink', label: 'Drink' },
-                          { value: 'breakfast', label: 'Breakfast' },
-                          { value: 'side dish', label: 'Side dish' },
-                        ]}
-                      ></CFormSelect>
-                    </CInputGroup>
-                  </CCol>
-                </CRow>
-                <CRow className="g-3">
-                  <CCol xs={12}>
-                    <div className="d-grid gap-2 d-md-flex justify-content-md-end">
-                      <CButton color="light" type="button" onClick={reset}>
-                        Clear
-                      </CButton>
-                      <CButton color="primary" type="submit" disabled={!isValidForm()}>
-                        Search
-                      </CButton>
-                    </div>
-                  </CCol>
-                </CRow>
-              </CCardBody>
-            </CForm>
-          </CCard>
-        </CCol>
-      </CRow>
-
-      <CCard>
-        <CCardHeader>Result</CCardHeader>
-        <CCardBody>
-          <CRow
-            xs={{ cols: 1, gutter: 4 }}
-            md={{ cols: havingResult() ? 4 : 2 }}
-            className="justify-content-around"
-          >
-            {havingResult() ? (
-              rowsData.result.map((row) => (
-                <CCol key={row.id} xs>
-                  <RecipeSearchCard model={row}></RecipeSearchCard>
-                </CCol>
-              ))
-            ) : (
-              <CCol key={0}>
-                <CCard>
-                  <CCardBody>
-                    <CCardTitle as="h6">
-                      {previousQuery
-                        ? `No Result found for query "${previousQuery}"`
-                        : 'Search is not started yet'}
-                    </CCardTitle>
-                  </CCardBody>
-                  <CCardFooter>
-                    <small className="text-body-secondary">
-                      {previousQuery
-                        ? 'Please try to change your query'
-                        : 'Start your search to see result'}
-                    </small>
-                  </CCardFooter>
-                </CCard>
-              </CCol>
-            )}
-          </CRow>
-        </CCardBody>
+      <Card withBorder>
+        <Card.Section withBorder inheritPadding py="sm">
+          <Text>Result</Text>
+        </Card.Section>
+        <Card.Section inheritPadding py="md">
+          {havingResult() ? (
+            <SimpleGrid cols={{ base: 1, sm: 4 }}>
+              {rowsData.result.map((row) => (
+                <RecipeSearchCard key={row.id} model={row} />
+              ))}
+            </SimpleGrid>
+          ) : (
+            <Card withBorder w={{ base: '100%', sm: '50%' }} mx="auto">
+              <Title order={6}>
+                {previousQuery
+                  ? `No Result found for query "${previousQuery}"`
+                  : 'Search is not started yet'}
+              </Title>
+              <Card.Section withBorder inheritPadding py="xs" mt="md">
+                <Text size="sm" c="dimmed">
+                  {previousQuery
+                    ? 'Please try to change your query'
+                    : 'Start your search to see result'}
+                </Text>
+              </Card.Section>
+            </Card>
+          )}
+        </Card.Section>
         <RecipePagination
-          currenPage={rowsData.pageNo}
+          currentPage={rowsData.pageNo}
           pageSize={rowsData.pageSize}
           total={rowsData.total}
           hasResult={havingResult()}
           visiblePagination={10}
-          onClick={searchForRecipe}
-        ></RecipePagination>
-      </CCard>
+          onChange={searchForRecipe}
+        />
+      </Card>
     </RequireAuth>
   )
 }

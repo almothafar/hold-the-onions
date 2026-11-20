@@ -1,66 +1,57 @@
-import { CPagination, CPaginationItem } from '@coreui/react'
+import { Box, Group, Pagination } from '@mantine/core'
 import PropTypes from 'prop-types'
 
+// The same window as before: the first and the last few pages, with dots between when there are more, wherever the
+// current page is. #22 replaces it with a window around the current page, which Mantine's <Pagination.Items> draws.
 const RecipePagination = (props) => {
-  const { currenPage, total, pageSize, hasResult, onClick, visiblePagination = 8 } = props
+  const { currentPage, total, pageSize, hasResult, onChange, visiblePagination = 8 } = props
 
-  const pages = []
-
-  const noOfPages = total && pageSize ? Math.ceil(total / pageSize) : 1
-
-  if (hasResult && total > 0) {
-    for (let page = 1; page <= noOfPages; page++) {
-      pages.push(
-        <CPaginationItem key={page} data-page={page} active={page === currenPage} onClick={onClick}>
-          {page}
-        </CPaginationItem>,
-      )
-    }
-  } else {
-    pages.push(
-      <CPaginationItem key={1} disabled>
-        1
-      </CPaginationItem>,
-    )
-  }
+  const noOfPages = hasResult && total > 0 && pageSize ? Math.ceil(total / pageSize) : 1
+  const pages = Array.from({ length: noOfPages }, (_, index) => index + 1)
 
   const needSpacer = noOfPages > visiblePagination
   const dividend = needSpacer ? visiblePagination : noOfPages
   const firstPart = Math.ceil(dividend / 2)
   const secondPart = Math.floor(dividend / 2)
 
+  const control = (page) => (
+    <Pagination.Control
+      key={page}
+      active={hasResult && page === currentPage}
+      aria-current={hasResult && page === currentPage ? 'page' : undefined}
+      onClick={() => onChange(page)}
+    >
+      {page}
+    </Pagination.Control>
+  )
+
   return (
-    <CPagination align="center">
-      <CPaginationItem
-        key="previous"
-        data-page-operation="previous"
-        disabled={currenPage <= 1}
-        onClick={onClick}
+    <Box component="nav" aria-label="Pages">
+      <Pagination.Root
+        total={noOfPages}
+        value={currentPage}
+        onChange={onChange}
+        disabled={!hasResult}
       >
-        Previous
-      </CPaginationItem>
-      {pages.slice(0, firstPart)}
-      {needSpacer ? [<CPaginationItem key="dots">...</CPaginationItem>] : ''}
-      {secondPart ? pages.slice(-secondPart, pages.length) : ''}
-      <CPaginationItem
-        key="next"
-        data-page-operation="next"
-        disabled={!hasResult || currenPage === noOfPages}
-        onClick={onClick}
-      >
-        Next
-      </CPaginationItem>
-    </CPagination>
+        <Group gap={5} justify="center">
+          <Pagination.Previous aria-label="Previous page" />
+          {pages.slice(0, firstPart).map(control)}
+          {needSpacer && <Pagination.Dots />}
+          {secondPart > 0 && pages.slice(-secondPart).map(control)}
+          <Pagination.Next aria-label="Next page" />
+        </Group>
+      </Pagination.Root>
+    </Box>
   )
 }
 
 RecipePagination.propTypes = {
   hasResult: PropTypes.bool,
-  currenPage: PropTypes.number,
+  currentPage: PropTypes.number,
   total: PropTypes.number,
   pageSize: PropTypes.number,
   visiblePagination: PropTypes.number,
-  onClick: PropTypes.func,
+  onChange: PropTypes.func,
 }
 
 export default RecipePagination

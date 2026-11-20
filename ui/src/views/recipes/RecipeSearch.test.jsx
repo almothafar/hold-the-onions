@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MantineProvider } from '@mantine/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchRecipe } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
@@ -38,22 +39,25 @@ const searchFinds = (total) =>
     return { result, total, pageSize, pageNo: Number(pageNo) }
   })
 
-// The form has no labels yet (#40), so a field is found through the text beside it.
-const field = (name) => screen.getByText(name).parentElement
-const queryInput = () => within(field('Query')).getByRole('textbox')
-const selectField = (name) => within(field(name)).getByRole('combobox')
+const queryInput = () => screen.getByRole('textbox', { name: 'Query' })
+const selectField = (name) => screen.getByRole('combobox', { name })
 
-const pagination = () => screen.getByRole('navigation')
+const pagination = () => screen.getByRole('navigation', { name: 'Pages' })
+// The page numbers, then Previous and Next by their labels, in the order they show.
 const pageControlLabels = () =>
   within(pagination())
-    .getAllByRole('listitem')
-    .map((item) => item.textContent)
-const pageControl = (text) => within(pagination()).getByText(text)
-const currentPage = () => within(pagination()).getByRole('listitem', { current: 'page' })
+    .getAllByRole('button')
+    .map((control) => control.getAttribute('aria-label') ?? control.textContent)
+const pageControl = (name) => within(pagination()).getByRole('button', { name })
+const currentPage = () => within(pagination()).getByRole('button', { current: 'page' })
 
 const renderSearchPage = async () => {
   const user = userEvent.setup()
-  render(<RecipeSearch />)
+  render(
+    <MantineProvider env="test">
+      <RecipeSearch />
+    </MantineProvider>,
+  )
   await screen.findByText('Recipe Search')
   return user
 }
@@ -146,15 +150,16 @@ describe('RecipeSearch', () => {
     expect(searchButton).toBeEnabled()
   })
 
-  // The page window and paging after the form was edited are #22's to test.
+  // Paging after the form was edited is #22's to test, and so is the window around the current page that replaces
+  // the one pinned here.
   describe('pagination', () => {
     it('offers only a disabled first page before there are results', async () => {
       await renderSearchPage()
 
-      expect(pageControlLabels()).toEqual(['Previous', '1', 'Next'])
-      expect(pageControl('Previous')).toHaveAttribute('aria-disabled', 'true')
-      expect(pageControl('1')).toHaveAttribute('aria-disabled', 'true')
-      expect(pageControl('Next')).toHaveAttribute('aria-disabled', 'true')
+      expect(pageControlLabels()).toEqual(['Previous page', '1', 'Next page'])
+      expect(pageControl('Previous page')).toBeDisabled()
+      expect(pageControl('1')).toBeDisabled()
+      expect(pageControl('Next page')).toBeDisabled()
     })
 
     it('shows a page for each page of results, with the first one current', async () => {
@@ -163,7 +168,9 @@ describe('RecipeSearch', () => {
 
       await search(user, 'honey')
 
-      await waitFor(() => expect(pageControlLabels()).toEqual(['Previous', '1', '2', '3', 'Next']))
+      await waitFor(() =>
+        expect(pageControlLabels()).toEqual(['Previous page', '1', '2', '3', 'Next page']),
+      )
       expect(currentPage()).toHaveTextContent('1')
     })
 
@@ -173,7 +180,7 @@ describe('RecipeSearch', () => {
       await user.selectOptions(selectField('Sort By'), 'Time (Asc)')
       await search(user, 'honey')
 
-      await user.click(await within(pagination()).findByText('2'))
+      await user.click(await within(pagination()).findByRole('button', { name: '2' }))
 
       expect(sentSearch()).toEqual({
         query: 'honey',
@@ -189,43 +196,53 @@ describe('RecipeSearch', () => {
       searchFinds(36)
       const user = await renderSearchPage()
       await search(user, 'honey')
-      await within(pagination()).findByText('3')
+      await within(pagination()).findByRole('button', { name: '3' })
 
-      await user.click(pageControl('Next'))
+      await user.click(pageControl('Next page'))
       expect(sentSearch()).toMatchObject({ query: 'honey', pageNo: '2' })
       await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
 
-      await user.click(pageControl('Previous'))
+      await user.click(pageControl('Previous page'))
       expect(sentSearch()).toMatchObject({ query: 'honey', pageNo: '1' })
       await waitFor(() => expect(currentPage()).toHaveTextContent('1'))
     })
 
-    // Only the disabled state: what stops a click today is CoreUI's pointer-events CSS, which jsdom does not load.
     it('disables Previous on the first page and Next on the last', async () => {
       searchFinds(36)
       const user = await renderSearchPage()
       await search(user, 'honey')
-      await within(pagination()).findByText('3')
+      await within(pagination()).findByRole('button', { name: '3' })
 
-      expect(pageControl('Previous')).toHaveAttribute('aria-disabled', 'true')
-      expect(pageControl('Next')).not.toHaveAttribute('aria-disabled')
+      expect(pageControl('Previous page')).toBeDisabled()
+      expect(pageControl('Next page')).toBeEnabled()
 
       await user.click(pageControl('3'))
       await waitFor(() => expect(currentPage()).toHaveTextContent('3'))
-      expect(pageControl('Previous')).not.toHaveAttribute('aria-disabled')
-      expect(pageControl('Next')).toHaveAttribute('aria-disabled', 'true')
+      expect(pageControl('Previous page')).toBeEnabled()
+      expect(pageControl('Next page')).toBeDisabled()
     })
 
-    it('keeps the first and last of many pages in reach, with a gap between', async () => {
+    it('keeps the first and last five of many pages in reach, with a gap between', async () => {
       searchFinds(240)
       const user = await renderSearchPage()
 
       await search(user, 'honey')
 
-      expect(await within(pagination()).findByText('20')).toBeInTheDocument()
-      expect(pageControl('1')).toBeInTheDocument()
-      expect(pageControl('...')).toBeInTheDocument()
-      expect(within(pagination()).queryByText('10')).not.toBeInTheDocument()
+      await within(pagination()).findByRole('button', { name: '20' })
+      expect(pageControlLabels()).toEqual([
+        'Previous page',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '16',
+        '17',
+        '18',
+        '19',
+        '20',
+        'Next page',
+      ])
     })
   })
 })
