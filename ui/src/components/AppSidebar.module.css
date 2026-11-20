@@ -3,6 +3,26 @@
   background-color: var(--mantine-color-dark-7);
 }
 
+/* As tall as the header beside it, so the logo sits level with the header's content. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  height: var(--app-shell-header-height);
+  padding-inline: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--mantine-color-dark-5);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  color: var(--mantine-color-white);
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .link {
   /* NavLink's own variables for the current page's background. */
   --nl-bg: var(--mantine-color-dark-5);

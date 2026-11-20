@@ -33,16 +33,12 @@ const AppHeader = () => {
 
   return (
     <>
-      <Group justify="space-between" wrap="nowrap" flex={1}>
-        <Group wrap="nowrap">
-          <Anchor component={Link} to="/recipes" c="inherit" fw={700} underline="never">
-            YUM Controller
-          </Anchor>
-          <Anchor component={Link} to="/recipes" visibleFrom="sm">
-            Search
-          </Anchor>
-        </Group>
-        <Group gap="xs" wrap="nowrap">
+      <Group wrap="nowrap" flex={1}>
+        <Anchor component={Link} to="/recipes" visibleFrom="sm">
+          Search
+        </Anchor>
+        {/* ml="auto" keeps these on the right when the Search link is hidden on phones. */}
+        <Group gap="xs" wrap="nowrap" ml="auto">
           <Menu position="bottom-end">
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Colour scheme">

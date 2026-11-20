@@ -28,6 +28,15 @@ const renderAppAt = async (path) => {
 }
 
 describe('the app shell', () => {
+  it('shows the logo in the navbar, linking to the recipe list', async () => {
+    await renderAppAt('/recipes/list')
+
+    const navbar = screen.getByRole('navigation', { name: 'Main' })
+    const logo = within(navbar).getByRole('link', { name: 'YUM Controller' })
+
+    expect(logo).toHaveAttribute('href', '/recipes')
+  })
+
   it('switches Mantine and CoreUI to the colour scheme chosen in the header', async () => {
     const user = userEvent.setup()
     await renderAppAt('/recipes/list')

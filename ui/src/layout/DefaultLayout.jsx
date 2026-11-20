@@ -9,8 +9,10 @@ const DefaultLayout = () => {
     useDisclosure(false)
   const [desktopNavbarOpened, { toggle: toggleDesktopNavbar }] = useDisclosure(true)
 
+  // The "alt" layout runs the navbar the full height of the page, with the header and footer beside it.
   return (
     <AppShell
+      layout="alt"
       header={{ height: 60 }}
       navbar={{
         width: 256,
@@ -39,7 +41,7 @@ const DefaultLayout = () => {
           <AppHeader />
         </Group>
       </AppShell.Header>
-      <AppSidebar onNavigate={closeMobileNavbar} />
+      <AppSidebar onClose={closeMobileNavbar} />
       <AppShell.Main>
         <AppContent />
       </AppShell.Main>
