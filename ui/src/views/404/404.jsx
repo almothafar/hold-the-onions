@@ -1,23 +1,19 @@
-import { CCol, CContainer, CRow } from '@coreui/react'
+import { Center, Group, Text, Title } from '@mantine/core'
 
-const Page404 = () => {
-  return (
-    <div className="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
-      <CContainer>
-        <CRow className="justify-content-center">
-          <CCol md={6}>
-            <div className="clearfix">
-              <h1 className="float-start display-3 me-4">404</h1>
-              <h4 className="pt-3">Oops! You{"'"}re lost.</h4>
-              <p className="text-body-secondary float-start">
-                The page you are looking for was not found.
-              </p>
-            </div>
-          </CCol>
-        </CRow>
-      </CContainer>
-    </div>
-  )
-}
+const Page404 = () => (
+  <Center mih="100dvh" p="md">
+    <Group gap="lg" wrap="nowrap">
+      <Title order={1} fz={72} fw={300} lh={1}>
+        404
+      </Title>
+      <div>
+        <Title order={2} size="h4">
+          Oops! You&apos;re lost.
+        </Title>
+        <Text c="dimmed">The page you are looking for was not found.</Text>
+      </div>
+    </Group>
+  </Center>
+)
 
 export default Page404

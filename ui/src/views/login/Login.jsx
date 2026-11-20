@@ -1,38 +1,41 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardGroup,
-  CCol,
-  CContainer,
-  CForm,
-  CFormInput,
-  CInputGroup,
-  CInputGroupText,
-  CPopover,
-  CRow,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilLockLocked, cilUser } from '@coreui/icons'
+  Anchor,
+  Box,
+  Button,
+  Container,
+  Flex,
+  Group,
+  HoverCard,
+  Paper,
+  PasswordInput,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
+import classes from './Login.module.css'
+
+const MIN_LENGTH = 6
 
 const Login = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  // A field's hint waits until you leave it, so it doesn't interrupt typing.
+  const [leftField, setLeftField] = useState({ username: false, password: false })
   const [joke, setJoke] = useState('')
   const navigate = useNavigate()
 
   // Third-party text, so it is rendered as text: one paragraph per line, never as markup.
   const jokeLines = joke.split('\n').filter((line) => line.trim())
 
-  const validPassword = () => !!password && password.length >= 6
-  const validUsername = () => !!username && username.length >= 6
-  const isValid = () => {
-    return validPassword() && validUsername()
-  }
+  const validUsername = username.length >= MIN_LENGTH
+  const validPassword = password.length >= MIN_LENGTH
 
   const login = async () => {
     await userLogin(username, password)
@@ -46,92 +49,84 @@ const Login = () => {
   }, [])
 
   return (
-    <div className="bg-body-tertiary min-vh-100 d-flex flex-row align-items-start align-items-sm-center">
-      <CContainer sm={true}>
-        <CRow className="justify-content-center">
-          <CCol sm={12} lg={10}>
-            <CCardGroup>
-              <CCard className="p-4 flex-row align-items-center">
-                <CCardBody>
-                  <CForm onSubmit={login}>
-                    <h1>Login</h1>
-                    <p className="text-body-secondary">Sign In to your account</p>
-                    <CInputGroup className="mb-3">
-                      <CInputGroupText>
-                        <CIcon icon={cilUser} />
-                      </CInputGroupText>
-                      <CFormInput
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Username"
-                        autoComplete="username"
-                        minLength={6}
-                        feedbackInvalid="Please provide a valid username (demo hint: it should be at least 6 characters long)."
-                        required
-                      />
-                    </CInputGroup>
-                    <CInputGroup className="mb-4">
-                      <CInputGroupText>
-                        <CIcon icon={cilLockLocked} />
-                      </CInputGroupText>
-                      <CFormInput
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        type="password"
-                        placeholder="Password"
-                        autoComplete="current-password"
-                        minLength={6}
-                        feedbackInvalid="Please provide a valid password (demo hint: it should be at least 6 characters long)."
-                        required
-                      />
-                    </CInputGroup>
-                    <CRow>
-                      <CCol xs={6}>
-                        <CButton
-                          color="primary"
-                          className="px-4"
-                          disabled={!isValid()}
-                          type="submit"
-                        >
-                          Login
-                        </CButton>
-                      </CCol>
-                      <CCol xs={6} className="text-right">
-                        <CPopover
-                          trigger="hover"
-                          title="Guess what!"
-                          content="There is no need to provide any username/password, this is just a mock, just type anything :)"
-                          placement="top"
-                        >
-                          <CButton color="link" className="px-0">
-                            Forgot password?
-                          </CButton>
-                        </CPopover>
-                      </CCol>
-                    </CRow>
-                  </CForm>
-                </CCardBody>
-              </CCard>
-              <CCard className="text-white bg-primary py-5 navbar-nav-scroll">
-                <CCardBody className="text-center">
-                  <div>
-                    <h4>Smile 😊</h4>
-                    <br />
-                    <div className="d-flex flex-column gap-3 text-start">
-                      {jokeLines.map((line, index) => (
-                        <p key={index} className="mb-0">
-                          {line}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </CCardBody>
-              </CCard>
-            </CCardGroup>
-          </CCol>
-        </CRow>
-      </CContainer>
-    </div>
+    <Flex mih="100dvh" align={{ base: 'flex-start', sm: 'center' }} py="md">
+      <Container size="md" w="100%">
+        <Paper withBorder radius="md" className={classes.card}>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={0}>
+            <Box p="xl">
+              {/* No preventDefault yet, so the browser also submits the form and reloads the page: #21. */}
+              <form onSubmit={login}>
+                <Title order={1}>Login</Title>
+                <Text c="dimmed" mb="lg">
+                  Sign In to your account
+                </Text>
+                <Stack gap="md">
+                  <TextInput
+                    value={username}
+                    onChange={(event) => setUsername(event.currentTarget.value)}
+                    onBlur={() => setLeftField((left) => ({ ...left, username: true }))}
+                    placeholder="Username"
+                    autoComplete="username"
+                    leftSection={<IconUser size={16} />}
+                    minLength={MIN_LENGTH}
+                    error={
+                      leftField.username &&
+                      !validUsername &&
+                      'Please provide a valid username (demo hint: it should be at least 6 characters long).'
+                    }
+                    required
+                  />
+                  <PasswordInput
+                    value={password}
+                    onChange={(event) => setPassword(event.currentTarget.value)}
+                    onBlur={() => setLeftField((left) => ({ ...left, password: true }))}
+                    placeholder="Password"
+                    autoComplete="current-password"
+                    leftSection={<IconLock size={16} />}
+                    minLength={MIN_LENGTH}
+                    error={
+                      leftField.password &&
+                      !validPassword &&
+                      'Please provide a valid password (demo hint: it should be at least 6 characters long).'
+                    }
+                    required
+                  />
+                </Stack>
+                <Group justify="space-between" mt="xl">
+                  <Button type="submit" disabled={!(validUsername && validPassword)} px="xl">
+                    Login
+                  </Button>
+                  <HoverCard position="top" withArrow>
+                    <HoverCard.Target>
+                      <Anchor component="button" type="button">
+                        Forgot password?
+                      </Anchor>
+                    </HoverCard.Target>
+                    <HoverCard.Dropdown maw={280}>
+                      <Text fw={700}>Guess what!</Text>
+                      <Text size="sm">
+                        There is no need to provide any username/password, this is just a mock, just
+                        type anything :)
+                      </Text>
+                    </HoverCard.Dropdown>
+                  </HoverCard>
+                </Group>
+              </form>
+            </Box>
+            <Box p="xl" className={classes.joke}>
+              <Title order={2} size="h4" ta="center" mb="lg">
+                Smile 😊
+              </Title>
+              <Stack gap="md">
+                {jokeLines.map((line, index) => (
+                  <Text key={index}>{line}</Text>
+                ))}
+              </Stack>
+            </Box>
+          </SimpleGrid>
+        </Paper>
+      </Container>
+    </Flex>
   )
 }
 
