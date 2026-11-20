@@ -7,7 +7,8 @@ const assetPathsSeenFrom = (pagePath, html) =>
     .map((match) => new URL(match[1], `http://localhost${pagePath}`).pathname)
     .filter((path) => path.includes('/assets/'))
 
-describe('the built UI', () => {
+// A real build takes a couple of seconds here, but can pass Vitest's 5-second default on a busy CI runner.
+describe('the built UI', { timeout: 30_000 }, () => {
   it('loads its assets from /assets/ on a nested page, so the page can be reloaded', async () => {
     // In memory: nothing is written to build/.
     const { output } = await build({
