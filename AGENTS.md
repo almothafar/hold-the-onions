@@ -10,7 +10,7 @@ A request travels **UI → gateway → api → Spoonacular**. In development the
 | --- | --- |
 | `api/` | Spring Boot 4.1, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (Spoonacular calls), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
 | `gateway/` | Spring Cloud Gateway Server WebMVC, its own wrapper. Routing and the bearer-token predicate live in `application.yaml`; there is almost no Java. |
-| `ui/` | React 19, React Router 8, Vite 8, Mantine 9 replacing CoreUI 5. API calls in `src/services/`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
+| `ui/` | React 19, React Router 8, Vite 8, Mantine 9. API calls in `src/services/`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
 | `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY` in the environment. |
 | `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
 
@@ -65,7 +65,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - Import app code through the `src/` alias, as the existing files do.
 - HTTP goes through `src/services/` and its axios instance. Components do not call axios.
 - Routing comes from `react-router` (v8). `react-router-dom` no longer exists.
-- **Mantine 9 is replacing CoreUI** ([ADR 0001](docs/adr/0001-ui-library.md)), one area at a time under #57. New UI uses Mantine components and `@tabler/icons-react` icons, not CoreUI. Read Mantine's docs through https://mantine.dev/llms.txt (v9). While CoreUI is still loaded, keep `@mantine/core/styles.css` imported in `src/index.jsx`, before `App`. Raise any other UI or state library in an issue before adding it.
+- **Build UI from Mantine 9** components and `@tabler/icons-react` icons ([ADR 0001](docs/adr/0001-ui-library.md)). Read Mantine's docs through https://mantine.dev/llms.txt (v9). Styles beyond Mantine's props go in a CSS module next to the component; `postcss-preset-mantine` handles `light-dark()` and the breakpoint variables. Raise any other UI or state library in an issue before adding it.
 - **Never render remote content with `dangerouslySetInnerHTML`.** Text from Spoonacular is untrusted.
 - **Lint is React's recommended preset** (`eslint-plugin-react-hooks`: the Rules of Hooks plus the React Compiler rules) on top of `@eslint/js` recommended, and Prettier formats (no semicolons, single quotes, 100 columns). Lint must show 0 problems. Do not disable a rule to get there: fix the code, or raise it in the PR.
 - Async work in an effect sets state in its promise callbacks, not through a helper called from the effect body (`react-hooks/set-state-in-effect`).

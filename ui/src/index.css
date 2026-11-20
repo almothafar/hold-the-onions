@@ -1,0 +1,4 @@
+/* The page behind the cards: a step darker than the cards and their tinted headers, as CoreUI's was, so both stand out. */
+body {
+  background-color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-8));
+}

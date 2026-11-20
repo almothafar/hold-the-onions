@@ -37,17 +37,15 @@ describe('the app shell', () => {
     expect(logo).toHaveAttribute('href', '/recipes')
   })
 
-  it('switches Mantine and CoreUI to the colour scheme chosen in the header', async () => {
+  it('switches to the colour scheme chosen in the header', async () => {
     const user = userEvent.setup()
     await renderAppAt('/recipes/list')
     expect(html).toHaveAttribute('data-mantine-color-scheme', 'light')
-    expect(html).toHaveAttribute('data-coreui-theme', 'light')
 
     await user.click(screen.getByRole('button', { name: 'Colour scheme' }))
     await user.click(screen.getByRole('menuitem', { name: 'Dark' }))
 
     expect(html).toHaveAttribute('data-mantine-color-scheme', 'dark')
-    expect(html).toHaveAttribute('data-coreui-theme', 'dark')
   })
 
   it('keeps you logged in when you cancel the logout', async () => {

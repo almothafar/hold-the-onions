@@ -42,7 +42,7 @@ export default defineConfig(() => {
           replacement: `${path.resolve(import.meta.dirname, 'src')}/`,
         },
       ],
-      extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.scss'],
+      extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json'],
     },
     preview: {
       port: 3000,
