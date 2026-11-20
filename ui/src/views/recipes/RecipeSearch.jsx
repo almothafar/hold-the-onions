@@ -16,6 +16,7 @@ import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
+import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const sortOptions = [
   { value: '', label: '---' },
@@ -123,7 +124,7 @@ const RecipeList = () => {
     <RequireAuth>
       {/* The card is the form, so its sections stay its direct children, as Card.Section needs. */}
       <Card withBorder mb="lg" component="form" onSubmit={submit}>
-        <Card.Section withBorder inheritPadding py="sm">
+        <Card.Section withBorder inheritPadding py="sm" className={cardClasses.cap}>
           <Text fw={700}>Recipe Search</Text>
         </Card.Section>
         <Text c="dimmed" my="md">
@@ -191,7 +192,7 @@ const RecipeList = () => {
       </Card>
 
       <Card withBorder>
-        <Card.Section withBorder inheritPadding py="sm">
+        <Card.Section withBorder inheritPadding py="sm" className={cardClasses.cap}>
           <Text>Result</Text>
         </Card.Section>
         <Card.Section inheritPadding py="md">
@@ -208,7 +209,7 @@ const RecipeList = () => {
                   ? `No Result found for query "${previousQuery}"`
                   : 'Search is not started yet'}
               </Title>
-              <Card.Section withBorder inheritPadding py="xs" mt="md">
+              <Card.Section withBorder inheritPadding py="xs" mt="md" className={cardClasses.cap}>
                 <Text size="sm" c="dimmed">
                   {previousQuery
                     ? 'Please try to change your query'

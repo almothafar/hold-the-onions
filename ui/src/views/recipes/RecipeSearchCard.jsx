@@ -4,6 +4,7 @@ import { IconInfoCircle } from '@tabler/icons-react'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
 import RecipeModel from 'src/views/recipes/RecipeModel'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
+import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const ratingColor = (rating) => {
   if (rating <= 25) {
@@ -26,8 +27,8 @@ const RecipeSearchCard = (props) => {
       <Card.Section>
         <Image src={model.image} fallbackSrc={NoImageSrc} />
       </Card.Section>
-      {/* Two lines high however long the title, so the cards in a row line up. */}
-      <Title order={6} lineClamp={2} h="2lh" my="md">
+      {/* Two lines high however long the title, so the cards in a row line up; sized as CoreUI's card titles were. */}
+      <Title order={6} fz="md" fw={500} lh={1.2} lineClamp={2} h="2lh" my="md">
         {model.title}
       </Title>
       <Card.Section>
@@ -76,7 +77,7 @@ const RecipeSearchCard = (props) => {
           </Table.Tbody>
         </Table>
       </Card.Section>
-      <Card.Section withBorder>
+      <Card.Section withBorder className={cardClasses.cap}>
         <Button variant="subtle" fullWidth radius={0} onClick={openDetails}>
           Recipe Details
         </Button>
