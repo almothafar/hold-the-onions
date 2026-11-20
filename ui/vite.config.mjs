@@ -10,7 +10,6 @@ export default defineConfig(() => {
   const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`;
 
   return {
-    base: './',
     build: {
       outDir: 'build',
     },
