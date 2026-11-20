@@ -17,6 +17,6 @@ The UI was built on the CoreUI free React admin template. CoreUI's free tier lac
 ## Consequences
 
 - The move goes one area at a time, with both libraries loaded until CoreUI is removed. While they coexist, `@mantine/core/styles.css` is imported in `ui/src/index.jsx`, before `App` brings in CoreUI's stylesheet. Both set page-wide `body` styles, and the later one wins, so CoreUI keeps the page looking as it did. Imported the other way round, Mantine's `body` line height (1.55, against CoreUI's 1.5) shifts every page. Mantine's layered `styles.layer.css` doesn't help here. Unlayered styles beat layered ones, so CoreUI's resets, such as `button { border-radius: 0 }`, would override Mantine's component styles.
-- Until the shell moves (#52), Mantine's colour scheme (`data-mantine-color-scheme`) and CoreUI's colour mode (`data-coreui-theme`) are separate; CoreUI's toggle does not switch Mantine components.
+- Mantine's colour scheme is the only one the user picks. Until CoreUI is removed (#56), `ui/src/App.jsx` copies it into CoreUI's `data-coreui-theme` attribute, so the pages still built with CoreUI follow it.
 - Icons come from `@tabler/icons-react`, as in Mantine's docs.
 - TypeScript (#32) waits for the migration, so no view is rewritten twice.

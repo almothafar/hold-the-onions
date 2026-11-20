@@ -1,59 +1,28 @@
-import React from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { NavLink as RouterNavLink } from 'react-router'
+import { AppShell, NavLink } from '@mantine/core'
+import PropTypes from 'prop-types'
 
-import {
-  CCloseButton,
-  CSidebar,
-  CSidebarBrand,
-  CSidebarFooter,
-  CSidebarHeader,
-  CSidebarToggler,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
+import navigation from 'src/_nav'
+import classes from './AppSidebar.module.css'
 
-import { AppSidebarNav } from './AppSidebarNav'
+// React Router's NavLink marks the current page with aria-current, which Mantine's NavLink styles as active.
+const AppSidebar = ({ onNavigate }) => (
+  <AppShell.Navbar p="xs" withBorder={false} className={classes.navbar}>
+    {navigation.map((item) => (
+      <NavLink
+        key={item.to}
+        label={item.name}
+        leftSection={item.icon}
+        onClick={onNavigate}
+        className={classes.link}
+        renderRoot={(props) => <RouterNavLink to={item.to} {...props} />}
+      />
+    ))}
+  </AppShell.Navbar>
+)
 
-import { logo } from 'src/assets/brand/logo'
-import { sygnet } from 'src/assets/brand/sygnet'
-
-// sidebar nav config
-import navigation from '../_nav'
-
-const AppSidebar = () => {
-  const dispatch = useDispatch()
-  const unfoldable = useSelector((state) => state.sidebarUnfoldable)
-  const sidebarShow = useSelector((state) => state.sidebarShow)
-
-  return (
-    <CSidebar
-      className="border-end"
-      colorScheme="dark"
-      position="fixed"
-      unfoldable={unfoldable}
-      visible={sidebarShow}
-      onVisibleChange={(visible) => {
-        dispatch({ type: 'set', sidebarShow: visible })
-      }}
-    >
-      <CSidebarHeader className="border-bottom">
-        <CSidebarBrand to="/">
-          <CIcon customClassName="sidebar-brand-full" icon={logo} height={32} />
-          <CIcon customClassName="sidebar-brand-narrow" icon={sygnet} height={32} />
-        </CSidebarBrand>
-        <CCloseButton
-          className="d-lg-none"
-          dark
-          onClick={() => dispatch({ type: 'set', sidebarShow: false })}
-        />
-      </CSidebarHeader>
-      <AppSidebarNav items={navigation} />
-      <CSidebarFooter className="border-top d-none d-lg-flex">
-        <CSidebarToggler
-          onClick={() => dispatch({ type: 'set', sidebarUnfoldable: !unfoldable })}
-        />
-      </CSidebarFooter>
-    </CSidebar>
-  )
+AppSidebar.propTypes = {
+  onNavigate: PropTypes.func,
 }
 
-export default React.memo(AppSidebar)
+export default AppSidebar
