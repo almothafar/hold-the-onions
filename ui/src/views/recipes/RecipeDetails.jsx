@@ -8,15 +8,22 @@ import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 // A copy, so showing the details doesn't reorder the search result's own lists.
 const sortedByName = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name))
 
-// Ingredients and nutrients alike: a name, an amount and a unit, which some don't have.
+// Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
+// has neither list.
 const NutritionRows = ({ items }) =>
-  sortedByName(items).map((item, index) => (
-    <Table.Tr key={index} tt="capitalize">
-      <Table.Th scope="row">{item.name}</Table.Th>
-      <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
-      <Table.Td>{item.unit}</Table.Td>
+  items?.length ? (
+    sortedByName(items).map((item, index) => (
+      <Table.Tr key={index} tt="capitalize">
+        <Table.Th scope="row">{item.name}</Table.Th>
+        <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
+        <Table.Td>{item.unit}</Table.Td>
+      </Table.Tr>
+    ))
+  ) : (
+    <Table.Tr>
+      <Table.Td c="dimmed">None listed</Table.Td>
     </Table.Tr>
-  ))
+  )
 
 NutritionRows.propTypes = {
   items: PropTypes.arrayOf(
@@ -105,7 +112,7 @@ const RecipeDetails = (props) => {
       <Card.Section>
         <Table horizontalSpacing="md">
           <Table.Tbody>
-            <NutritionRows items={model.nutrition.ingredients} />
+            <NutritionRows items={model.nutrition?.ingredients} />
           </Table.Tbody>
         </Table>
       </Card.Section>
@@ -117,7 +124,7 @@ const RecipeDetails = (props) => {
       <Card.Section>
         <Table horizontalSpacing="md">
           <Table.Tbody>
-            <NutritionRows items={model.nutrition.nutrients} />
+            <NutritionRows items={model.nutrition?.nutrients} />
           </Table.Tbody>
         </Table>
       </Card.Section>

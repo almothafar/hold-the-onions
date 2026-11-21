@@ -1,6 +1,7 @@
 package com.almothafar.yum.api.controller;
 
 import com.almothafar.yum.api.dto.IngredientDTO;
+import com.almothafar.yum.api.dto.NutritionDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -132,10 +133,20 @@ public class RecipeController {
     private RecipeDetailsDTO getFilteredRecipeDetails(RecipeDetailsDTO recipeDetails, Set<String> excludeIngredients) {
         log.info("Excluding ingredients {} from: {}:{}", excludeIngredients, recipeDetails.getId(), recipeDetails.getTitle());
 
+        final NutritionDTO nutrition = recipeDetails.getNutrition();
+        // A recipe without nutrition data, or without its ingredient list, has nothing to exclude. Leaving it as it is keeps calculated calories unknown
+        // rather than 0.
+        if (isNull(nutrition) || isNull(nutrition.getIngredients())) {
+            return recipeDetails;
+        }
+
         final Set<String> normalizedExcludeList = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
 
-        final List<IngredientDTO> filteredIngredients = recipeDetails.getNutrition().getIngredients().stream().parallel().filter(ingredient -> !normalizedExcludeList.contains(ingredient.getName().toLowerCase())).toList();
-        recipeDetails.getNutrition().setIngredients(filteredIngredients);
+        // An ingredient without a name can't match an excluded one, so it stays.
+        final List<IngredientDTO> filteredIngredients = nutrition.getIngredients().stream().parallel()
+                .filter(ingredient -> isNull(ingredient.getName()) || !normalizedExcludeList.contains(ingredient.getName().toLowerCase()))
+                .toList();
+        nutrition.setIngredients(filteredIngredients);
 
         return recipeDetails;
     }
