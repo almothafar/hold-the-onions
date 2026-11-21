@@ -237,8 +237,6 @@ describe('RecipeSearch', () => {
     })
   })
 
-  // Paging after the form was edited is #22's to test, and so is the window around the current page that replaces
-  // the one pinned here.
   describe('pagination', () => {
     it('offers only a disabled first page before there are results', async () => {
       await renderSearchPage()
@@ -247,6 +245,7 @@ describe('RecipeSearch', () => {
       expect(pageControl('Previous page')).toBeDisabled()
       expect(pageControl('1')).toBeDisabled()
       expect(pageControl('Next page')).toBeDisabled()
+      expect(within(pagination()).queryByRole('button', { current: 'page' })).toBeNull()
     })
 
     it('shows a page for each page of results, with the first one current', async () => {
@@ -309,7 +308,7 @@ describe('RecipeSearch', () => {
       expect(pageControl('Next page')).toBeDisabled()
     })
 
-    it('keeps the first and last five of many pages in reach, with a gap between', async () => {
+    it('shows the first pages of many, and the last one', async () => {
       searchFinds(240)
       const user = await renderSearchPage()
 
@@ -323,6 +322,60 @@ describe('RecipeSearch', () => {
         '3',
         '4',
         '5',
+        '6',
+        '7',
+        '20',
+        'Next page',
+      ])
+    })
+
+    it('keeps two pages either side of the current one in reach, with the first and the last', async () => {
+      searchFinds(240)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+
+      await user.click(await within(pagination()).findByRole('button', { name: '7' }))
+      await waitFor(() => expect(currentPage()).toHaveTextContent('7'))
+      expect(pageControlLabels()).toEqual([
+        'Previous page',
+        '1',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        '20',
+        'Next page',
+      ])
+
+      await user.click(pageControl('9'))
+      await waitFor(() => expect(currentPage()).toHaveTextContent('9'))
+      expect(pageControlLabels()).toEqual([
+        'Previous page',
+        '1',
+        '7',
+        '8',
+        '9',
+        '10',
+        '11',
+        '20',
+        'Next page',
+      ])
+    })
+
+    it('shows the last pages of many when the last is current, and the first one', async () => {
+      searchFinds(240)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+
+      await user.click(await within(pagination()).findByRole('button', { name: '20' }))
+
+      await waitFor(() => expect(currentPage()).toHaveTextContent('20'))
+      expect(pageControlLabels()).toEqual([
+        'Previous page',
+        '1',
+        '14',
+        '15',
         '16',
         '17',
         '18',
@@ -330,6 +383,51 @@ describe('RecipeSearch', () => {
         '20',
         'Next page',
       ])
+    })
+
+    describe('after the form was changed', () => {
+      it('asks for another page of the search that was sent, not of the form', async () => {
+        searchFinds(36)
+        const user = await renderSearchPage()
+        await user.selectOptions(selectField('Sort By'), 'Time (Asc)')
+        await search(user, 'honey')
+        await within(pagination()).findByRole('button', { name: '3' })
+
+        await user.clear(queryInput())
+        await user.type(queryInput(), 'garlic')
+        await user.selectOptions(selectField('Sort By'), '---')
+        await user.selectOptions(selectField('Meal Type'), 'Dessert')
+        await user.click(pageControl('2'))
+
+        expect(sentSearch()).toEqual({
+          query: 'honey',
+          pageNo: '2',
+          pageSize: '12',
+          sortBy: 'time',
+          sortOrder: 'asc',
+        })
+        await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
+        expect(queryInput()).toHaveValue('garlic')
+      })
+
+      it('still lets the changed form be searched once the page comes', async () => {
+        searchFinds(36)
+        const user = await renderSearchPage()
+        await search(user, 'honey')
+        await within(pagination()).findByRole('button', { name: '3' })
+        await user.selectOptions(selectField('Meal Type'), 'Dessert')
+
+        await user.click(pageControl('2'))
+        await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
+        await user.click(screen.getByRole('button', { name: 'Search' }))
+
+        expect(sentSearch()).toEqual({
+          query: 'honey',
+          pageNo: '1',
+          pageSize: '12',
+          mealType: 'dessert',
+        })
+      })
     })
   })
 })
