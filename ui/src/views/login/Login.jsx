@@ -37,7 +37,9 @@ const Login = () => {
   const validUsername = username.length >= MIN_LENGTH
   const validPassword = password.length >= MIN_LENGTH
 
-  const login = async () => {
+  // The page logs you in itself: left to the browser, the form would also be sent, and that reloads the page.
+  const login = async (event) => {
+    event.preventDefault()
     await userLogin(username, password)
     navigate('/recipes', { replace: true })
   }
@@ -54,7 +56,6 @@ const Login = () => {
         <Paper withBorder radius="md" className={classes.card}>
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={0}>
             <Box p="xl">
-              {/* No preventDefault yet, so the browser also submits the form and reloads the page: #21. */}
               <form onSubmit={login}>
                 <Title order={1}>Login</Title>
                 <Text c="dimmed" mb="lg">
