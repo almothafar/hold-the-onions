@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,7 +39,29 @@ const searchFinds = (total) =>
     return { result, total, pageSize, pageNo: Number(pageNo) }
   })
 
+// Holds the gateway's answer back until the test lets it through, or fails it.
+const searchWaits = () => {
+  let answer
+  let fail
+  searchRecipe.mockImplementationOnce(
+    () =>
+      new Promise((resolve, reject) => {
+        answer = resolve
+        fail = reject
+      }),
+  )
+  const respond = (response) => answer(response)
+  respond.fail = (error) => fail(error)
+  return respond
+}
+
+// Chrome takes focus off a control once it is disabled and leaves it on the page; jsdom keeps it where it was. The
+// tests drop it as Chrome does, while the search is on its way.
+const browserDropsFocus = () => act(() => document.activeElement.blur())
+
 const queryInput = () => screen.getByRole('textbox', { name: 'Query' })
+const searchButton = () => screen.getByRole('button', { name: 'Search' })
+const resultsHeading = () => screen.getByText('Result')
 const selectField = (name) => screen.getByRole('combobox', { name })
 
 const pagination = () => screen.getByRole('navigation', { name: 'Pages' })
@@ -151,18 +173,6 @@ describe('RecipeSearch', () => {
   })
 
   describe('while a search is on its way', () => {
-    // Holds the gateway's answer back until the test lets it through.
-    const searchWaits = () => {
-      let answer
-      searchRecipe.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve
-          }),
-      )
-      return (response) => answer(response)
-    }
-
     it('disables the form until the answer comes', async () => {
       const user = await renderSearchPage()
       const answer = searchWaits()
@@ -196,6 +206,76 @@ describe('RecipeSearch', () => {
 
       await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
       expect(pageControl('3')).toBeEnabled()
+    })
+  })
+
+  describe('keyboard focus, once the answer is in', () => {
+    it('goes back to the Query field you pressed Enter in', async () => {
+      const user = await renderSearchPage()
+      const answer = searchWaits()
+
+      await user.type(queryInput(), 'honey{Enter}')
+      browserDropsFocus()
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+
+      await waitFor(() => expect(queryInput()).toHaveFocus())
+    })
+
+    it('goes to the results when the Search button you used stays disabled', async () => {
+      const user = await renderSearchPage()
+      await user.type(queryInput(), 'honey')
+      const answer = searchWaits()
+
+      searchButton().focus()
+      await user.keyboard('{Enter}')
+      browserDropsFocus()
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+
+      await waitFor(() => expect(resultsHeading()).toHaveFocus())
+      expect(searchButton()).toBeDisabled()
+    })
+
+    it('goes back to Search when the search fails, so it can be sent again', async () => {
+      const user = await renderSearchPage()
+      await user.type(queryInput(), 'honey')
+      const answer = searchWaits()
+
+      searchButton().focus()
+      await user.keyboard('{Enter}')
+      browserDropsFocus()
+      answer.fail(new Error('Request failed with status code 500'))
+
+      await screen.findByRole('alert')
+      await waitFor(() => expect(searchButton()).toHaveFocus())
+    })
+
+    it('goes to the page you asked for, though the window of pages moved under it', async () => {
+      searchFinds(240)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+      await within(pagination()).findByRole('button', { name: '20' })
+      const answer = searchWaits()
+
+      await user.click(pageControl('6'))
+      browserDropsFocus()
+      answer({ result: [recipe(61)], total: 240, pageSize: 12, pageNo: 6 })
+
+      await waitFor(() => expect(currentPage()).toHaveFocus())
+      expect(currentPage()).toHaveTextContent('6')
+    })
+
+    it('stays on Next while there are pages after this one', async () => {
+      searchFinds(36)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+      await within(pagination()).findByRole('button', { name: '3' })
+      const answer = searchWaits()
+
+      await user.click(pageControl('Next page'))
+      browserDropsFocus()
+      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2 })
+
+      await waitFor(() => expect(pageControl('Next page')).toHaveFocus())
     })
   })
 
