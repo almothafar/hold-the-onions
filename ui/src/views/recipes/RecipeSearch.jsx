@@ -51,13 +51,24 @@ const kcalSection = (
   </Group>
 )
 
+// Whether two searches ask for the same recipes: spaces around the query don't make another search.
+const sameSearch = (a, b) => {
+  if (!a || !b || a.query.trim() !== b.query.trim()) {
+    return false
+  }
+  const names = Object.keys(a.options)
+  return (
+    names.length === Object.keys(b.options).length &&
+    names.every((name) => a.options[name] === b.options[name])
+  )
+}
+
 const RecipeList = () => {
   const [query, setQuery] = useState('')
   const [sortBy, setSortBy] = useState('')
   const [minCalories, setMinCalories] = useState('')
   const [maxCalories, setMaxCalories] = useState('')
   const [mealType, setMealType] = useState('')
-  const [dirtyForm, setDirtyForm] = useState(false)
 
   // The search the results come from, as it was sent. The pages ask for more of it, whatever the form holds by then.
   const [lastSearch, setLastSearch] = useState(null)
@@ -98,7 +109,6 @@ const RecipeList = () => {
 
   const previousQuery = lastSearch ? lastSearch.query.trim() : ''
   const validQuery = () => !!query && query.length >= 3
-  const sameQuery = () => query.trim() === previousQuery
 
   const reset = () => {
     setQuery('')
@@ -107,8 +117,6 @@ const RecipeList = () => {
     setMaxCalories('')
     setMealType('')
   }
-
-  const makeDirty = () => setDirtyForm(true)
 
   // The search the form holds now, without the page.
   const formSearch = () => {
@@ -135,7 +143,7 @@ const RecipeList = () => {
     return { query, options }
   }
 
-  // Asks for one page of the search, and answers whether it came.
+  // Asks for one page of the search.
   const searchForRecipe = async (search, pageNo) => {
     focusBeforeSearch.current = document.activeElement
     setSearching(true)
@@ -148,21 +156,17 @@ const RecipeList = () => {
       })
       setRowsData(response)
       setLastSearch(search)
-      return true
     } catch {
       // The results stay those of the last search that worked, and the form stays as it was, so it can be sent again.
       setFailed(true)
-      return false
     } finally {
       setSearching(false)
     }
   }
 
-  const submit = async (event) => {
+  const submit = (event) => {
     event.preventDefault()
-    if (await searchForRecipe(formSearch(), 1)) {
-      setDirtyForm(false)
-    }
+    searchForRecipe(formSearch(), 1)
   }
 
   // Another page of the search the results come from. The form keeps whatever was changed in it, still to be sent.
@@ -170,14 +174,11 @@ const RecipeList = () => {
 
   const havingResult = () => rowsData?.result?.length > 0
 
-  const isValidForm = () => {
-    return validQuery() && (dirtyForm || !sameQuery())
-  }
+  // Search asks for what the form holds, unless that is the search the results already come from. Comparing with it,
+  // rather than tracking changes, lets Clear count and an option changed back not.
+  const isValidForm = () => validQuery() && !sameSearch(formSearch(), lastSearch)
 
-  const selectChange = (setValue) => (event) => {
-    setValue(event.currentTarget.value)
-    makeDirty()
-  }
+  const selectChange = (setValue) => (event) => setValue(event.currentTarget.value)
 
   return (
     <RequireAuth>

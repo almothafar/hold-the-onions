@@ -172,6 +172,30 @@ describe('RecipeSearch', () => {
     expect(searchButton).toBeEnabled()
   })
 
+  it('searches the same query again once Clear has taken its options away', async () => {
+    const user = await renderSearchPage()
+    await user.selectOptions(selectField('Sort By'), 'Time (Asc)')
+    await search(user, 'honey')
+    await screen.findByText('No Result found for query "honey"')
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await user.type(queryInput(), 'honey')
+    await user.click(searchButton())
+
+    expect(sentSearch()).toEqual({ query: 'honey', pageNo: '1', pageSize: '12' })
+  })
+
+  it('does not count an option changed and changed back as a change', async () => {
+    const user = await renderSearchPage()
+    await search(user, 'honey')
+    await screen.findByText('No Result found for query "honey"')
+
+    await user.selectOptions(selectField('Meal Type'), 'Drink')
+    await user.selectOptions(selectField('Meal Type'), 'N/A')
+
+    expect(searchButton()).toBeDisabled()
+  })
+
   describe('while a search is on its way', () => {
     it('disables the form until the answer comes', async () => {
       const user = await renderSearchPage()
