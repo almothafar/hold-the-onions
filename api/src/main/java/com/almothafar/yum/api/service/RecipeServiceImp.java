@@ -28,14 +28,14 @@ import static java.util.Objects.nonNull;
 public class RecipeServiceImp extends AbstractSpoonacularService implements RecipeService {
     private static final String SPOONACULAR_SEARCH_RECIPE_URL = "/recipes/complexSearch";
     private static final String SPOONACULAR_RECIPE_INFO_URL = "/recipes/{id}/information";
+    // The most results Spoonacular's search skips: it answers a larger offset as if it were this one.
+    private static final int SPOONACULAR_MAX_OFFSET = 900;
 
     private final ObjectMapper mapper = new ObjectMapper();
 
     // So I have better naming for my service, these are different in Spoonacular, hence we need some kind of mapping for these names.
-    // this will be "<MyParam, SpoonacularParam>
+    // this will be "<MyParam, SpoonacularParam>. The page number and size are not search params: buildSearchQuery sends them as an offset and a number.
     private final Map<String, String> keyFixes = Map.ofEntries(
-            new AbstractMap.SimpleEntry<>("pageNo", "offset"),
-            new AbstractMap.SimpleEntry<>("pageSize", "number"),
             new AbstractMap.SimpleEntry<>("sortBy", "sort"),
             new AbstractMap.SimpleEntry<>("sortOrder", "sortDirection"),
             new AbstractMap.SimpleEntry<>("mealType", "type")
@@ -53,11 +53,13 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
      */
     @Override
     public PaginatedResponse<RecipeDetailsDTO> searchForRecipes(SearchParams params, int pageNo, int pageSize) {
-        final int offset = pageNo - 1; // Spoonacular start from 0 for the first page, when we start from 1
         log.info("Retrieving recipes from {}?{}", SPOONACULAR_SEARCH_RECIPE_URL, params);
 
         validateParams(params);
+        validatePage(pageNo, pageSize);
 
+        // Spoonacular has no pages: it takes the number of results to skip.
+        final int offset = (pageNo - 1) * pageSize;
         final ParameterizedTypeReference<PaginatedResultDTO<RecipeDetailsDTO>> typeReference = new ParameterizedTypeReference<>() {
         };
 
@@ -70,8 +72,9 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipes");
         }
 
-        int fixedPageNo = response.getPageNo() + 1; // Spoonacular start from 0 for the first page, but I want to start from 1
-        return new PaginatedResponse<>(response.getResult(), fixedPageNo, response.getPageSize(), response.getTotal());
+        // The page number back from the offset Spoonacular answered with.
+        final int responsePageNo = response.getOffset() / pageSize + 1;
+        return new PaginatedResponse<>(response.getResult(), responsePageNo, response.getPageSize(), response.getTotal());
     }
 
     /**
@@ -127,5 +130,14 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing required parameter: \"query\"");
         }
 
+    }
+
+    // A page Spoonacular can't skip to would come back as another page. Compared as page numbers, because the offset of a very large page
+    // number overflows an int.
+    private void validatePage(int pageNo, int pageSize) {
+        final int lastPageNo = SPOONACULAR_MAX_OFFSET / pageSize + 1;
+        if (pageNo > lastPageNo) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page number must be at most %d for a page size of %d".formatted(lastPageNo, pageSize));
+        }
     }
 }

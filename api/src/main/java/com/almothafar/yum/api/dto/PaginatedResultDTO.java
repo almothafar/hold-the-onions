@@ -11,8 +11,8 @@ import java.util.List;
 public class PaginatedResultDTO<T extends BaseDTO> {
     @JsonAlias("results")
     private List<T> result;
-    @JsonAlias("offset")
-    private int pageNo;
+    // Spoonacular's offset, the number of results skipped; RecipeServiceImp turns it back into a page number.
+    private int offset;
     @JsonAlias("number")
     private int pageSize;
     @JsonAlias("totalResults")
