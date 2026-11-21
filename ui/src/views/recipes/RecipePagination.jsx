@@ -1,37 +1,12 @@
 import { Box, Group, Pagination } from '@mantine/core'
 import PropTypes from 'prop-types'
 
-// The same window as before: the first and the last few pages, with dots between when there are more, wherever the
-// current page is. #22 replaces it with a window around the current page, which Mantine's <Pagination.Items> draws.
-const RecipePagination = (props) => {
-  const {
-    currentPage,
-    total,
-    pageSize,
-    hasResult,
-    disabled,
-    onChange,
-    visiblePagination = 8,
-  } = props
+// Before the first results there is no current page, only a disabled 1.
+const noCurrentPage = () => ({ active: false, 'aria-current': undefined })
 
+// The first and the last page, and two either side of the current one, with dots for the pages between.
+const RecipePagination = ({ currentPage, total, pageSize, hasResult, disabled, onChange }) => {
   const noOfPages = hasResult && total > 0 && pageSize ? Math.ceil(total / pageSize) : 1
-  const pages = Array.from({ length: noOfPages }, (_, index) => index + 1)
-
-  const needSpacer = noOfPages > visiblePagination
-  const dividend = needSpacer ? visiblePagination : noOfPages
-  const firstPart = Math.ceil(dividend / 2)
-  const secondPart = Math.floor(dividend / 2)
-
-  const control = (page) => (
-    <Pagination.Control
-      key={page}
-      active={hasResult && page === currentPage}
-      aria-current={hasResult && page === currentPage ? 'page' : undefined}
-      onClick={() => onChange(page)}
-    >
-      {page}
-    </Pagination.Control>
-  )
 
   return (
     <Box component="nav" aria-label="Pages">
@@ -40,12 +15,12 @@ const RecipePagination = (props) => {
         value={currentPage}
         onChange={onChange}
         disabled={!hasResult || disabled}
+        siblings={2}
+        getItemProps={hasResult ? undefined : noCurrentPage}
       >
         <Group gap={5} justify="center">
           <Pagination.Previous aria-label="Previous page" />
-          {pages.slice(0, firstPart).map(control)}
-          {needSpacer && <Pagination.Dots />}
-          {secondPart > 0 && pages.slice(-secondPart).map(control)}
+          <Pagination.Items />
           <Pagination.Next aria-label="Next page" />
         </Group>
       </Pagination.Root>
@@ -59,7 +34,6 @@ RecipePagination.propTypes = {
   currentPage: PropTypes.number,
   total: PropTypes.number,
   pageSize: PropTypes.number,
-  visiblePagination: PropTypes.number,
   onChange: PropTypes.func,
 }
 

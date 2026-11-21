@@ -59,11 +59,13 @@ const RecipeList = () => {
   const [mealType, setMealType] = useState('')
   const [dirtyForm, setDirtyForm] = useState(false)
 
-  const [previousQuery, setPreviousQuery] = useState('')
+  // The search the results come from, as it was sent. The pages ask for more of it, whatever the form holds by then.
+  const [lastSearch, setLastSearch] = useState(null)
   const [rowsData, setRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
   const [searching, setSearching] = useState(false)
   const [failed, setFailed] = useState(false)
 
+  const previousQuery = lastSearch ? lastSearch.query.trim() : ''
   const validQuery = () => !!query && query.length >= 3
   const sameQuery = () => query.trim() === previousQuery
 
@@ -77,50 +79,62 @@ const RecipeList = () => {
 
   const makeDirty = () => setDirtyForm(true)
 
-  // Every search, and every page of one, is built from the form as it is now.
-  const searchForRecipe = async (pageNo) => {
-    const opts = {
-      pageSize: rowsData.pageSize,
-      pageNo,
-    }
+  // The search the form holds now, without the page.
+  const formSearch = () => {
+    const options = {}
 
     if (sortBy) {
       const values = sortBy.split(':')
-      opts.sortBy = values[0]
-      opts.sortOrder = values[1]
+      options.sortBy = values[0]
+      options.sortOrder = values[1]
     }
 
     if (mealType) {
-      opts.mealType = mealType
+      options.mealType = mealType
     }
 
     if (minCalories) {
-      opts.minCalories = minCalories
+      options.minCalories = minCalories
     }
 
     if (maxCalories) {
-      opts.maxCalories = maxCalories
+      options.maxCalories = maxCalories
     }
 
+    return { query, options }
+  }
+
+  // Asks for one page of the search, and answers whether it came.
+  const searchForRecipe = async (search, pageNo) => {
     setSearching(true)
     setFailed(false)
     try {
-      const response = await searchRecipe(query, opts)
+      const response = await searchRecipe(search.query, {
+        ...search.options,
+        pageSize: rowsData.pageSize,
+        pageNo,
+      })
       setRowsData(response)
-      setPreviousQuery(query.trim())
-      setDirtyForm(false)
+      setLastSearch(search)
+      return true
     } catch {
       // The results stay those of the last search that worked, and the form stays as it was, so it can be sent again.
       setFailed(true)
+      return false
     } finally {
       setSearching(false)
     }
   }
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
-    searchForRecipe(1)
+    if (await searchForRecipe(formSearch(), 1)) {
+      setDirtyForm(false)
+    }
   }
+
+  // Another page of the search the results come from. The form keeps whatever was changed in it, still to be sent.
+  const changePage = (pageNo) => searchForRecipe(lastSearch, pageNo)
 
   const havingResult = () => rowsData?.result?.length > 0
 
@@ -249,8 +263,7 @@ const RecipeList = () => {
           total={rowsData.total}
           hasResult={havingResult()}
           disabled={searching}
-          visiblePagination={10}
-          onChange={searchForRecipe}
+          onChange={changePage}
         />
       </Card>
     </RequireAuth>
