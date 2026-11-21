@@ -1,21 +1,14 @@
-import React, { Suspense, useEffect, useState } from 'react'
+import React, { Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 
 import { Center, Loader } from '@mantine/core'
+import UnknownRoute from 'src/components/UnknownRoute'
 import { LoginPage, NotFoundPage } from 'src/routes'
-
-import { isLoggedIn } from 'src/services/authService'
 
 // Containers
 const DefaultLayout = React.lazy(() => import('./layout/DefaultLayout'))
 
 const App = () => {
-  const [userIsLogged, setUserIsLogged] = useState(false)
-
-  useEffect(() => {
-    isLoggedIn().then((loggedIn) => setUserIsLogged(loggedIn))
-  }, [])
-
   return (
     <BrowserRouter>
       <Suspense
@@ -29,7 +22,9 @@ const App = () => {
           <Route exact path="/login" name="Login Page" element={<LoginPage />} />
           <Route path="/recipes/*" name="Home" element={<DefaultLayout />} />
           <Route path="/404" element={<NotFoundPage />} />
-          <Route path="*" element={<Navigate to={userIsLogged ? '/404' : '/login'} replace />} />
+          {/* The recipe list, or the login page it sends you to before you log in. */}
+          <Route path="/" element={<Navigate to="/recipes" replace />} />
+          <Route path="*" element={<UnknownRoute />} />
         </Routes>
       </Suspense>
     </BrowserRouter>
