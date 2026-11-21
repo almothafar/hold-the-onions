@@ -1,6 +1,7 @@
-import { Card, Group, Image, Table, Title, Tooltip } from '@mantine/core'
-import { IconCircleCheck, IconCircleX, IconInfoCircle } from '@tabler/icons-react'
+import { Card, Image, Table, Title } from '@mantine/core'
+import { IconCircleCheck, IconCircleX } from '@tabler/icons-react'
 import PropTypes from 'prop-types'
+import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeModel from 'src/views/recipes/RecipeModel'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
@@ -37,7 +38,8 @@ const RecipeDetails = (props) => {
   return (
     <Card withBorder padding="md">
       <Card.Section>
-        <Image src={model.image} fallbackSrc={NoImageSrc} />
+        {/* alt="": the title just below names the recipe, and an alt would have screen readers say it twice. */}
+        <Image src={model.image} fallbackSrc={NoImageSrc} alt="" />
       </Card.Section>
       <Title order={5} fz="xl" fw={500} lh={1.2} my="md">
         {model.title}
@@ -56,17 +58,7 @@ const RecipeDetails = (props) => {
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">
-                <Group gap={4} wrap="nowrap">
-                  Calculated
-                  <Tooltip
-                    label="Calculated Calories: per assigmnent should show calories summing calories from ingredients"
-                    multiline
-                    w={240}
-                    withArrow
-                  >
-                    <IconInfoCircle size={16} color="var(--mantine-color-blue-filled)" />
-                  </Tooltip>
-                </Group>
+                <CalculatedCaloriesLabel />
               </Table.Th>
               <Table.Td>{model.calculatedCalories}</Table.Td>
               <Table.Td>kcal</Table.Td>
@@ -94,9 +86,19 @@ const RecipeDetails = (props) => {
               <Table.Th scope="row">Gluten Free</Table.Th>
               <Table.Td colSpan={2}>
                 {model.glutenFree ? (
-                  <IconCircleCheck size={24} color="var(--mantine-color-green-filled)" />
+                  <IconCircleCheck
+                    size={24}
+                    color="var(--mantine-color-green-filled)"
+                    role="img"
+                    aria-label="Yes"
+                  />
                 ) : (
-                  <IconCircleX size={24} color="var(--mantine-color-red-filled)" />
+                  <IconCircleX
+                    size={24}
+                    color="var(--mantine-color-red-filled)"
+                    role="img"
+                    aria-label="No"
+                  />
                 )}
               </Table.Td>
             </Table.Tr>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { describe, expect, it } from 'vitest'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
@@ -58,6 +58,23 @@ describe('RecipeDetails', () => {
       ['Calories', '428', 'kcal'],
       ['Sugar', '31', 'g'],
     ])
+  })
+
+  it.each([
+    [true, 'Yes'],
+    [false, 'No'],
+  ])('says in words whether the recipe is gluten free (%s)', (glutenFree, answer) => {
+    renderDetails({ ...recipe, glutenFree })
+
+    const row = screen.getByRole('row', { name: /Gluten Free/ })
+
+    expect(within(row).getByRole('img', { name: answer })).toBeInTheDocument()
+  })
+
+  it('leaves the photo unnamed, since the title below it names the recipe', () => {
+    const { container } = renderDetails()
+
+    expect(container.querySelector('img')).toHaveAttribute('alt', '')
   })
 
   it('leaves the order of the recipe it was given alone', () => {

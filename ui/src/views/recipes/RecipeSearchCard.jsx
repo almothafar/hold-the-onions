@@ -1,6 +1,6 @@
-import { Button, Card, Drawer, Group, Image, Progress, Table, Title, Tooltip } from '@mantine/core'
+import { Button, Card, Drawer, Image, Progress, Table, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconInfoCircle } from '@tabler/icons-react'
+import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
 import RecipeModel from 'src/views/recipes/RecipeModel'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
@@ -25,7 +25,8 @@ const RecipeSearchCard = (props) => {
   return (
     <Card withBorder padding="md">
       <Card.Section>
-        <Image src={model.image} fallbackSrc={NoImageSrc} />
+        {/* alt="": the title just below names the recipe, and an alt would have screen readers say it twice. */}
+        <Image src={model.image} fallbackSrc={NoImageSrc} alt="" />
       </Card.Section>
       {/* Two lines high however long the title, so the cards in a row line up; sized as CoreUI's card titles were. */}
       <Title order={6} fz="md" fw={500} lh={1.2} lineClamp={2} h="2lh" my="md">
@@ -45,17 +46,7 @@ const RecipeSearchCard = (props) => {
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">
-                <Group gap={4} wrap="nowrap">
-                  Calculated
-                  <Tooltip
-                    label="Calculated Calories: per assigmnent should show calories summing calories from ingredients"
-                    multiline
-                    w={240}
-                    withArrow
-                  >
-                    <IconInfoCircle size={16} color="var(--mantine-color-blue-filled)" />
-                  </Tooltip>
-                </Group>
+                <CalculatedCaloriesLabel />
               </Table.Th>
               <Table.Td>{model.calculatedCalories}</Table.Td>
               <Table.Td>kcal</Table.Td>
@@ -65,7 +56,11 @@ const RecipeSearchCard = (props) => {
               <Table.Td colSpan={2}>
                 {model.rating > 5 ? (
                   <Progress.Root size="xl">
-                    <Progress.Section value={model.rating} color={ratingColor(model.rating)}>
+                    <Progress.Section
+                      value={model.rating}
+                      color={ratingColor(model.rating)}
+                      aria-label="Rating"
+                    >
                       <Progress.Label>{Math.round(model.rating)}%</Progress.Label>
                     </Progress.Section>
                   </Progress.Root>
@@ -82,7 +77,13 @@ const RecipeSearchCard = (props) => {
           Recipe Details
         </Button>
       </Card.Section>
-      <Drawer opened={detailsOpened} onClose={closeDetails} title="Recipe Details" position="left">
+      <Drawer
+        opened={detailsOpened}
+        onClose={closeDetails}
+        title="Recipe Details"
+        position="left"
+        closeButtonProps={{ 'aria-label': 'Close' }}
+      >
         <RecipeDetails model={model} />
       </Drawer>
     </Card>
