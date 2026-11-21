@@ -5,11 +5,11 @@ import PropTypes from 'prop-types'
 const noCurrentPage = () => ({ active: false, 'aria-current': undefined })
 
 // The first and the last page, and two either side of the current one, with dots for the pages between.
-const RecipePagination = ({ currentPage, total, pageSize, hasResult, disabled, onChange }) => {
+const RecipePagination = ({ ref, currentPage, total, pageSize, hasResult, disabled, onChange }) => {
   const noOfPages = hasResult && total > 0 && pageSize ? Math.ceil(total / pageSize) : 1
 
   return (
-    <Box component="nav" aria-label="Pages">
+    <Box ref={ref} component="nav" aria-label="Pages">
       <Pagination.Root
         total={noOfPages}
         value={currentPage}
@@ -29,6 +29,7 @@ const RecipePagination = ({ currentPage, total, pageSize, hasResult, disabled, o
 }
 
 RecipePagination.propTypes = {
+  ref: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
   hasResult: PropTypes.bool,
   disabled: PropTypes.bool,
   currentPage: PropTypes.number,

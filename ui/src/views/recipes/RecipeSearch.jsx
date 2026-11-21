@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -65,6 +65,37 @@ const RecipeList = () => {
   const [searching, setSearching] = useState(false)
   const [failed, setFailed] = useState(false)
 
+  const form = useRef(null)
+  const pager = useRef(null)
+  const resultsHeading = useRef(null)
+  const focusBeforeSearch = useRef(null)
+
+  // The form and the pager are disabled while a search is on its way, and the browser takes focus off the control you
+  // used. Once the answer is in, focus goes back to it. A page number's button can be showing another number by then,
+  // since the window of pages moves, so the current page takes its place. A control that stays disabled, such as Search
+  // after a search, hands focus to the results' heading instead.
+  useEffect(() => {
+    const control = focusBeforeSearch.current
+    if (searching || !control) {
+      return
+    }
+    focusBeforeSearch.current = null
+    const fromPager = pager.current?.contains(control)
+    if (!fromPager && !form.current?.contains(control)) {
+      return
+    }
+    // Previous and Next are the pager's only labelled buttons; the page numbers are named by their text.
+    const target =
+      fromPager && !control.hasAttribute('aria-label')
+        ? pager.current.querySelector('[aria-current="page"]')
+        : control
+    if (target && !target.disabled) {
+      target.focus()
+    } else {
+      resultsHeading.current?.focus()
+    }
+  }, [searching])
+
   const previousQuery = lastSearch ? lastSearch.query.trim() : ''
   const validQuery = () => !!query && query.length >= 3
   const sameQuery = () => query.trim() === previousQuery
@@ -106,6 +137,7 @@ const RecipeList = () => {
 
   // Asks for one page of the search, and answers whether it came.
   const searchForRecipe = async (search, pageNo) => {
+    focusBeforeSearch.current = document.activeElement
     setSearching(true)
     setFailed(false)
     try {
@@ -150,7 +182,7 @@ const RecipeList = () => {
   return (
     <RequireAuth>
       {/* The card is the form, so its sections stay its direct children, as Card.Section needs. */}
-      <Card withBorder mb="lg" component="form" onSubmit={submit}>
+      <Card ref={form} withBorder mb="lg" component="form" onSubmit={submit}>
         <Card.Section withBorder inheritPadding py="sm" className={cardClasses.cap}>
           <Text fw={700}>Recipe Search</Text>
         </Card.Section>
@@ -224,7 +256,10 @@ const RecipeList = () => {
 
       <Card withBorder>
         <Card.Section withBorder inheritPadding py="sm" className={cardClasses.cap}>
-          <Text>Result</Text>
+          {/* Focusable from code only, for when the control a search came from stays disabled. */}
+          <Text ref={resultsHeading} tabIndex={-1} display="inline-block">
+            Result
+          </Text>
         </Card.Section>
         <Card.Section inheritPadding py="md" pos="relative" aria-busy={searching}>
           {/* Below the header (z-index 100), which Mantine's default of 400 would cover on a scrolled page. */}
@@ -258,6 +293,7 @@ const RecipeList = () => {
           )}
         </Card.Section>
         <RecipePagination
+          ref={pager}
           currentPage={rowsData.pageNo}
           pageSize={rowsData.pageSize}
           total={rowsData.total}
