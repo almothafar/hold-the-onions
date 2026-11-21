@@ -92,6 +92,36 @@ describe('RecipeDetails', () => {
     expect(rows().slice(-2)).toEqual([['None listed'], ['None listed']])
   })
 
+  // The api leaves a missing name out of its answer; null and '' are covered too. A nameless last item is the case
+  // that used to throw.
+  it.each([
+    ['left out', {}],
+    ['null', { name: null }],
+    ['empty', { name: '' }],
+  ])('lists ingredients and nutrients whose name is %s last, as Unnamed', (_, noName) => {
+    renderDetails({
+      ...recipe,
+      nutrition: {
+        ingredients: [
+          { ...noName, amount: 1, unit: 'pinch' },
+          ...recipe.nutrition.ingredients,
+          { ...noName, amount: 3, unit: 'g' },
+        ],
+        nutrients: [...recipe.nutrition.nutrients, { ...noName, amount: 5, unit: 'mg' }],
+      },
+    })
+
+    expect(rows().slice(-7)).toEqual([
+      ['honey', '2', 'tbsp'],
+      ['oats', '80', 'g'],
+      ['Unnamed', '1', 'pinch'],
+      ['Unnamed', '3', 'g'],
+      ['Calories', '428', 'kcal'],
+      ['Sugar', '31', 'g'],
+      ['Unnamed', '5', 'mg'],
+    ])
+  })
+
   it('lists the nutrients of a recipe without an ingredient list', () => {
     renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: null } })
 
