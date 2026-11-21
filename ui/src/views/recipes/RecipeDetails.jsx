@@ -6,8 +6,12 @@ import RecipeModel from 'src/views/recipes/RecipeModel'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
+// Named items in alphabetical order, then those without a name, which the api can send since excluding ingredients
+// keeps them (it leaves the name out).
+const compareNames = (a, b) => (a.name && b.name ? a.name.localeCompare(b.name) : !a.name - !b.name)
+
 // A copy, so showing the details doesn't reorder the search result's own lists.
-const sortedByName = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name))
+const sortedByName = (items) => [...items].sort(compareNames)
 
 // Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
 // has neither list.
@@ -15,7 +19,9 @@ const NutritionRows = ({ items }) =>
   items?.length ? (
     sortedByName(items).map((item, index) => (
       <Table.Tr key={index} tt="capitalize">
-        <Table.Th scope="row">{item.name}</Table.Th>
+        <Table.Th scope="row" c={item.name ? undefined : 'dimmed'}>
+          {item.name || 'Unnamed'}
+        </Table.Th>
         <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
         <Table.Td>{item.unit}</Table.Td>
       </Table.Tr>
