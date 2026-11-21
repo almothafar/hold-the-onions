@@ -67,6 +67,32 @@ describe('Login', () => {
     expect(loginButton()).toBeDisabled()
   })
 
+  // Whether each submit event was cancelled, as seen once React has handled it: a submit nobody cancels makes the
+  // browser send the form, and that reloads the page.
+  const watchSubmits = () => {
+    const cancelled = []
+    const record = (event) => cancelled.push(event.defaultPrevented)
+    document.addEventListener('submit', record)
+    return { cancelled, stop: () => document.removeEventListener('submit', record) }
+  }
+
+  it.each([
+    ['clicking Login', (user) => user.click(loginButton())],
+    ['pressing Enter in the password field', (user) => user.type(passwordField(), '{Enter}')],
+  ])('logs you in by %s without the browser also sending the form', async (_, submit) => {
+    const user = userEvent.setup()
+    renderLoginPage()
+    await user.type(usernameField(), 'tester')
+    await user.type(passwordField(), 'secret1')
+    const submits = watchSubmits()
+
+    await submit(user)
+
+    expect(await screen.findByText('The recipe list')).toBeInTheDocument()
+    submits.stop()
+    expect(submits.cancelled).toEqual([true])
+  })
+
   it('logs you in and opens the recipe list', async () => {
     const user = userEvent.setup()
     renderLoginPage()
