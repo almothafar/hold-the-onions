@@ -15,3 +15,15 @@ api:
     search:
       allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories,mealType
       strictParams: true
+
+---
+# SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    com.almothafar.yum: DEBUG
+    web: DEBUG
