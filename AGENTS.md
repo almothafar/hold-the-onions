@@ -21,7 +21,7 @@ The two Gradle builds are independent: run Gradle from inside `api/` or `gateway
 ```bash
 # api/ or gateway/
 ./gradlew build                  # compile + tests
-./gradlew bootRun                # api on :8080 (set SPOONACULAR_API_KEY), gateway on :9000
+./gradlew bootRun                # api on :8080 (set SPOONACULAR_API_KEY), gateway on :9000; SPRING_PROFILES_ACTIVE=dev adds DEBUG logs
 
 # ui/
 pnpm install --frozen-lockfile
