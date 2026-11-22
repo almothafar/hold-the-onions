@@ -26,9 +26,11 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamCount;
@@ -65,6 +67,18 @@ class RecipeServiceImpUnitTest {
         return """
                 {"results": [], "offset": %d, "number": %d, "totalResults": %d}
                 """.formatted(offset, number, totalResults);
+    }
+
+    // A recipe as Spoonacular sends it with its nutrition, cut down to a few of its fields; "vegan" stands for the many the api doesn't read.
+    private static String spoonacularRecipe(int id, String title) {
+        return """
+                {"id": %d, "title": "%s", "image": "https://img.spoonacular.com/recipes/%d-556x370.jpg", "servings": 2, "readyInMinutes": 45,
+                 "spoonacularScore": 87.5, "pricePerServing": 163.15, "glutenFree": true, "vegan": false,
+                 "nutrition": {
+                   "nutrients": [{"name": "Calories", "amount": 584.46, "unit": "kcal", "percentOfDailyNeeds": 29.22}],
+                   "ingredients": [{"id": 20081, "name": "flour", "amount": 0.5, "unit": "cups", "nutrients": [{"name": "Calories", "amount": 227.5, "unit": "kcal"}]}]
+                 }}
+                """.formatted(id, title, id);
     }
 
     private static RequestMatcher noQueryParam(String name) {
@@ -152,6 +166,46 @@ class RecipeServiceImpUnitTest {
                 .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
 
         recipeService.searchForRecipes(params, 1, 12);
+    }
+
+    @Test
+    void searchForRecipesSendsTheKeyAndReadsTheRecipesWithTheirNutrition() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andExpect(queryParamList("addRecipeNutrition", contains("true")))
+                .andRespond(withSuccess("""
+                        {"results": [%s, %s], "offset": 12, "number": 12, "totalResults": 14}
+                        """.formatted(spoonacularRecipe(1, "First Recipe"), spoonacularRecipe(2, "Second Recipe")), APPLICATION_JSON));
+
+        final PaginatedResponse<RecipeDetailsDTO> page = recipeService.searchForRecipes(new SearchParams("pasta"), 2, 12);
+
+        assertThat(page.getResult())
+                .extracting(RecipeDetailsDTO::getId, RecipeDetailsDTO::getTitle)
+                .containsExactly(tuple(1, "First Recipe"), tuple(2, "Second Recipe"));
+        assertThat(page.getResult().getFirst().getCalories()).isEqualByComparingTo("584.46");
+        assertThat(page.getPageNo()).isEqualTo(2);
+        assertThat(page.getPageSize()).isEqualTo(12);
+        assertThat(page.getTotal()).isEqualTo(14);
+    }
+
+    @Test
+    void recipeDetailsAsksForTheRecipeWithItsNutritionAndWithoutWinePairing() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/recipes/716429/information?includeNutrition=true&addWinePairing=false"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andRespond(withSuccess(spoonacularRecipe(716429, "Pasta with Garlic"), APPLICATION_JSON));
+
+        final RecipeDetailsDTO recipe = recipeService.recipeDetails(716429);
+
+        assertThat(recipe.getId()).isEqualTo(716429);
+        assertThat(recipe.getTitle()).isEqualTo("Pasta with Garlic");
+        assertThat(recipe.getServings()).isEqualTo(2);
+        assertThat(recipe.getGlutenFree()).isTrue();
+        // Spoonacular's names: spoonacularScore and pricePerServing.
+        assertThat(recipe.getRating()).isEqualByComparingTo("87.5");
+        assertThat(recipe.getPrice()).isEqualByComparingTo("163.15");
+        assertThat(recipe.getCalories()).isEqualByComparingTo("584.46");
+        assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("227.5");
     }
 
     @ParameterizedTest
