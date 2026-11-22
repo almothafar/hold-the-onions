@@ -1,6 +1,7 @@
 package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
+import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 
@@ -13,17 +14,25 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.RequestMatcher;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamCount;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamList;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -56,6 +65,10 @@ class RecipeServiceImpUnitTest {
         return """
                 {"results": [], "offset": %d, "number": %d, "totalResults": %d}
                 """.formatted(offset, number, totalResults);
+    }
+
+    private static RequestMatcher noQueryParam(String name) {
+        return request -> assertThat(UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams()).doesNotContainKey(name);
     }
 
     @BeforeEach
@@ -99,6 +112,46 @@ class RecipeServiceImpUnitTest {
         assertThat(page.getPageNo()).isEqualTo(pageNo);
         assertThat(page.getPageSize()).isEqualTo(pageSize);
         assertThat(page.getTotal()).isEqualTo(1000);
+    }
+
+    // Values are read from the URL as sent, so a space shows as %20.
+    @Test
+    void searchForRecipesSendsTheQueryAndEachSearchOptionOnceUnderSpoonacularsNames() {
+        final SearchParams params = new SearchParams("honey")
+                .setSortBy("calories")
+                .setSortOrder("asc")
+                .setIncludeIngredients(new LinkedHashSet<>(List.of("egg", "brown sugar")))
+                .setExcludeIngredients(Set.of("nuts"))
+                .setMinCalories(100)
+                .setMaxCalories(500)
+                .setMealType(MealType.MAIN_COURSE);
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("query", contains("honey")))
+                .andExpect(queryParamList("sort", contains("calories")))
+                .andExpect(queryParamList("sortDirection", contains("asc")))
+                .andExpect(queryParamList("includeIngredients", contains("egg,brown%20sugar")))
+                .andExpect(queryParamList("excludeIngredients", contains("nuts")))
+                .andExpect(queryParamList("minCalories", contains("100")))
+                .andExpect(queryParamList("maxCalories", contains("500")))
+                .andExpect(queryParamList("type", contains("main%20course")))
+                // The ones above, plus offset, number and addRecipeNutrition.
+                .andExpect(queryParamCount(11))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
+
+        recipeService.searchForRecipes(params, 1, 12);
+    }
+
+    @Test
+    void searchForRecipesLeavesOutAnEmptyIngredientList() {
+        final SearchParams params = new SearchParams("honey").setIncludeIngredients(Set.of()).setExcludeIngredients(Set.of("nuts"));
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(noQueryParam("includeIngredients"))
+                .andExpect(queryParamList("excludeIngredients", contains("nuts")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
+
+        recipeService.searchForRecipes(params, 1, 12);
     }
 
     @ParameterizedTest

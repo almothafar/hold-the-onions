@@ -18,10 +18,12 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.util.AbstractMap;
+import java.util.Collection;
 import java.util.Map;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
+import static java.util.stream.Collectors.joining;
 
 @Slf4j
 @Component
@@ -103,18 +105,25 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
 
     private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
         final UriBuilder base = uriBuilder
-                .queryParam("query", params.getQuery())
                 .queryParam("offset", offset)
                 .queryParam("number", pageSize)
                 .queryParam("addRecipeNutrition", true);
 
+        // The query comes from here too, with the search options.
         final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
         });
 
         paramsMap.forEach((key, value) -> {
-            if (nonNull(value)) {
-                // Why? Check my note on "keyFixes" above.
-                base.queryParam(keyFixes.getOrDefault(key, key), value);
+            // Why? Check my note on "keyFixes" above.
+            final String name = keyFixes.getOrDefault(key, key);
+            // Spoonacular takes a list as one comma-separated value; passed as one object, it would go out as its toString(), "[a, b]".
+            if (value instanceof Collection<?> values) {
+                // An empty list filters nothing, so it is left out.
+                if (!values.isEmpty()) {
+                    base.queryParam(name, values.stream().map(String::valueOf).collect(joining(",")));
+                }
+            } else if (nonNull(value)) {
+                base.queryParam(name, value);
             }
         });
 
