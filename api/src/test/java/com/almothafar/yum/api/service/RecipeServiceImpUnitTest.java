@@ -36,6 +36,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamCount;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamList;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 // Spoonacular is replaced on the service's own RestClient, so the tests see the URL the service sends.
@@ -206,6 +208,33 @@ class RecipeServiceImpUnitTest {
         assertThat(recipe.getPrice()).isEqualByComparingTo("163.15");
         assertThat(recipe.getCalories()).isEqualByComparingTo("584.46");
         assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("227.5");
+    }
+
+    @Test
+    void recipeDetailsAnswersNotFoundForAnIdSpoonacularDoesNotKnow() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/999999999/information")))
+                .andRespond(withResourceNotFound().contentType(APPLICATION_JSON).body("""
+                        {"status": "failure", "code": 404, "message": "A recipe with the id 999999999 does not exist."}
+                        """));
+
+        assertThatThrownBy(() -> recipeService.recipeDetails(999999999))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", "There is no recipe with the id 999999999")
+                .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
+    }
+
+    // The status the search page tells a used-up quota by. MiscServiceImpUnitTest goes through each of Spoonacular's failures.
+    @Test
+    void searchForRecipesAnswersAUsedUpQuotaWithServiceUnavailable() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch")))
+                .andRespond(withStatus(HttpStatus.PAYMENT_REQUIRED).contentType(APPLICATION_JSON).body("""
+                        {"status": "failure", "code": 402, "message": "Your daily points limit of 150 has been reached."}
+                        """));
+
+        assertThatThrownBy(() -> recipeService.searchForRecipes(new SearchParams("honey"), 1, 12))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", "Spoonacular's daily quota is used up; it resets at midnight UTC")
+                .hasFieldOrPropertyWithValue("status", HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @ParameterizedTest

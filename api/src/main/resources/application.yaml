@@ -6,6 +6,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # A Spoonacular that doesn't answer becomes a 504 before the UI gives up waiting, at 10 seconds.
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 7s
 
 server:
   forward-headers-strategy: framework

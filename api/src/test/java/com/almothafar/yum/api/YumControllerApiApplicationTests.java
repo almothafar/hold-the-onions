@@ -4,12 +4,24 @@ import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import java.time.Duration;
+
+import static java.util.Objects.isNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatException;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-@SpringBootTest
+@SpringBootTest(properties = "SPOONACULAR_API_KEY=MOCK-API-KEY")
+@ExtendWith(OutputCaptureExtension.class)
 class YumControllerApiApplicationTests {
 
     @Autowired
@@ -18,9 +30,39 @@ class YumControllerApiApplicationTests {
     @Autowired
     private RecipeController recipeController;
 
+    @Autowired
+    private HttpClientSettings httpClientSettings;
+
     @Test
     void contextLoads() {
         assertThat(miscController).isNotNull();
         assertThat(recipeController).isNotNull();
+    }
+
+    // The settings of every RestClient the api builds, so of its calls to Spoonacular.
+    @Test
+    void callsToSpoonacularGiveUpWhenItDoesNotAnswer() {
+        assertThat(httpClientSettings.connectTimeout()).isEqualTo(Duration.ofSeconds(2));
+        assertThat(httpClientSettings.readTimeout()).isEqualTo(Duration.ofSeconds(7));
+    }
+
+    // Skipped on a machine with the key in its environment, which CI never has.
+    @Test
+    void theApiDoesNotStartWithoutAKeyAndSaysWhy(CapturedOutput output) {
+        assumeTrue(isNull(System.getenv("SPOONACULAR_API_KEY")), "SPOONACULAR_API_KEY is set in this environment");
+
+        assertThatException().isThrownBy(() -> new SpringApplicationBuilder(YumControllerApiApplication.class).web(WebApplicationType.NONE).run().close());
+        assertThat(output).containsIgnoringNewLines("""
+                APPLICATION FAILED TO START
+                ***************************
+
+                Description:
+
+                SPOONACULAR_API_KEY is not set: the api needs a Spoonacular key.
+
+                Action:
+
+                Set SPOONACULAR_API_KEY to the key in your Spoonacular console: https://spoonacular.com/food-api/console#Profile
+                """);
     }
 }

@@ -25,7 +25,8 @@ import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 @RequestMapping("/jokes")
 @Slf4j
 @Validated
-@ApiResponse(responseCode = "500", description = "Internal Server Error, such as a failed call to Spoonacular",
+@SpoonacularFailureResponses
+@ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class MiscController {
 

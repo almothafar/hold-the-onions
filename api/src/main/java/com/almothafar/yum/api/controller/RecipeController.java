@@ -52,7 +52,8 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 @SecurityRequirement(name = "BearerAuth")
 // Declaring any response here stops springdoc inferring the 200 from each method, so it is declared too.
 @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-@ApiResponse(responseCode = "500", description = "Internal Server Error, such as a failed call to Spoonacular",
+@SpoonacularFailureResponses
+@ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class RecipeController {
     private final ObjectMapper mapper = new ObjectMapper();
@@ -90,6 +91,8 @@ public class RecipeController {
 
     @GetMapping(value = "/{id}", produces = APPLICATION_JSON_VALUE)
     @Operation(summary = "Get specific recipe details")
+    @ApiResponse(responseCode = "404", description = "Not Found: Spoonacular has no recipe with this id",
+            content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     public RecipeDetailsDTO retrieveRecipeDetails(@PathVariable int id, @RequestParam(required = false) Set<String> excludeIngredients) {
         final RecipeDetailsDTO recipeDetails = recipeService.recipeDetails(id);
 

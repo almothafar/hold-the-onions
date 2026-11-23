@@ -17,7 +17,7 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
 
     public MiscServiceImp(
             RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:null}") String apiKey
+            @Value("${SPOONACULAR_API_KEY:}") String apiKey
     ) {
         super(restClientBuilder, apiKey);
     }
