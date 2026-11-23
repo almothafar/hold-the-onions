@@ -27,6 +27,10 @@ _Avoid_: offset (Spoonacular's term), page index.
 How many recipes one page holds, 5 to 50. Spoonacular calls it `number`.
 _Avoid_: limit, count.
 
+**Last page number** (`lastPageNo`):
+The last page of a recipe search the api can return, sent with every page. It is the page holding the last result, or an earlier one when Spoonacular can't skip that far (it skips at most 900 results), and 1 for a search that found nothing.
+_Avoid_: page count, total pages.
+
 **Recipe details**:
 `GET /api/recipes/{id}`: one recipe with its full nutrition. Accepts excluded ingredients (see below).
 

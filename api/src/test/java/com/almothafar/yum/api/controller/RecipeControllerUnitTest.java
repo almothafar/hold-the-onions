@@ -230,6 +230,6 @@ class RecipeControllerUnitTest {
         final RecipeDetailsDTO recipeDetails2 = getSingleSample(2, "Second Recipe");
 
         final List<RecipeDetailsDTO> result = List.of(recipeDetails1, recipeDetails2);
-        return new PaginatedResponse<>(result, 1, 10, 2);
+        return new PaginatedResponse<>(result, 1, 10, 2, 1);
     }
 }

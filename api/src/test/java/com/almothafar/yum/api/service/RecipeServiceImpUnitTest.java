@@ -64,6 +64,17 @@ class RecipeServiceImpUnitTest {
         );
     }
 
+    private static Stream<Arguments> searchForRecipesLastPageProvider() {
+        return Stream.of(
+                Arguments.of(36, 12, 3),
+                Arguments.of(37, 12, 4),
+                Arguments.of(912, 12, 76),
+                Arguments.of(913, 12, 76), // Spoonacular skips at most 900 results, so page 77 is out of its reach
+                Arguments.of(2000, 50, 19),
+                Arguments.of(0, 12, 1) // a search that found nothing still has its first page
+        );
+    }
+
     // A page of a search as Spoonacular answers it, without the recipes.
     private static String spoonacularPage(int offset, int number, int totalResults) {
         return """
@@ -128,6 +139,17 @@ class RecipeServiceImpUnitTest {
         assertThat(page.getPageNo()).isEqualTo(pageNo);
         assertThat(page.getPageSize()).isEqualTo(pageSize);
         assertThat(page.getTotal()).isEqualTo(1000);
+    }
+
+    @ParameterizedTest
+    @MethodSource("searchForRecipesLastPageProvider")
+    void searchForRecipesAnswersTheLastPageItCanReturn(int total, int pageSize, int lastPageNo) {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andRespond(withSuccess(spoonacularPage(0, pageSize, total), APPLICATION_JSON));
+
+        final PaginatedResponse<RecipeDetailsDTO> page = recipeService.searchForRecipes(new SearchParams("honey"), 1, pageSize);
+
+        assertThat(page.getLastPageNo()).isEqualTo(lastPageNo);
     }
 
     // Values are read from the URL as sent, so a space shows as %20.

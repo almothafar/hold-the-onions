@@ -79,7 +79,13 @@ const RecipeList = () => {
 
   // The search the results come from, as it was sent. The pages ask for more of it, whatever the form holds by then.
   const [lastSearch, setLastSearch] = useState(null)
-  const [rowsData, setRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
+  const [rowsData, setRowsData] = useState({
+    result: [],
+    total: 0,
+    pageSize: 12,
+    pageNo: 1,
+    lastPageNo: 1,
+  })
   const [searching, setSearching] = useState(false)
   // The last search's failure, as the message the page shows; null while nothing failed.
   const [failure, setFailure] = useState(null)
@@ -304,8 +310,7 @@ const RecipeList = () => {
         <RecipePagination
           ref={pager}
           currentPage={rowsData.pageNo}
-          pageSize={rowsData.pageSize}
-          total={rowsData.total}
+          lastPageNo={rowsData.lastPageNo}
           hasResult={havingResult()}
           disabled={searching}
           onChange={changePage}

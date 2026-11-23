@@ -31,13 +31,15 @@ const recipe = (id) => ({
   nutrition: { ingredients: [], nutrients: [] },
 })
 
-// The gateway answers as if the query found `total` recipes, with the page that was asked for.
-const searchFinds = (total) =>
+// The gateway answers as if the query found `total` recipes, with the page that was asked for. The last page is the one
+// with the last result, unless `lastPageNo` comes before it, as the api sends when Spoonacular can't reach that far.
+const searchFinds = (total, lastPageNo) =>
   searchRecipe.mockImplementation(async (query, { pageNo, pageSize }) => {
     const first = (pageNo - 1) * pageSize
     const count = Math.max(0, Math.min(pageSize, total - first))
     const result = Array.from({ length: count }, (_, index) => recipe(first + index + 1))
-    return { result, total, pageSize, pageNo: Number(pageNo) }
+    const last = lastPageNo ?? Math.max(1, Math.ceil(total / pageSize))
+    return { result, total, pageSize, pageNo: Number(pageNo), lastPageNo: last }
   })
 
 // Holds the gateway's answer back until the test lets it through, or fails it.
@@ -219,7 +221,7 @@ describe('RecipeSearch', () => {
       expect(queryInput()).toBeDisabled()
       expect(selectField('Sort By')).toBeDisabled()
 
-      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1, lastPageNo: 1 })
 
       await waitFor(() => expect(queryInput()).toBeEnabled())
       expect(selectField('Sort By')).toBeEnabled()
@@ -237,7 +239,7 @@ describe('RecipeSearch', () => {
       expect(pageControl('3')).toBeDisabled()
       expect(pageControl('Next page')).toBeDisabled()
 
-      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2 })
+      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2, lastPageNo: 3 })
 
       await waitFor(() => expect(currentPage()).toHaveTextContent('2'))
       expect(pageControl('3')).toBeEnabled()
@@ -251,7 +253,7 @@ describe('RecipeSearch', () => {
 
       await user.type(queryInput(), 'honey{Enter}')
       browserDropsFocus()
-      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1, lastPageNo: 1 })
 
       await waitFor(() => expect(queryInput()).toHaveFocus())
     })
@@ -264,7 +266,7 @@ describe('RecipeSearch', () => {
       searchButton().focus()
       await user.keyboard('{Enter}')
       browserDropsFocus()
-      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1 })
+      answer({ result: [recipe(1)], total: 1, pageSize: 12, pageNo: 1, lastPageNo: 1 })
 
       await waitFor(() => expect(resultsHeading()).toHaveFocus())
       expect(searchButton()).toBeDisabled()
@@ -293,7 +295,7 @@ describe('RecipeSearch', () => {
 
       await user.click(pageControl('6'))
       browserDropsFocus()
-      answer({ result: [recipe(61)], total: 240, pageSize: 12, pageNo: 6 })
+      answer({ result: [recipe(61)], total: 240, pageSize: 12, pageNo: 6, lastPageNo: 20 })
 
       await waitFor(() => expect(currentPage()).toHaveFocus())
       expect(currentPage()).toHaveTextContent('6')
@@ -308,7 +310,7 @@ describe('RecipeSearch', () => {
 
       await user.click(pageControl('Next page'))
       browserDropsFocus()
-      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2 })
+      answer({ result: [recipe(13)], total: 36, pageSize: 12, pageNo: 2, lastPageNo: 3 })
 
       await waitFor(() => expect(pageControl('Next page')).toHaveFocus())
     })
@@ -504,6 +506,18 @@ describe('RecipeSearch', () => {
         '20',
         'Next page',
       ])
+    })
+
+    it('offers only the pages the api can return, though the search found more', async () => {
+      searchFinds(2000, 76)
+      const user = await renderSearchPage()
+      await search(user, 'honey')
+
+      await user.click(await within(pagination()).findByRole('button', { name: '76' }))
+
+      await waitFor(() => expect(currentPage()).toHaveTextContent('76'))
+      expect(sentSearch()).toMatchObject({ query: 'honey', pageNo: '76' })
+      expect(pageControl('Next page')).toBeDisabled()
     })
 
     it('shows the last pages of many when the last is current, and the first one', async () => {
