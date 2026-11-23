@@ -1,6 +1,11 @@
 spring:
   application:
     name: api
+  # Spring's own errors and every ResponseStatusException answer with an RFC 9457 problem-details body; ProblemDetailsErrorController
+  # answers the rest the same way.
+  mvc:
+    problemdetails:
+      enabled: true
 
 server:
   forward-headers-strategy: framework

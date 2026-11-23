@@ -56,7 +56,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **Constructor injection only**; no field `@Autowired`.
 - **Jackson 3**: databind and core types come from `tools.jackson.*`; annotations stay `com.fasterxml.jackson.annotation.*`. Jackson 2 sits on the classpath only because springdoc pulls it in, so a `com.fasterxml.jackson.databind` import compiles but is silently ignored by Spring MVC and `RestClient`. Do not use it.
 - **Our API keeps our names.** `pageNo` and `pageSize` are 1-based and ours; translation to Spoonacular's parameter names and offsets happens in `RecipeServiceImp` and nowhere else. See `GLOSSARY.md`.
-- **Errors**: client mistakes are 4xx with a clear reason. Never swallow an exception or `catch (Exception)`; catch the narrowest type, and validate rather than catch where the failure is expected.
+- **Errors**: client mistakes are 4xx with a clear reason, thrown as a `ResponseStatusException`. Every error answers with an RFC 9457 problem-details body, the reason as its `detail`; `ProblemDetailsErrorController` gives the same shape to whatever nothing handles. Never swallow an exception or `catch (Exception)`; catch the narrowest type, and validate rather than catch where the failure is expected.
 - **Configuration** goes in `application.yaml`; secrets come from the environment only.
 
 ## React (ui)
@@ -74,7 +74,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 ## Tests
 
-- **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`; a controller tested over HTTP is a `*WebMvcTest` (`@WebMvcTest`, `MockMvcTester`, the service as a `@MockitoBean`). Parameterized cases use `@MethodSource` providers, as in `RecipeControllerUnitTest`. Shared fixtures live in `common/RecipeTestData`.
+- **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`; a controller tested over HTTP is a `*WebMvcTest` (`@WebMvcTest`, `MockMvcTester`, the service as a `@MockitoBean`); what only a running server does, such as the error page, is an `*IntegrationTest` (`@SpringBootTest(webEnvironment = RANDOM_PORT)`, `RestTestClient`). Parameterized cases use `@MethodSource` providers, as in `RecipeControllerUnitTest`. Shared fixtures live in `common/RecipeTestData`.
 - **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been.
 - **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
 - **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.js`, or `*.test.jsx` when it renders) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real; tests of `apiService` itself fake axios' transport instead and assert on the request, as `apiService.test.js` does. Render anything built with Mantine inside `<MantineProvider env="test">`, as `App.test.jsx` does; `src/test/setup.js` stubs the browser APIs Mantine needs. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.jsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.

@@ -5,6 +5,7 @@ import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 import com.almothafar.yum.api.service.RecipeService;
 
+import org.assertj.core.api.AbstractStringAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -13,8 +14,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -29,8 +32,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-// The controller over HTTP with the service replaced: the status, reason and body a client gets. MockMvc has no error page, so a ResponseStatusException
-// shows as its status and reason (hasErrorMessage), not as the error JSON the running api sends.
+// The controller over HTTP with the service replaced: the status and body a client gets, and for an error the problem-details body with its reason.
+// MockMvc has no error page, so what reaches it is ProblemDetailsIntegrationTest's.
 @WebMvcTest(RecipeController.class)
 class RecipeControllerWebMvcTest {
 
@@ -42,9 +45,11 @@ class RecipeControllerWebMvcTest {
 
     private static Stream<Arguments> searchForRecipesPagesOutOfRangeProvider() {
         return Stream.of(
-                Arguments.of("pageNo", "0", "Page number must be greater than 0"),
-                Arguments.of("pageSize", "4", "must be greater than or equal to 5"),
-                Arguments.of("pageSize", "51", "must be less than or equal to 50")
+                Arguments.of("pageNo=0", "pageNo: Page number must be greater than 0"),
+                Arguments.of("pageSize=4", "pageSize: must be greater than or equal to 5"),
+                Arguments.of("pageSize=51", "pageSize: must be less than or equal to 50"),
+                // Each parameter out of bounds, in the order of their names.
+                Arguments.of("pageSize=51&pageNo=0", "pageNo: Page number must be greater than 0, pageSize: must be less than or equal to 50")
         );
     }
 
@@ -59,10 +64,16 @@ class RecipeControllerWebMvcTest {
 
     private static Stream<Arguments> notANumberProvider() {
         return Stream.of(
-                Arguments.of("/recipes?query=pasta&pageNo=two"),
-                Arguments.of("/recipes?query=pasta&pageSize=ten"),
-                Arguments.of("/recipes/pasta")
+                Arguments.of("/recipes?query=pasta&pageNo=two", "pageNo"),
+                Arguments.of("/recipes?query=pasta&pageSize=ten", "pageSize"),
+                Arguments.of("/recipes/pasta", "id")
         );
+    }
+
+    // An error answers with a problem-details body, whose detail says what was wrong.
+    private static AbstractStringAssert<?> assertBadRequestDetail(MvcTestResult result) {
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        return assertThat(result).bodyJson().extractingPath("$.detail").asString();
     }
 
     @Test
@@ -94,20 +105,15 @@ class RecipeControllerWebMvcTest {
 
     @Test
     void searchForRecipesWithoutAQueryIsABadRequest() {
-        assertThat(mvc.get().uri("/recipes")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertBadRequestDetail(mvc.get().uri("/recipes").exchange()).contains("'query'");
 
         verifyNoInteractions(recipeService);
     }
 
     @ParameterizedTest
     @MethodSource("searchForRecipesPagesOutOfRangeProvider")
-    void searchForRecipesRejectsAPageOutOfRange(String param, String value, String message) {
-        assertThat(mvc.get().uri("/recipes?query=pasta&{param}={value}", param, value))
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson()
-                .extractingPath("$.error")
-                .asString()
-                .contains(message);
+    void searchForRecipesRejectsAPageOutOfRange(String params, String detail) {
+        assertBadRequestDetail(mvc.get().uri("/recipes?query=pasta&" + params).exchange()).isEqualTo(detail);
 
         verifyNoInteractions(recipeService);
     }
@@ -115,9 +121,7 @@ class RecipeControllerWebMvcTest {
     @ParameterizedTest
     @MethodSource("searchForRecipesRejectedOptionsProvider")
     void searchForRecipesRejectsAnUnknownOptionOrAValueItCannotRead(String param, String value, String reason) {
-        assertThat(mvc.get().uri("/recipes?query=pasta&{param}={value}", param, value))
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .hasErrorMessage(reason);
+        assertBadRequestDetail(mvc.get().uri("/recipes?query=pasta&{param}={value}", param, value).exchange()).isEqualTo(reason);
 
         verifyNoInteractions(recipeService);
     }
@@ -127,15 +131,13 @@ class RecipeControllerWebMvcTest {
         final String reason = "Page number must be at most 76 for a page size of 12";
         when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, reason));
 
-        assertThat(mvc.get().uri("/recipes?query=pasta&pageNo=77&pageSize=12"))
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .hasErrorMessage(reason);
+        assertBadRequestDetail(mvc.get().uri("/recipes?query=pasta&pageNo=77&pageSize=12").exchange()).isEqualTo(reason);
     }
 
     @ParameterizedTest
     @MethodSource("notANumberProvider")
-    void aNumberThatIsNotANumberIsABadRequest(String uri) {
-        assertThat(mvc.get().uri(uri)).hasStatus(HttpStatus.BAD_REQUEST);
+    void aNumberThatIsNotANumberIsABadRequestNamingTheParameter(String uri, String param) {
+        assertBadRequestDetail(mvc.get().uri(uri).exchange()).contains("'" + param + "'");
 
         verifyNoInteractions(recipeService);
     }
