@@ -93,6 +93,14 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
     }
 
+    @Test
+    void tellMeRandomJokeFallsBackWhenTheAnswerHasNoJokeText() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random"))
+                .andRespond(withSuccess("{}", APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
     @ParameterizedTest
     @MethodSource("spoonacularFailuresProvider")
     void tellMeRandomJokeAnswersSpoonacularsFailureWithAStatusOfOurs(ResponseCreator failure, HttpStatus status, String reason) {
