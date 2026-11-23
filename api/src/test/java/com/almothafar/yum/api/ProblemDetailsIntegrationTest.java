@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.nio.charset.StandardCharsets;
@@ -64,6 +65,15 @@ class ProblemDetailsIntegrationTest {
     }
 
     @Test
+    void anExceptionMarkedWithAStatusAnswersThatStatus() {
+        when(miscService.tellMeRandomJoke()).thenThrow(new Unavailable());
+
+        assertProblem("/jokes/random", HttpStatus.SERVICE_UNAVAILABLE, """
+                {"status": 503, "title": "Service Unavailable", "instance": "/api/jokes/random"}
+                """);
+    }
+
+    @Test
     void theErrorPageAskedForDirectlyAnswersAServerError() {
         assertProblem("/error", HttpStatus.INTERNAL_SERVER_ERROR, """
                 {"status": 500, "title": "Internal Server Error", "instance": "/api/error"}
@@ -89,5 +99,11 @@ class ProblemDetailsIntegrationTest {
                 .expectStatus().isEqualTo(status)
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody().json(problem, JsonCompareMode.STRICT);
+    }
+
+    // Spring answers it through the servlet container's sendError, which reaches the error page with that status. The reason stays out of the answer,
+    // as Spring Boot's own error page leaves it out.
+    @ResponseStatus(value = HttpStatus.SERVICE_UNAVAILABLE, reason = "Spoonacular's quota is used up")
+    private static class Unavailable extends RuntimeException {
     }
 }
