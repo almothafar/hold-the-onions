@@ -38,6 +38,6 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve a joke! what a joke!");
         }
 
-        return response.get("text").asString("No joke for today :(");
+        return response.path("text").asString("No joke for today :(");
     }
 }
