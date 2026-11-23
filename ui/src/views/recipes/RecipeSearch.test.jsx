@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
+import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchRecipe } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
@@ -54,6 +55,16 @@ const searchWaits = () => {
   respond.fail = (error) => fail(error)
   return respond
 }
+
+// A failed answer as axios rejects it: the status comes on the error's response.
+const failedWith = (status) =>
+  new AxiosError(
+    `Request failed with status code ${status}`,
+    AxiosError.ERR_BAD_RESPONSE,
+    undefined,
+    undefined,
+    { status, data: { status } },
+  )
 
 // Chrome takes focus off a control once it is disabled and leaves it on the page; jsdom keeps it where it was. The
 // tests drop it as Chrome does, while the search is on its way.
@@ -312,6 +323,34 @@ describe('RecipeSearch', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Search failed')
       expect(queryInput()).toBeEnabled()
+    })
+
+    it('says the daily quota is used up, and when it resets, when the api answers 503', async () => {
+      searchRecipe.mockRejectedValue(failedWith(503))
+      const user = await renderSearchPage()
+
+      await search(user, 'honey')
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('The daily quota for recipe searches is used up.')
+      expect(alert).toHaveTextContent('Searching works again after it resets at midnight UTC.')
+      expect(alert).not.toHaveTextContent('Please try again')
+    })
+
+    it.each([
+      ['429, the rate limit', failedWith(429)],
+      ['502, a rejected key or a broken Spoonacular', failedWith(502)],
+      ['504, a timeout', failedWith(504)],
+      ['no answer at all', new AxiosError('Network Error', AxiosError.ERR_NETWORK)],
+    ])('asks to try again after %s', async (_, error) => {
+      searchRecipe.mockRejectedValue(error)
+      const user = await renderSearchPage()
+
+      await search(user, 'honey')
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('The recipes could not be loaded. Please try again.')
+      expect(alert).not.toHaveTextContent('quota')
     })
 
     it('keeps the page it had when the next page fails', async () => {
