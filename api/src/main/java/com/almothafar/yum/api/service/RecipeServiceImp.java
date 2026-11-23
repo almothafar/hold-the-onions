@@ -45,7 +45,7 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
 
     public RecipeServiceImp(
             RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:null}") String apiKey
+            @Value("${SPOONACULAR_API_KEY:}") String apiKey
     ) {
         super(restClientBuilder, apiKey);
     }
@@ -94,6 +94,10 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
                                 .queryParam("addWinePairing", false)
                                 .build(id))
                 .retrieve()
+                // An id Spoonacular doesn't know is the client's mistake; Spoonacular's other errors are handled for every call.
+                .onStatus(HttpStatus.NOT_FOUND::isSameCodeAs, (request, notFound) -> {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no recipe with the id %d".formatted(id));
+                })
                 .body(typeReference);
 
         if (isNull(response)) {

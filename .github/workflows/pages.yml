@@ -49,8 +49,11 @@ jobs:
           (cd api && ./gradlew build --stacktrace)
           (cd gateway && ./gradlew build --stacktrace)
 
-      # springdoc serves the spec at runtime only, so boot the jar and fetch it. No Spoonacular key is needed for that.
+      # springdoc serves the spec at runtime only, so boot the jar and fetch it. The api doesn't start without a Spoonacular key, and serving the
+      # spec never calls Spoonacular, so any value will do.
       - name: Generate OpenAPI spec
+        env:
+          SPOONACULAR_API_KEY: not-a-real-key
         run: |
           mkdir -p _site/api
           java -jar api/build/libs/api-*-SNAPSHOT.jar --server.port=8080 > api.log 2>&1 &
