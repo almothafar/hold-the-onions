@@ -51,6 +51,13 @@ const kcalSection = (
   </Group>
 )
 
+// What a failed search says. The api answers 503 only when Spoonacular's daily quota is used up, and a down api or
+// gateway answers 500 or 502, so a 503 means nothing else.
+const failureMessage = (error) =>
+  error.response?.status === 503
+    ? 'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.'
+    : 'The recipes could not be loaded. Please try again.'
+
 // Whether two searches ask for the same recipes: spaces around the query don't make another search.
 const sameSearch = (a, b) => {
   if (!a || !b || a.query.trim() !== b.query.trim()) {
@@ -74,7 +81,8 @@ const RecipeList = () => {
   const [lastSearch, setLastSearch] = useState(null)
   const [rowsData, setRowsData] = useState({ result: [], total: 0, pageSize: 12, pageNo: 1 })
   const [searching, setSearching] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // The last search's failure, as the message the page shows; null while nothing failed.
+  const [failure, setFailure] = useState(null)
 
   const form = useRef(null)
   const pager = useRef(null)
@@ -147,7 +155,7 @@ const RecipeList = () => {
   const searchForRecipe = async (search, pageNo) => {
     focusBeforeSearch.current = document.activeElement
     setSearching(true)
-    setFailed(false)
+    setFailure(null)
     try {
       const response = await searchRecipe(search.query, {
         ...search.options,
@@ -156,9 +164,9 @@ const RecipeList = () => {
       })
       setRowsData(response)
       setLastSearch(search)
-    } catch {
+    } catch (error) {
       // The results stay those of the last search that worked, and the form stays as it was, so it can be sent again.
-      setFailed(true)
+      setFailure(failureMessage(error))
     } finally {
       setSearching(false)
     }
@@ -265,9 +273,9 @@ const RecipeList = () => {
         <Card.Section inheritPadding py="md" pos="relative" aria-busy={searching}>
           {/* Below the header (z-index 100), which Mantine's default of 400 would cover on a scrolled page. */}
           <LoadingOverlay visible={searching} zIndex={1} />
-          {failed && (
+          {failure && (
             <Alert color="red" icon={<IconAlertTriangle />} title="Search failed" mb="md">
-              The recipes could not be loaded. Please try again.
+              {failure}
             </Alert>
           )}
           {havingResult() ? (
