@@ -3,9 +3,13 @@ package com.almothafar.yum.api.controller;
 import com.almothafar.yum.api.service.MiscService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,12 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.concurrent.TimeUnit;
 
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 
 @RestController
 @RequestMapping("/jokes")
 @Slf4j
 @Validated
+@ApiResponse(responseCode = "500", description = "Internal Server Error, such as a failed call to Spoonacular",
+        content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class MiscController {
 
     private final MiscService miscService;
@@ -31,6 +38,7 @@ public class MiscController {
 
     @GetMapping(produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke")
+    @ApiResponse(responseCode = "400", description = "Always: the joke is at /jokes/random", content = @Content(mediaType = TEXT_PLAIN_VALUE))
     public ResponseEntity<String> retrieveJokes() {
 
         return ResponseEntity
@@ -41,6 +49,8 @@ public class MiscController {
 
     @GetMapping(value = "/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke")
+    // Declared, because the class declares a response and springdoc then infers none.
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
     public ResponseEntity<String> retrieveRandomJoke() {
         final String joke = miscService.tellMeRandomJoke();
 
