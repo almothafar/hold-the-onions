@@ -31,7 +31,7 @@ public class RecipeDetailsDTO extends RecipeDTO {
         }
 
         return nutrition.getNutrients().stream().parallel()
-                .filter(nutrition -> nutrition.getName().equalsIgnoreCase("calories"))
+                .filter(RecipeDetailsDTO::isCalories)
                 .map(NutritionUnitDTO::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -44,8 +44,13 @@ public class RecipeDetailsDTO extends RecipeDTO {
         return nutrition.getIngredients().stream().parallel()
                 .filter(ingredient -> nonNull(ingredient.getNutrients()))
                 .flatMap(ingredient -> ingredient.getNutrients().stream())
-                .filter(nutrition -> nutrition.getName().equalsIgnoreCase("calories"))
+                .filter(RecipeDetailsDTO::isCalories)
                 .map(NutritionUnitDTO::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    // A nutrient without a name isn't calories.
+    private static boolean isCalories(NutritionUnitDTO nutrient) {
+        return "calories".equalsIgnoreCase(nutrient.getName());
     }
 }

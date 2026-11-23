@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithNamelessNutrients;
 import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -152,6 +153,18 @@ class RecipeControllerWebMvcTest {
                 .bodyJson()
                 .isLenientlyEqualTo("""
                         {"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 0.32, "nutrition": {"ingredients": [{"name": "cinnamon"}]}}
+                        """);
+    }
+
+    @Test
+    void retrieveRecipeDetailsAnswersARecipeWithANutrientWithoutAName() {
+        when(recipeService.recipeDetails(1)).thenReturn(getSampleWithNamelessNutrients(1, "First Recipe"));
+
+        assertThat(mvc.get().uri("/recipes/1"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 5.42}
                         """);
     }
 }
