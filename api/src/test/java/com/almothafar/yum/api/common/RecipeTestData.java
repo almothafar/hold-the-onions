@@ -7,6 +7,7 @@ import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 
 public class RecipeTestData {
     public static RecipeDetailsDTO getSingleSample(int id, String title) {
@@ -30,5 +31,18 @@ public class RecipeTestData {
         final NutritionDTO nutritionDTO = new NutritionDTO().setNutrients(List.of(calories, sugar, fat)).setIngredients(List.of(flour, salt, cinnamon));
 
         return (RecipeDetailsDTO) new RecipeDetailsDTO().setNutrition(nutritionDTO).setId(id).setTitle(title);
+    }
+
+    // The sample with a nutrient without a name among the recipe's nutrients and among flour's. It is in kcal, so the calories would change if it counted.
+    public static RecipeDetailsDTO getSampleWithNamelessNutrients(int id, String title) {
+        final RecipeDetailsDTO recipe = getSingleSample(id, title);
+        final NutritionUnitDTO nameless = new NutritionUnitDTO().setAmount(BigDecimal.valueOf(100)).setUnit("kcal");
+
+        final NutritionDTO nutrition = recipe.getNutrition();
+        nutrition.setNutrients(Stream.concat(nutrition.getNutrients().stream(), Stream.of(nameless)).toList());
+        final IngredientDTO flour = nutrition.getIngredients().getFirst();
+        flour.setNutrients(Stream.concat(flour.getNutrients().stream(), Stream.of(nameless)).toList());
+
+        return recipe;
     }
 }

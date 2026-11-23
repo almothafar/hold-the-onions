@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
+import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithNamelessNutrients;
 import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,5 +16,15 @@ class RecipeDetailsDTOUnitTest {
 
         assertThat(recipeDetailsDTO.getCalories()).isEqualTo(BigDecimal.valueOf(144.75));
         assertThat(recipeDetailsDTO.getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(5.42)); // 0.32F + 5.1F
+    }
+
+    @Test
+    void caloriesLeaveOutANutrientWithoutAName() {
+        assertThat(getSampleWithNamelessNutrients(1, "test recipe").getCalories()).isEqualTo(BigDecimal.valueOf(144.75));
+    }
+
+    @Test
+    void calculatedCaloriesLeaveOutAnIngredientsNutrientWithoutAName() {
+        assertThat(getSampleWithNamelessNutrients(1, "test recipe").getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(5.42));
     }
 }
