@@ -25,7 +25,6 @@ import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 @RequestMapping("/jokes")
 @Slf4j
 @Validated
-@SpoonacularFailureResponses
 @ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class MiscController {
@@ -52,6 +51,7 @@ public class MiscController {
     @Operation(summary = "Just random daily joke")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @SpoonacularFailureResponses
     public ResponseEntity<String> retrieveRandomJoke() {
         final String joke = miscService.tellMeRandomJoke();
 

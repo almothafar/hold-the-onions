@@ -8,8 +8,10 @@ import org.springframework.boot.diagnostics.FailureAnalysis;
  * Registered in {@code META-INF/spring.factories}.
  */
 class MissingSpoonacularKeyFailureAnalyzer extends AbstractFailureAnalyzer<MissingSpoonacularKeyException> {
+    private static final String ACTION = "Set SPOONACULAR_API_KEY to the key in your Spoonacular console: https://spoonacular.com/food-api/console#Profile";
+
     @Override
     protected FailureAnalysis analyze(Throwable rootFailure, MissingSpoonacularKeyException cause) {
-        return new FailureAnalysis(cause.getMessage() + ".", "Set SPOONACULAR_API_KEY to the key in your Spoonacular console: https://spoonacular.com/food-api/console#Profile", cause);
+        return new FailureAnalysis(cause.getMessage() + ".", ACTION, cause);
     }
 }

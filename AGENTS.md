@@ -21,7 +21,7 @@ The two Gradle builds are independent: run Gradle from inside `api/` or `gateway
 ```bash
 # api/ or gateway/
 ./gradlew build                  # compile + tests
-./gradlew bootRun                # api on :8080 (set SPOONACULAR_API_KEY), gateway on :9000; SPRING_PROFILES_ACTIVE=dev adds DEBUG logs
+./gradlew bootRun                # api on :8080 (needs SPOONACULAR_API_KEY to start), gateway on :9000; SPRING_PROFILES_ACTIVE=dev adds DEBUG logs
 
 # ui/
 pnpm install --frozen-lockfile
@@ -56,7 +56,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **Constructor injection only**; no field `@Autowired`.
 - **Jackson 3**: databind and core types come from `tools.jackson.*`; annotations stay `com.fasterxml.jackson.annotation.*`. Jackson 2 sits on the classpath only because springdoc pulls it in, so a `com.fasterxml.jackson.databind` import compiles but is silently ignored by Spring MVC and `RestClient`. Do not use it.
 - **Our API keeps our names.** `pageNo` and `pageSize` are 1-based and ours; translation to Spoonacular's parameter names and offsets happens in `RecipeServiceImp` and nowhere else. See `GLOSSARY.md`.
-- **Errors**: client mistakes are 4xx with a clear reason, thrown as a `ResponseStatusException`. Every error answers with an RFC 9457 problem-details body, the reason as its `detail`; `ProblemDetailsErrorController` gives the same shape to whatever nothing handles. Never swallow an exception or `catch (Exception)`; catch the narrowest type, and validate rather than catch where the failure is expected.
+- **Errors**: client mistakes are 4xx with a clear reason, thrown as a `ResponseStatusException`. Every error answers with an RFC 9457 problem-details body, the reason as its `detail`; `ProblemDetailsErrorController` gives the same shape to whatever nothing handles. `AbstractSpoonacularService` turns Spoonacular's errors into statuses of ours (502, 503, 429, 504); a call where one of them means something else, such as an unknown recipe id, adds its own `onStatus`. Never swallow an exception or `catch (Exception)`; catch the narrowest type, and validate rather than catch where the failure is expected.
 - **Configuration** goes in `application.yaml`; secrets come from the environment only.
 
 ## React (ui)

@@ -15,7 +15,7 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 /**
  * Documents the answers of operations that call Spoonacular when the call fails. {@code AbstractSpoonacularService} picks these statuses.
  */
-@Target(ElementType.TYPE)
+@Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @ApiResponse(responseCode = "429", description = "Too Many Requests: Spoonacular's limit of requests a minute is reached",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
