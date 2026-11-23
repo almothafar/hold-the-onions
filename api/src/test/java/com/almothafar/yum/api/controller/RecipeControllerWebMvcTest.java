@@ -79,13 +79,13 @@ class RecipeControllerWebMvcTest {
 
     @Test
     void searchForRecipesPassesTheQueryPageAndSearchOptionsOnAndAnswersThePage() {
-        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(new PaginatedResponse<>(List.of(getSingleSample(1, "First Recipe")), 2, 12, 14));
+        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(new PaginatedResponse<>(List.of(getSingleSample(1, "First Recipe")), 2, 12, 14, 2));
 
         assertThat(mvc.get().uri("/recipes?query=pasta&pageNo=2&pageSize=12&includeIngredients=egg, brown sugar&mealType=main course"))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
-                        {"pageNo": 2, "pageSize": 12, "total": 14, "result": [{"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 5.42}]}
+                        {"pageNo": 2, "pageSize": 12, "total": 14, "lastPageNo": 2, "result": [{"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 5.42}]}
                         """);
 
         final ArgumentCaptor<SearchParams> params = ArgumentCaptor.forClass(SearchParams.class);
@@ -97,7 +97,7 @@ class RecipeControllerWebMvcTest {
 
     @Test
     void searchForRecipesAsksForTheFirstPageOfTenByDefault() {
-        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(new PaginatedResponse<>(List.of(), 1, 10, 0));
+        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(new PaginatedResponse<>(List.of(), 1, 10, 0, 1));
 
         assertThat(mvc.get().uri("/recipes?query=pasta")).hasStatusOk();
 

@@ -76,7 +76,9 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
 
         // The page number back from the offset Spoonacular answered with.
         final int responsePageNo = response.getOffset() / pageSize + 1;
-        return new PaginatedResponse<>(response.getResult(), responsePageNo, response.getPageSize(), response.getTotal());
+        // The page of the last result, unless Spoonacular can't skip that far. A search that found nothing still has its first page.
+        final int lastPageNo = Math.clamp(Math.ceilDiv(response.getTotal(), pageSize), 1, lastReachablePageNo(pageSize));
+        return new PaginatedResponse<>(response.getResult(), responsePageNo, response.getPageSize(), response.getTotal(), lastPageNo);
     }
 
     /**
@@ -148,9 +150,14 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
     // A page Spoonacular can't skip to would come back as another page. Compared as page numbers, because the offset of a very large page
     // number overflows an int.
     private void validatePage(int pageNo, int pageSize) {
-        final int lastPageNo = SPOONACULAR_MAX_OFFSET / pageSize + 1;
+        final int lastPageNo = lastReachablePageNo(pageSize);
         if (pageNo > lastPageNo) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page number must be at most %d for a page size of %d".formatted(lastPageNo, pageSize));
         }
+    }
+
+    // The last page Spoonacular can skip to.
+    private static int lastReachablePageNo(int pageSize) {
+        return SPOONACULAR_MAX_OFFSET / pageSize + 1;
     }
 }
