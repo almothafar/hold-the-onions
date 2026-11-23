@@ -29,3 +29,15 @@ spring:
                   allowedOrigins: '*'
               predicates:
                 - Path=/api/swagger-ui/**,/api/v3/api-docs/**
+
+---
+# SPRING_PROFILES_ACTIVE=dev adds DEBUG logs of the routes the gateway loads and of each request it handles. Without it, everything logs at INFO.
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    web: DEBUG
