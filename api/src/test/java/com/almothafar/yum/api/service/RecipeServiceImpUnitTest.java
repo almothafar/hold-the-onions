@@ -180,6 +180,19 @@ class RecipeServiceImpUnitTest {
         recipeService.searchForRecipes(params, 1, 12);
     }
 
+    // A brace is the user's text, not a URI template variable, so it is sent encoded.
+    @Test
+    void searchForRecipesSendsABraceInTheQueryOrAnIngredientAsText() {
+        final SearchParams params = new SearchParams("{x}").setIncludeIngredients(new LinkedHashSet<>(List.of("{y}", "egg")));
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("query", contains("%7Bx%7D")))
+                .andExpect(queryParamList("includeIngredients", contains("%7By%7D,egg")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON));
+
+        recipeService.searchForRecipes(params, 1, 12);
+    }
+
     @Test
     void searchForRecipesLeavesOutAnEmptyIngredientList() {
         final SearchParams params = new SearchParams("honey").setIncludeIngredients(Set.of()).setExcludeIngredients(Set.of("nuts"));

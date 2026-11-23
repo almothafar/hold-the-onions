@@ -18,8 +18,12 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.util.AbstractMap;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
@@ -118,6 +122,8 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
         // The query comes from here too, with the search options.
         final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
         });
+        // The user's text goes in as URI variables, never into the URI template, where a brace would read as a variable of its own.
+        final Map<String, Object> variables = new HashMap<>();
 
         paramsMap.forEach((key, value) -> {
             // Why? Check my note on "keyFixes" above.
@@ -126,14 +132,25 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             if (value instanceof Collection<?> values) {
                 // An empty list filters nothing, so it is left out.
                 if (!values.isEmpty()) {
-                    base.queryParam(name, values.stream().map(String::valueOf).collect(joining(",")));
+                    // A variable per item, joined by the template's commas, so the commas go out as they are and only the items are encoded.
+                    final List<?> items = new ArrayList<>(values);
+                    final String placeholders = IntStream.range(0, items.size())
+                            .mapToObj(index -> variable(variables, name + index, items.get(index)))
+                            .collect(joining(","));
+                    base.queryParam(name, placeholders);
                 }
             } else if (nonNull(value)) {
-                base.queryParam(name, value);
+                base.queryParam(name, variable(variables, name, value));
             }
         });
 
-        return base.build();
+        return base.build(variables);
+    }
+
+    // Keeps one of the user's values as a URI variable and answers its placeholder.
+    private static String variable(Map<String, Object> variables, String name, Object value) {
+        variables.put(name, value);
+        return "{" + name + "}";
     }
 
     private void validateParams(SearchParams params) {
