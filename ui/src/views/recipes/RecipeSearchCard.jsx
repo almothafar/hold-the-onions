@@ -37,23 +37,24 @@ const RecipeSearchCard = (props) => {
           <Table.Tbody>
             <Table.Tr>
               <Table.Th scope="row">ID</Table.Th>
-              <Table.Td colSpan={2}>{model.id}</Table.Td>
+              <Table.Td>{model.id}</Table.Td>
             </Table.Tr>
+            {/* The value and its unit share a cell and never wrap apart, so a card needs one cell's padding less. */}
             <Table.Tr>
               <Table.Th scope="row">Calories</Table.Th>
-              <Table.Td>{model.calories}</Table.Td>
-              <Table.Td>kcal</Table.Td>
+              <Table.Td className={cardClasses.amount}>{model.calories ?? '-'} kcal</Table.Td>
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">
                 <CalculatedCaloriesLabel />
               </Table.Th>
-              <Table.Td>{model.calculatedCalories}</Table.Td>
-              <Table.Td>kcal</Table.Td>
+              <Table.Td className={cardClasses.amount}>
+                {model.calculatedCalories ?? '-'} kcal
+              </Table.Td>
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">Rating</Table.Th>
-              <Table.Td colSpan={2}>
+              <Table.Td>
                 {model.rating > 5 ? (
                   <Progress.Root size="xl">
                     <Progress.Section

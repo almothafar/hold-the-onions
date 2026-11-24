@@ -286,7 +286,9 @@ const RecipeList = () => {
             </Alert>
           )}
           {havingResult() ? (
-            <SimpleGrid cols={{ base: 1, sm: 4 }}>
+            // As many columns as fit, each as wide as a card's table needs with four-digit calories ("1234.56 kcal"),
+            // so neither the sidebar nor a narrow window squeezes a card. Breakpoints on the window couldn't see the sidebar.
+            <SimpleGrid minColWidth="15rem">
               {rowsData.result.map((row) => (
                 <RecipeSearchCard key={row.id} model={row} />
               ))}
