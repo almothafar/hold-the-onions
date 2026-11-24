@@ -1,4 +1,2 @@
 # Which dependencies may run build scripts on install. pnpm fails the install on a script nobody has decided on.
-allowBuilds:
-  # Prints a funding banner.
-  core-js: false
+allowBuilds: {}
