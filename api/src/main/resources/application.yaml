@@ -61,6 +61,8 @@ api:
       - Judgment Day
       - Judgement Day
       # Faiths and believers
+      - religion
+      - religious
       - Christian
       - Christianity
       - Catholic
