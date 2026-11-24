@@ -147,7 +147,7 @@ const Login = () => {
                   onClick={showingJoke ? () => setJoke(null) : tellJoke}
                   rightSection={askingForJoke && <Loader size={14} />}
                 >
-                  {showingJoke ? 'Back to the trivia' : 'Tell me a joke (adult humour)'}
+                  {showingJoke ? 'Back to the trivia' : 'Tell me a joke'}
                 </Button>
               </Group>
             </Box>

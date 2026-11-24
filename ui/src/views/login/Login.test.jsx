@@ -32,7 +32,7 @@ const renderLoginPage = () =>
 const usernameField = () => screen.getByPlaceholderText('Username')
 const passwordField = () => screen.getByPlaceholderText('Password')
 const loginButton = () => screen.getByRole('button', { name: 'Login' })
-const jokeButton = () => screen.getByRole('button', { name: 'Tell me a joke (adult humour)' })
+const jokeButton = () => screen.getByRole('button', { name: 'Tell me a joke' })
 const backButton = () => screen.getByRole('button', { name: 'Back to the trivia' })
 
 describe('Login', () => {
