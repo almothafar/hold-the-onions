@@ -1,160 +1,132 @@
-# YUM Controller
+<div align="center">
 
-A project to control your dietary habits!
+# 🍲 YUM Controller
 
-## Introduction
+**Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api) food API: a React UI, a Spring Cloud gateway and a Spring Boot API, small enough to read in an afternoon and complete enough to learn from.**
 
-This is an assignment project from Atypon/Wiley, using https://spoonacular.com/food-api/docs API, create a web spring boot application that uses the API from the client side and
-appealingly displays recipes.
+[![Backend CI](https://github.com/almothafar/yum-controller/actions/workflows/backend.yml/badge.svg)](https://github.com/almothafar/yum-controller/actions/workflows/backend.yml)
+[![UI CI](https://github.com/almothafar/yum-controller/actions/workflows/ui.yml/badge.svg)](https://github.com/almothafar/yum-controller/actions/workflows/ui.yml)
 
-There should be two main features of this application:
+![Recipe search results for "pasta", sorted by healthiness](assets/screenshots/search.webp)
 
-### UI
+</div>
 
-* **Search Recipes**
-* **Display information about the recipe**
+## What it does
 
-### API Only
+- **Search recipes** by name or ingredient, with a calorie range, a meal type and a sort order, one page at a time.
+- **Open a recipe** to see its ingredients, its nutrients, and its calories next to the calories we calculate from its ingredients.
+- **Leave out ingredients** through the API, and get the calculated calories of the recipe without them.
+- **Switch between light and dark**, on a phone as well as on a desktop.
 
-* **Get recipe details with ability to exclude ingredient and calculate calories**
-    * Please note that this will still get all details, but you will find calculated calories in `calculatedCalories` property, in case you want to exclude ingredient, send
-      ingredient you want to exclude as comma seperated under query param `excludeIngredients`
-    * An example for a request
-  ```shell
-  curl --location 'http://localhost:8080/api/recipes/641644?excludeIngredients=brown%20sugar%2Cvanilla%20essence' \
-  --header 'Authorization: Bearer randomtext'
-  ```
+| Recipe details | Dark mode |
+| --- | --- |
+| ![The details drawer of a baked penne recipe: calories, calculated calories, rating, times and ingredients](assets/screenshots/details.webp) | ![The same search results in the dark colour scheme](assets/screenshots/search-dark.webp) |
 
-### Structure
+The login page opens on a piece of food trivia, and tells a joke only when you ask for one. The login itself is a mock: any username and password of six characters or more gets you in.
 
-So the idea is to show a structure for this simple project, we got:
+<p align="center"><img src="assets/screenshots/login.png" width="640" alt="The login page, with a food fact about honey next to the login form"></p>
 
-* **Client side**: browser or any remote call (Postman for instance)
-    * For the browser, we have UI project using react
-* **Gateway**: should be responsible about handling requests, includes:
-    * Which API is secured and which one is not
-    * If API is secured then validate token then pass the request to API
-    * It can intercept requests and responses to manage specs like headers or modifying them
-* **API**: this is where the actual logic to call Spoonacular APIs
+## How it fits together
 
-![UML](assets/uml.png)
-
-_**Note**: this might not so accurate, I did it on fly using text tool and GUI tool, I would improve it if this is required by assigment_
-
-### Journey & Challenges
-
-So when I started this project, I could count some challenges that I faced, but I'll keep them in bullets:
-
-* I never worked with React before, this is my first time ever, I decided to YOLO and go to the bleeding edge the latest
-* However, for Backend, I worked with Java 8/11 and Spring 4 (not Spring boot) and Play Framework 2.8 before, but I did choose to go with Java 17 and Spring Boot 3.3.x / Spring
-  6.1.x
-* I like TypeScript more whenever possible, but when I choose a template to start UI, already spent enough time to look for something, so I decided to go with .js and live with it
-* Also, the more I work with CoreUI, the more I regret choosing it, I mean I saved a lot of time, but this theme is awful, I would choose some Material UI if I had to choose again
-* I tried to stick with Scrum way, so I do have a lot of "better ideas", but maybe out of scoop.
-
-## How to Run
-
-### Prerequisites
-
-* Docker installed, I recommend using [Rancher Desktop](https://rancherdesktop.io/)
-* You have Spoonacular account created -> [Sign Up/Log In](https://spoonacular.com/food-api/console#Dashboard)
-
-Docker compose file is ready to load the whole thing, except you need to provide Spoonacular API key to environment variables before running the compose file, so the steps are:
-
-### Running the project
-
-1. Sign In to Spoonacular website, and then go to [console from profile tab](https://spoonacular.com/food-api/console#Profile)
-2. "Show API Key" and copy the API key.
-3. Set the environment variable:
-
-   **Powershell**:
-
-    ```shell
-    $env:SPOONACULAR_API_KEY=<API_KEY>; docker compose up --build
-    ```
-
-   **bash/zsh**:
-    ```shell
-    export SPOONACULAR_API_KEY=<API_KEY> 
-    docker-compose up
-    ```
-
-   Or any other way you prefer.
-
-4. Once the service started, go to http://localhost:3000/
-5. The login page is just "mock" and fake, "hover on "Forgot Password" for a hint
-
-## Run API
-
-For API doc, once you start API, please go to Swagger Page http://localhost:9000/api/swagger-ui/index.html you can change the port to `8080` if you start API standalone if you are
-not using docker compose.
-
-**Note**: make sure you "Authorize" first, since currently auth service is not implemented, any random text will work, but header itself is required
-
-![swagger_auth.png](assets/swagger_auth.png)
-
-Or you can run using Postman
-
-```shell
-curl --location 'http://localhost:9000/api/recipes?query=tea&pageNo=1&sortBy=calories&sortOrder=asc&excludeIngredients=coffee' \
---header 'Authorization: Bearer randomtext'
+```mermaid
+flowchart LR
+    browser([Browser]) --> ui["<b>ui</b><br/>React + Vite<br/>:3000"]
+    ui -- "/api/**" --> gateway["<b>gateway</b><br/>Spring Cloud Gateway<br/>:9000"]
+    gateway --> api["<b>api</b><br/>Spring Boot<br/>:8080"]
+    api -- "API key" --> spoonacular[("Spoonacular")]
 ```
 
-## Areas to improve
+- **[`ui/`](ui)** is the React app. Its Vite server serves the pages and passes every `/api` call on to the gateway.
+- **[`gateway/`](gateway)** decides which routes need a bearer token: recipes do, while the joke, the trivia and the API docs don't. Its routes live in `application.yaml`, with almost no Java. It doesn't validate tokens yet, so any token works; real authentication is [#23](https://github.com/almothafar/yum-controller/issues/23).
+- **[`api/`](api)** calls Spoonacular with the key from `SPOONACULAR_API_KEY`, which never leaves it. It turns Spoonacular's answers into ours, its failures into clear statuses, and translates our 1-based page numbers into Spoonacular's offsets.
 
-### TODO
+| Part | Built with |
+| --- | --- |
+| api | Java 25, Spring Boot 4.1, `RestClient`, Jackson 3, springdoc-openapi, Gradle 9 |
+| gateway | Java 25, Spring Cloud Gateway Server WebMVC (Spring Cloud 2025.1), Gradle 9 |
+| ui | React 19, React Router 8, Mantine 9, Tabler icons, axios, Vite 8, Node 26, pnpm |
+| tests | JUnit 5, Mockito, AssertJ, `MockRestServiceServer`; Vitest and Testing Library |
 
-Nice to have if there is a time
+[`GLOSSARY.md`](GLOSSARY.md) pins down what the words mean: "calories" and "calculated calories" are different things, for one.
 
-* **API**:
-    * An actual security service, it can be seperated Auth Server or Inside gateway project itself, I have "gateway" just for the sake of showing a structure and making the idea
-      more clear
-    * In the gateway we need to validate user
-    * Some notes added about possible enhancements
-    * More tests
-* **UI**:
-    * If the user is not logged in for example, it should be logged out to log in, and we need a logout logic too
-    * Error handler for server side errors
-    * Dockerfile to use nginx instead of `vite preview`
-    * Better numeric component for min/max calories
+## Run it
 
-### Refactors and Improvements
+You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it.
 
-Some Ideas for cleaner code, not necessary for now as this is Scrum, which is refactoring when needed
+### With Docker
 
-* Currently, the service `RecipeServiceImp` is working for Spoonacular, as per requirement, but it would be cleaner if we extract Spoonacular APIs as seperated provider/service
-  and `RecipeService` to call it
-* Spoonacular query params, URLs and other "magic string" can be converted to enums or constants.
+```bash
+SPOONACULAR_API_KEY=<your key> docker compose up --build
+```
 
-## Credits & Used tools
+In PowerShell:
 
-* [Free React Admin Template](https://coreui.io/product/free-react-admin-template) for UI
-* IntelliJ Idea Ultimate 2024 for UI and Backend
-* Spring Boot starter wizard for backend (using IDE)
-* [PlantUML](https://plantuml.com/) for drawing UML above, the code is added here as a comment
+```powershell
+$env:SPOONACULAR_API_KEY = '<your key>'; docker compose up --build
+```
 
-<!-- 
-@startuml
-Client -> Gateway: Request
-activate Gateway
+Then open http://localhost:3000.
 
-Gateway -> "Auth Service"
-activate "Auth Service"
-Gateway <- "Auth Service": Validate
-deactivate "Auth Service"
+### Without Docker
 
-Gateway -> "Protected API"
-activate "Protected API"
+You need JDK 25, Node 26 and pnpm (`npm install --global --allow-scripts=pnpm pnpm`; it switches itself to the version `ui/package.json` pins). Start each part in its own terminal:
 
-Gateway <-- "Protected API"
-deactivate "Protected API"
+```bash
+cd api && SPOONACULAR_API_KEY=<your key> ./gradlew bootRun   # :8080
+cd gateway && ./gradlew bootRun                              # :9000
+cd ui && pnpm install && pnpm start                          # :3000
+```
 
-Gateway -> "Public API":
-activate "Public API"
-Gateway <-- "Public API"
-deactivate "Public API"
+`SPRING_PROFILES_ACTIVE=dev` turns on DEBUG logs in the api and the gateway.
 
-Client <-- Gateway: Response
-deactivate Gateway
-@enduml
--->
+## Use the API
+
+Swagger UI is at http://localhost:9000/api/swagger-ui/index.html, or on `:8080` when the api runs on its own. Recipes need a bearer token: press **Authorize** and enter any text.
+
+Search, with search options:
+
+```bash
+curl 'http://localhost:9000/api/recipes?query=pasta&maxCalories=500&mealType=main%20course&sortBy=healthiness&sortOrder=desc&pageNo=1&pageSize=12' \
+  --header 'Authorization: Bearer any-text'
+```
+
+A recipe's details, leaving two ingredients out of its calculated calories (`calculatedCalories` in the answer):
+
+```bash
+curl 'http://localhost:9000/api/recipes/633711?excludeIngredients=garlic%20powder,butternut%20squash' \
+  --header 'Authorization: Bearer any-text'
+```
+
+Every error answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem-details body. When Spoonacular fails, the api says how: 502 for a rejected key or an upstream error, 503 for a used-up daily quota, 429 for too many requests a minute, and 504 for a timeout.
+
+## Develop
+
+```bash
+./gradlew build                    # in api/ or gateway/: compile and test
+pnpm run lint && pnpm test         # in ui/
+pnpm run build                     # in ui/
+```
+
+Tests never call Spoonacular: the code that does is tested against `MockRestServiceServer`, and the UI's tests replace its API service.
+
+GitHub Actions runs on every pull request:
+
+- **Backend CI** and **UI CI** compile, test and build the Docker image of each part the pull request touches.
+- **PR Title** checks that the title is a [Conventional Commit](https://www.conventionalcommits.org/), since it becomes the squash-merged commit.
+- **Pages** renders the API reference from the OpenAPI spec and puts it on a GitHub Pages site with the test reports; it deploys from `main` once Pages is turned on for the repo.
+
+Dependabot opens grouped minor and patch updates every week, and one pull request per major.
+
+## Contribute
+
+[`AGENTS.md`](AGENTS.md) is the rulebook for anyone changing the repo, person or agent: layout, commands, conventions and what to verify before a pull request. Decisions are recorded in [`docs/adr/`](docs/adr), and the roadmap lives in [issue #1](https://github.com/almothafar/yum-controller/issues/1). Every change starts from an issue.
+
+## Credits
+
+- [Spoonacular](https://spoonacular.com/food-api) for the recipes, the trivia and the jokes.
+- [Mantine](https://mantine.dev/) and [Tabler Icons](https://tabler.io/icons) for the UI.
+- The UI started from the [CoreUI free React admin template](https://coreui.io/product/free-react-admin-template); none of its code is left since the move to Mantine ([ADR 0001](docs/adr/0001-ui-library.md)).
+
+## License
+
+[Apache 2.0](LICENSE).
