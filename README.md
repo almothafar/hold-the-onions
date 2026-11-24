@@ -125,8 +125,8 @@ Dependabot opens grouped minor and patch updates every week, and one pull reques
 
 - [Spoonacular](https://spoonacular.com/food-api) for the recipes, the trivia and the jokes.
 - [Mantine](https://mantine.dev/) and [Tabler Icons](https://tabler.io/icons) for the UI.
-- The UI started from the [CoreUI free React admin template](https://coreui.io/product/free-react-admin-template), whose MIT notice is in [`ui/LICENSE`](ui/LICENSE).
+- The UI started from the [CoreUI free React admin template](https://coreui.io/product/free-react-admin-template); none of its code is left since the move to Mantine ([ADR 0001](docs/adr/0001-ui-library.md)).
 
 ## License
 
-[Apache 2.0](LICENSE), except for the CoreUI template's MIT notice in [`ui/`](ui/LICENSE).
+[Apache 2.0](LICENSE).
