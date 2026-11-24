@@ -2,3 +2,8 @@
 .cap {
   background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-5));
 }
+
+/* An amount and its unit, kept on one line. */
+.amount {
+  white-space: nowrap;
+}

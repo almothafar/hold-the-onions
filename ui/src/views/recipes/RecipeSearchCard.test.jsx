@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { describe, expect, it } from 'vitest'
@@ -17,15 +17,21 @@ const recipe = {
   nutrition: { ingredients: [], nutrients: [] },
 }
 
-const renderCard = () =>
+const renderCard = (model = recipe) =>
   render(
     <MantineProvider env="test">
-      <RecipeSearchCard model={recipe} />
+      <RecipeSearchCard model={model} />
     </MantineProvider>,
   )
 
 // The photo has no accessible name on purpose, so it is found by its tag.
 const recipePhoto = (container) => container.querySelector('img')
+
+// The text of each data cell in the row whose header matches.
+const cellsOf = (header) =>
+  within(screen.getByRole('rowheader', { name: header }).closest('tr'))
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent)
 
 describe('RecipeSearchCard', () => {
   it('leaves the photo unnamed, since the title below it names the recipe', () => {
@@ -57,6 +63,22 @@ describe('RecipeSearchCard', () => {
     const hint = await screen.findByRole('tooltip')
     expect(hint).toHaveTextContent(/summing calories from ingredients/)
     expect(info).toHaveAccessibleDescription(/summing calories from ingredients/)
+  })
+
+  // One cell for the value and its unit: the card is narrow, and a third column's padding is what pushed "kcal" out of it.
+  it('shows calories as Spoonacular sends them, with their unit, in one cell', () => {
+    renderCard({ ...recipe, calories: 1234.56, calculatedCalories: 1222.56 })
+
+    expect(cellsOf('Calories')).toEqual(['1234.56 kcal'])
+    expect(cellsOf(/^Calculated/)).toEqual(['1222.56 kcal'])
+  })
+
+  it("shows a dash for calories the api doesn't know", () => {
+    // The api sends null when a recipe has no nutrition data, or a calories nutrient without an amount.
+    renderCard({ ...recipe, calories: null, calculatedCalories: null })
+
+    expect(cellsOf('Calories')).toEqual(['- kcal'])
+    expect(cellsOf(/^Calculated/)).toEqual(['- kcal'])
   })
 
   it('closes the details with a named close button', async () => {
