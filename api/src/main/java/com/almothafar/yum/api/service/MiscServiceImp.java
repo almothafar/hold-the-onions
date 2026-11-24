@@ -81,7 +81,8 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
             }
 
             final String words = Arrays.stream(phrase.strip().split("\\s+")).map(Pattern::quote).collect(joining("\\s+"));
-            final Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}])" + words + "(?:['\u2019]?s)?(?![\\p{L}\\p{N}])", CASE_INSENSITIVE | UNICODE_CASE);
+            // An apostrophe isn't a letter, so "God's" already ends the word.
+            final Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}])" + words + "s?(?![\\p{L}\\p{N}])", CASE_INSENSITIVE | UNICODE_CASE);
 
             return new BlockedPhrase(phrase, pattern);
         }
