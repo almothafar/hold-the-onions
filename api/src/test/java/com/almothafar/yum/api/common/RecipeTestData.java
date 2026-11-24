@@ -45,4 +45,15 @@ public class RecipeTestData {
 
         return recipe;
     }
+
+    // The sample with no amount on the recipe's Calories nutrient or on flour's.
+    public static RecipeDetailsDTO getSampleWithCaloriesWithoutAmount(int id, String title) {
+        final RecipeDetailsDTO recipe = getSingleSample(id, title);
+
+        final NutritionDTO nutrition = recipe.getNutrition();
+        nutrition.getNutrients().getFirst().setAmount(null);
+        nutrition.getIngredients().getFirst().getNutrients().getFirst().setAmount(null);
+
+        return recipe;
+    }
 }

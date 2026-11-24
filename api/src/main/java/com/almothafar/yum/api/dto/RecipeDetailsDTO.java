@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
@@ -30,10 +33,7 @@ public class RecipeDetailsDTO extends RecipeDTO {
             return null;
         }
 
-        return nutrition.getNutrients().stream().parallel()
-                .filter(RecipeDetailsDTO::isCalories)
-                .map(NutritionUnitDTO::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sumOfCalories(nutrition.getNutrients().stream().parallel());
     }
 
     public BigDecimal getCalculatedCalories() {
@@ -41,12 +41,18 @@ public class RecipeDetailsDTO extends RecipeDTO {
             return null;
         }
 
-        return nutrition.getIngredients().stream().parallel()
+        final Stream<NutritionUnitDTO> nutrients = nutrition.getIngredients().stream().parallel()
                 .filter(ingredient -> nonNull(ingredient.getNutrients()))
-                .flatMap(ingredient -> ingredient.getNutrients().stream())
-                .filter(RecipeDetailsDTO::isCalories)
-                .map(NutritionUnitDTO::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .flatMap(ingredient -> ingredient.getNutrients().stream());
+
+        return sumOfCalories(nutrients);
+    }
+
+    // A Calories nutrient without an amount makes the sum unknown: leaving it out would answer a number that looks known but isn't.
+    private static BigDecimal sumOfCalories(Stream<NutritionUnitDTO> nutrients) {
+        final List<BigDecimal> amounts = nutrients.filter(RecipeDetailsDTO::isCalories).map(NutritionUnitDTO::getAmount).toList();
+
+        return amounts.stream().anyMatch(Objects::isNull) ? null : amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // A nutrient without a name isn't calories.

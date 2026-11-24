@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithCaloriesWithoutAmount;
 import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithNamelessNutrients;
 import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,5 +167,20 @@ class RecipeControllerWebMvcTest {
                 .isLenientlyEqualTo("""
                         {"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 5.42}
                         """);
+    }
+
+    @Test
+    void retrieveRecipeDetailsAnswersARecipeWithACaloriesNutrientWithoutAnAmount() {
+        when(recipeService.recipeDetails(1)).thenReturn(getSampleWithCaloriesWithoutAmount(1, "First Recipe"));
+
+        // Unknown calories are left out of the body, as for a recipe without nutrition data.
+        assertThat(mvc.get().uri("/recipes/1"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id": 1, "title": "First Recipe"}
+                        """)
+                .doesNotHavePath("$.calories")
+                .doesNotHavePath("$.calculatedCalories");
     }
 }
