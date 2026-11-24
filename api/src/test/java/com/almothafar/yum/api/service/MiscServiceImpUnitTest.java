@@ -14,10 +14,13 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 // Spoonacular is replaced on the service's own RestClient, as in RecipeServiceImpUnitTest.
 class MiscServiceImpUnitTest {
+
+    private static final String JOKES_URL = "https://api.spoonacular.com/food/jokes/random";
+    private static final String CLEAN_JOKE = "Any salad can be a Caesar salad if you stab it enough.";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private MockRestServiceServer spoonacular;
 
@@ -63,7 +70,7 @@ class MiscServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        miscService = new MiscServiceImp(restClientBuilder, "MOCK-API-KEY");
+        miscService = new MiscServiceImp(restClientBuilder, "MOCK-API-KEY", new JokeProperties(List.of("God", "priest", "Judgment Day")));
     }
 
     @AfterEach
@@ -101,6 +108,43 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
     }
 
+    @Test
+    void tellMeRandomJokeSkipsAJokeAboutReligionAndAsksForAnother() {
+        expectJoke("Thank God it's Friday, said the fish.");
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    // Three tries, three points of quota, and no fourth request.
+    @Test
+    void tellMeRandomJokeAnswersTheFallbackJokeWhenEveryTryIsAboutReligion() {
+        expectJoke("Thank God it's Friday, said the fish.");
+        expectJoke("A priest walks into a bakery.");
+        expectJoke("On Judgment Day, every soup is judged.");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
+    // Whole words in any case, also with a trailing s or 's, and the words of a phrase apart by any white space.
+    @ParameterizedTest
+    @ValueSource(strings = {"THANK GOD for soup", "thank god for soup", "Two priests walk into a bar", "The priest's soup", "God's own kitchen",
+            "God\u2019s own kitchen", "The gods of pasta", "A God-given pie", "Judgment\n  day came for the soup"})
+    void tellMeRandomJokeSkipsAJokeWithABlockedPhrase(String joke) {
+        expectJoke(joke);
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A goddess of the grill", "A demigod of the grill", "Godiva makes chocolate", "Godzilla eats sushi", "That was a judgment call"})
+    void tellMeRandomJokePassesAJokeThatHasABlockedPhraseOnlyInsideOtherWords(String joke) {
+        expectJoke(joke);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(joke);
+    }
+
     @ParameterizedTest
     @MethodSource("spoonacularFailuresProvider")
     void tellMeRandomJokeAnswersSpoonacularsFailureWithAStatusOfOurs(ResponseCreator failure, HttpStatus status, String reason) {
@@ -116,8 +160,20 @@ class MiscServiceImpUnitTest {
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void theServiceIsNotCreatedWithoutAKey(String apiKey) {
-        assertThatThrownBy(() -> new MiscServiceImp(RestClient.builder(), apiKey))
+        assertThatThrownBy(() -> new MiscServiceImp(RestClient.builder(), apiKey, new JokeProperties(List.of())))
                 .isInstanceOf(MissingSpoonacularKeyException.class)
                 .hasMessage("SPOONACULAR_API_KEY is not set: the api needs a Spoonacular key");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void theServiceIsNotCreatedWithABlankBlockedPhrase(String phrase) {
+        assertThatThrownBy(() -> new MiscServiceImp(RestClient.builder(), "MOCK-API-KEY", new JokeProperties(List.of("God", phrase))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
+    }
+
+    private void expectJoke(String text) {
+        spoonacular.expect(requestTo(JOKES_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
     }
 }

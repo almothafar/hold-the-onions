@@ -48,7 +48,8 @@ public class MiscController {
     }
 
     @GetMapping(value = "/random", produces = TEXT_PLAIN_VALUE)
-    @Operation(summary = "Just random daily joke")
+    @Operation(summary = "Just random daily joke", description = "Skips a joke about religion and asks Spoonacular for another, up to 3 tries in all, "
+            + "then answers a fallback joke. Each try costs a point of Spoonacular's quota.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
     @SpoonacularFailureResponses

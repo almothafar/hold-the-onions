@@ -77,4 +77,4 @@ The UI's login page. It checks nothing on a server: any username and password of
 _Avoid_: authentication, sign-in (until there is real authentication).
 
 **Joke**:
-A random food joke from Spoonacular (`GET /api/jokes/random`), shown on the login page. Not behind the bearer-token route.
+A random food joke from Spoonacular (`GET /api/jokes/random`), shown on the login page. Not behind the bearer-token route. A joke about religion is skipped: the api recognises it by the phrases in `api.jokes.blocked-phrases` and asks for another, up to three tries, then answers a fallback joke.

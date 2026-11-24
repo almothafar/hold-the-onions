@@ -25,6 +25,80 @@ api:
     search:
       allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories,mealType
       strictParams: true
+  # The api doesn't pass on a joke about religion. A joke that contains one of these phrases, as whole words, in any case and also with a trailing s or 's,
+  # is skipped and another one asked for, up to 3 tries, then the fallback joke. Each try costs a point of quota, so a harmless joke skipped by mistake
+  # costs a point; a joke about religion let through means a phrase to add here.
+  jokes:
+    blocked-phrases:
+      # Names and people
+      - God
+      - Lord
+      - Allah
+      - Jesus
+      - Christ
+      - Moses
+      - Noah
+      - Adam and Eve
+      - Muhammad
+      - Mohammed
+      - prophet
+      - priest
+      - pastor
+      - vicar
+      - nun
+      - pope
+      - bishop
+      - rabbi
+      - imam
+      - mullah
+      # The unseen
+      - angel
+      - devil
+      - demon
+      - Satan
+      - heaven
+      - hell
+      - Judgment Day
+      - Judgement Day
+      # Faiths and believers
+      - religion
+      - religious
+      - Christian
+      - Christianity
+      - Catholic
+      - Protestant
+      - Jew
+      - Jewish
+      - Judaism
+      - Muslim
+      - Moslem
+      - Islam
+      - Islamic
+      # Places and scripture ("churches" because the trailing s doesn't make it)
+      - church
+      - churches
+      - chapel
+      - synagogue
+      - mosque
+      - Vatican
+      - Mecca
+      - Bible
+      - Gospel
+      - Torah
+      - Talmud
+      - Quran
+      - Koran
+      # Rites and holy days
+      - Ramadan
+      - Passover
+      - Hanukkah
+      - Yom Kippur
+      - Eid
+      - Christmas
+      - Easter
+      - kosher
+      - halal
+      - amen
 
 ---
 # SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.
