@@ -75,6 +75,14 @@ class RecipeServiceImpUnitTest {
         );
     }
 
+    private static Stream<Arguments> searchForRecipesBlankQueryProvider() {
+        return Stream.of(
+                Arguments.of(""),
+                Arguments.of("   "),
+                Arguments.of(" \t\n")
+        );
+    }
+
     // A page of a search as Spoonacular answers it, without the recipes.
     private static String spoonacularPage(int offset, int number, int totalResults) {
         return """
@@ -123,6 +131,16 @@ class RecipeServiceImpUnitTest {
                 .hasFieldOrPropertyWithValue("reason", "Missing required parameter: \"query\"")
                 .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST)
                 .hasMessageContaining("Missing required parameter: \"query\"");
+    }
+
+    // A query of only spaces would have Spoonacular answer with every recipe it has, so it is as missing as an empty one.
+    @ParameterizedTest
+    @MethodSource("searchForRecipesBlankQueryProvider")
+    void searchForRecipesWithABlankQueryIsABadRequest(String query) {
+        assertThatThrownBy(() -> recipeService.searchForRecipes(new SearchParams(query), 1, 10))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", "Missing required parameter: \"query\"")
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST);
     }
 
     @ParameterizedTest

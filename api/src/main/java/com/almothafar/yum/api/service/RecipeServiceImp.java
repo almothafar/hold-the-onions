@@ -158,7 +158,8 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing search parameters");
         }
 
-        if (isNull(params.getQuery()) || params.getQuery().isEmpty()) {
+        // A query of only spaces would have Spoonacular answer with every recipe it has.
+        if (isNull(params.getQuery()) || params.getQuery().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing required parameter: \"query\"");
         }
 

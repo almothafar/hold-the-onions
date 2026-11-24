@@ -122,7 +122,8 @@ const RecipeList = () => {
   }, [searching])
 
   const previousQuery = lastSearch ? lastSearch.query.trim() : ''
-  const validQuery = () => !!query && query.length >= 3
+  // Spaces don't count: a query of only spaces would have Spoonacular answer with every recipe it has.
+  const validQuery = () => query.replace(/\s/g, '').length >= 3
 
   const reset = () => {
     setQuery('')
