@@ -16,10 +16,20 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    rules: {
-      // Still an error; only allows the "destructure to leave it out of ...rest" idiom (AppSidebarNav).
-      'no-unused-vars': ['error', { ignoreRestSiblings: true }],
+  },
+  // The config files at the root of ui/, which run in Node.
+  {
+    files: ['*.{js,mjs}'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      globals: globals.node,
     },
+  },
+  // Prettier reads .prettierrc.js as CommonJS: package.json doesn't say "type": "module".
+  {
+    files: ['.prettierrc.js'],
+    languageOptions: { sourceType: 'commonjs' },
   },
   // Must stay last: turns off formatting rules that clash with Prettier and reports Prettier diffs as lint errors.
   prettierRecommended,

@@ -1,4 +1,4 @@
-import {defineConfig} from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import autoprefixer from 'autoprefixer'
@@ -6,8 +6,8 @@ import postcssPresetMantine from 'postcss-preset-mantine'
 import postcssSimpleVars from 'postcss-simple-vars'
 
 export default defineConfig(() => {
-  const env = process.env;
-  const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`;
+  const env = process.env
+  const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`
 
   return {
     build: {
