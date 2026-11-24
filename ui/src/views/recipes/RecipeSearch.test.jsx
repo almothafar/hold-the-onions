@@ -127,6 +127,20 @@ describe('RecipeSearch', () => {
     expect(searchButton).toBeEnabled()
   })
 
+  it('does not count spaces toward the three characters', async () => {
+    const user = await renderSearchPage()
+
+    await user.type(queryInput(), '   {Enter}')
+    expect(searchButton()).toBeDisabled()
+    expect(searchRecipe).not.toHaveBeenCalled()
+
+    await user.type(queryInput(), 'h o')
+    expect(searchButton()).toBeDisabled()
+
+    await user.type(queryInput(), 'n')
+    expect(searchButton()).toBeEnabled()
+  })
+
   it('sends the chosen sort, meal type and calorie range with the query', async () => {
     const user = await renderSearchPage()
 
