@@ -8,21 +8,35 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
-// Which paths the gateway forwards to the api, and which only with a bearer token. A stand-in api answers every request with the path it got.
+// Which requests the gateway forwards to the api, which only with a bearer token, and that what it forwards arrives unchanged.
+// A stand-in api records the last request it got.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class GatewayRoutesIntegrationTest {
+
+    private static final String TOKEN = "Bearer this-is-mock";
+
+    private static final AtomicReference<ApiRequest> API_GOT = new AtomicReference<>();
 
     private static final HttpServer API = startApi();
 
@@ -31,13 +45,17 @@ class GatewayRoutesIntegrationTest {
 
     private RestTestClient client;
 
+    // The path as it arrived, the query parameters as the api's servlet container decodes them, and the Authorization header.
+    private record ApiRequest(String path, MultiValueMap<String, String> query, String authorization) {
+    }
+
     private static HttpServer startApi() {
         try {
             final HttpServer api = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             api.createContext("/", exchange -> {
-                final byte[] body = ("the api got " + exchange.getRequestURI().getPath()).getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(200, body.length);
-                exchange.getResponseBody().write(body);
+                final URI uri = exchange.getRequestURI();
+                API_GOT.set(new ApiRequest(uri.getRawPath(), decodedQuery(uri), exchange.getRequestHeaders().getFirst(AUTHORIZATION)));
+                exchange.sendResponseHeaders(200, -1);
                 exchange.close();
             });
             api.start();
@@ -45,6 +63,17 @@ class GatewayRoutesIntegrationTest {
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
+    }
+
+    // A + is a space and %XX is the byte it names, as for any form-encoded query.
+    private static MultiValueMap<String, String> decodedQuery(URI uri) {
+        final MultiValueMap<String, String> query = new LinkedMultiValueMap<>();
+        UriComponentsBuilder.fromUri(uri).build().getQueryParams().forEach((name, values) -> values.forEach(value -> query.add(decode(name), decode(value))));
+        return query;
+    }
+
+    private static String decode(String text) {
+        return URLDecoder.decode(text, StandardCharsets.UTF_8);
     }
 
     @DynamicPropertySource
@@ -59,26 +88,72 @@ class GatewayRoutesIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        API_GOT.set(null);
         client = RestTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).build();
     }
 
-    // What the login page shows, before anyone has a token.
+    // What the login page shows before anyone has a token, and the api's documentation.
     @ParameterizedTest
-    @ValueSource(strings = {"/api/jokes/random", "/api/trivia/random"})
-    void theLoginPagesTextsReachTheApiWithoutAToken(String path) {
-        client.get().uri(path).exchange().expectStatus().isOk().expectBody(String.class).isEqualTo("the api got " + path);
+    @ValueSource(strings = {
+            "/api/jokes", "/api/jokes/random", "/api/trivia/random",
+            "/api/swagger-ui/index.html", "/api/v3/api-docs", "/api/v3/api-docs/swagger-config"})
+    void publicPathsReachTheApiWithoutAToken(String path) {
+        client.get().uri(path).exchange().expectStatus().isOk();
+
+        assertThat(API_GOT.get().path()).isEqualTo(path);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/recipes?query=pasta", "/api/recipes/716429"})
+    void recipesDoNotReachTheApiWithoutAToken(String path) {
+        client.get().uri(path).exchange().expectStatus().isNotFound();
+
+        assertThat(API_GOT.get()).isNull();
+    }
+
+    // Only a bearer token opens them: not another scheme, and not a token without its scheme.
+    @ParameterizedTest
+    @ValueSource(strings = {"this-is-mock", "Basic dXNlcjpwYXNzd29yZA==", "Token this-is-mock"})
+    void recipesDoNotReachTheApiWithAnotherKindOfAuthorization(String authorization) {
+        client.get().uri("/api/recipes?query=pasta").header(AUTHORIZATION, authorization).exchange().expectStatus().isNotFound();
+
+        assertThat(API_GOT.get()).isNull();
+    }
+
+    // Encoded as the UI's axios sends it: a space as +, commas as they are, anything else as %XX. The gateway decodes the query and encodes it again,
+    // so the api must read the same values, + and & inside a value included.
+    @Test
+    void aSearchReachesTheApiWithItsParametersAndTokenUnchanged() {
+        final String search = "/api/recipes?query=mac+%26+cheese&includeIngredients=tomato,%7Bbasil%7D&excludeIngredients=salt%2Bpepper"
+                + "&titleMatch=cr%C3%A8me+br%C3%BBl%C3%A9e&pageNo=2&pageSize=12";
+
+        client.get().uri(URI.create("http://127.0.0.1:" + port + search)).header(AUTHORIZATION, TOKEN).exchange().expectStatus().isOk();
+
+        final ApiRequest got = API_GOT.get();
+        assertThat(got.path()).isEqualTo("/api/recipes");
+        assertThat(got.query()).containsExactly(
+                entry("query", List.of("mac & cheese")),
+                entry("includeIngredients", List.of("tomato,{basil}")),
+                entry("excludeIngredients", List.of("salt+pepper")),
+                entry("titleMatch", List.of("crème brûlée")),
+                entry("pageNo", List.of("2")),
+                entry("pageSize", List.of("12")));
+        assertThat(got.authorization()).isEqualTo(TOKEN);
     }
 
     @Test
-    void recipesReachTheApiOnlyWithABearerToken() {
-        client.get().uri("/api/recipes?query=pasta").exchange().expectStatus().isNotFound();
-        client.get()
-                .uri("/api/recipes?query=pasta")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer this-is-mock")
-                .exchange()
-                .expectStatus()
-                .isOk()
-                .expectBody(String.class)
-                .isEqualTo("the api got /api/recipes");
+    void recipeDetailsReachTheApiWithTheirPathUnchanged() {
+        client.get().uri("/api/recipes/716429").header(AUTHORIZATION, TOKEN).exchange().expectStatus().isOk();
+
+        assertThat(API_GOT.get().path()).isEqualTo("/api/recipes/716429");
+    }
+
+    // Nothing else of the api is open through the gateway, token or not: not its error page, and not a path without the /api prefix.
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/api", "/api/error", "/api/actuator/health", "/recipes?query=pasta"})
+    void otherPathsDoNotReachTheApi(String path) {
+        client.get().uri(path).header(AUTHORIZATION, TOKEN).exchange().expectStatus().isNotFound();
+
+        assertThat(API_GOT.get()).isNull();
     }
 }
