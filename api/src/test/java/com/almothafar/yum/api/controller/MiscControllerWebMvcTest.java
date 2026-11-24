@@ -15,7 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.TEXT_PLAIN;
 
-// The jokes the login page shows, over HTTP with the service replaced.
+// The trivia and jokes the login page shows, over HTTP with the service replaced.
 @WebMvcTest(MiscController.class)
 class MiscControllerWebMvcTest {
 
@@ -34,6 +34,17 @@ class MiscControllerWebMvcTest {
                 .hasContentTypeCompatibleWith(TEXT_PLAIN)
                 .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30")
                 .hasBodyTextEqualTo("Any salad can be a Caesar salad if you stab it enough.");
+    }
+
+    @Test
+    void retrieveRandomTriviaAnswersTheTriviaAsTextForThirtySeconds() {
+        when(miscService.tellMeRandomTrivia()).thenReturn("Honey never spoils.");
+
+        assertThat(mvc.get().uri("/trivia/random"))
+                .hasStatusOk()
+                .hasContentTypeCompatibleWith(TEXT_PLAIN)
+                .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30")
+                .hasBodyTextEqualTo("Honey never spoils.");
     }
 
     @Test

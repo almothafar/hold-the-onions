@@ -4,6 +4,7 @@ import { authHeader } from 'src/services/authService'
 const API_BASE_URL = '/api'
 
 const RANDOM_JOKE_URL = '/jokes/random'
+const RANDOM_TRIVIA_URL = '/trivia/random'
 const SEARCH_RECIPE_URL = '/recipes'
 const RECIPE_DETAILS_URL = (id) => `/recipes/${id}`
 
@@ -14,6 +15,11 @@ const apiService = axios.create({
 
 export const fetchJoke = async () => {
   const response = await apiService.get(RANDOM_JOKE_URL)
+  return response.data
+}
+
+export const fetchTrivia = async () => {
+  const response = await apiService.get(RANDOM_TRIVIA_URL)
   return response.data
 }
 

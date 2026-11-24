@@ -22,7 +22,9 @@ import static java.util.stream.Collectors.joining;
 @Component
 public class MiscServiceImp extends AbstractSpoonacularService implements MiscService {
     private static final String SPOONACULAR_JOKES_URL = "/food/jokes/random";
+    private static final String SPOONACULAR_TRIVIA_URL = "/food/trivia/random";
     private static final String FALLBACK_JOKE = "No joke for today :(";
+    private static final String FALLBACK_TRIVIA = "No trivia for today :(";
     // Each try costs a point of Spoonacular's quota.
     private static final int JOKE_TRIES = 3;
 
@@ -43,7 +45,7 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
-            final String joke = randomJoke();
+            final String joke = randomText(SPOONACULAR_JOKES_URL, FALLBACK_JOKE);
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
                 return joke;
@@ -56,19 +58,28 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
         return FALLBACK_JOKE;
     }
 
-    private String randomJoke() {
-        log.info("Retrieving a joke from {}", SPOONACULAR_JOKES_URL);
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String tellMeRandomTrivia() {
+        return randomText(SPOONACULAR_TRIVIA_URL, FALLBACK_TRIVIA);
+    }
+
+    // Spoonacular's random joke and random trivia both answer {"text": ...}.
+    private String randomText(String url, String fallback) {
+        log.info("Retrieving {}", url);
 
         final ObjectNode response = restClient.get()
-                .uri(SPOONACULAR_JOKES_URL)
+                .uri(url)
                 .retrieve()
                 .body(ObjectNode.class);
 
         if (isNull(response)) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve a joke! what a joke!");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Spoonacular answered " + url + " without a body");
         }
 
-        return response.path("text").asString(FALLBACK_JOKE);
+        return response.path("text").asString(fallback);
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".

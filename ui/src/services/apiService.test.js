@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { searchDetails, searchRecipe } from 'src/services/apiService'
+import { fetchJoke, fetchTrivia, searchDetails, searchRecipe } from 'src/services/apiService'
 import { userLogin, userLogout } from 'src/services/authService'
 
 // The gateway, faked at axios' transport: every request apiService sends lands here and gets an empty 200.
@@ -30,6 +30,17 @@ describe('apiService', () => {
     await call()
 
     expect(sentAuthorization()).toBe('Bearer this-is-mock')
+  })
+
+  // What the login page shows: the gateway routes it without a token.
+  it.each([
+    ['/api/trivia/random', fetchTrivia],
+    ['/api/jokes/random', fetchJoke],
+  ])('asks for %s', async (path, call) => {
+    await call()
+
+    const request = gateway.requests.at(-1)
+    expect(request.baseURL + request.url).toBe(path)
   })
 
   it('sends no Authorization header when nobody is logged in', async () => {

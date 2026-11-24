@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from 'vitest'
 import App from 'src/App'
 import { isLoggedIn } from 'src/services/authService'
 
-// The gateway is the boundary. The login page asks it for a joke as soon as it shows.
+// The gateway is the boundary. The login page asks it for trivia as soon as it shows.
 vi.mock('src/services/apiService', () => ({
   fetchJoke: vi.fn(async () => 'A joke'),
+  fetchTrivia: vi.fn(async () => 'A food fact'),
   login: vi.fn(),
   searchRecipe: vi.fn(),
 }))

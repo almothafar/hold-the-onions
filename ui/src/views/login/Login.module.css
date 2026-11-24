@@ -1,12 +1,20 @@
-/* The joke's side keeps its own corners inside the card's rounded border. */
+/* The trivia's side keeps its own corners inside the card's rounded border. */
 .card {
   overflow: hidden;
 }
 
-/* On the theme's primary colour, as it was on CoreUI's; a long joke scrolls. */
-.joke {
+/* On the theme's primary colour, as it was on CoreUI's. */
+.aside {
+  display: flex;
+  flex-direction: column;
   max-height: 75vh;
-  overflow-y: auto;
   background-color: var(--mantine-primary-color-filled);
   color: var(--mantine-color-white);
+}
+
+/* A long joke scrolls, and the button under it stays in view. */
+.text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }

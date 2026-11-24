@@ -16,10 +16,11 @@ spring:
               predicates:
                 - Path=/api/recipes/**
                 - Header=Authorization, Bearer [0-9a-zA-Z-.]*
+            # What the login page shows before anyone logs in, so no bearer token.
             - id: misc-service
               uri: ${API_URI:http://127.0.0.1:8080}
               predicates:
-                - Path=/api/jokes/**
+                - Path=/api/jokes/**,/api/trivia/**
             - id: swagger-service
               uri: ${API_URI:http://127.0.0.1:8080}
               filters:
