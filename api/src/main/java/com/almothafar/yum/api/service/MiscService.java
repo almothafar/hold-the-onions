@@ -12,4 +12,11 @@ public interface MiscService {
      * @return Random joke, or a fallback joke when Spoonacular's answer has no text or every try was about religion
      */
     String tellMeRandomJoke();
+
+    /**
+     * A food fact, which the login page shows first, since Spoonacular's jokes are for adults. Not filtered: it states facts.
+     *
+     * @return Random food trivia, or a fallback text when Spoonacular's answer has no text
+     */
+    String tellMeRandomTrivia();
 }

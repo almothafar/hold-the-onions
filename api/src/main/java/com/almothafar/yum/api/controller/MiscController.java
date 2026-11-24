@@ -13,7 +13,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.concurrent.TimeUnit;
@@ -21,8 +20,8 @@ import java.util.concurrent.TimeUnit;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 
+// The texts the login page shows before anyone logs in: the gateway routes these paths without a bearer token.
 @RestController
-@RequestMapping("/jokes")
 @Slf4j
 @Validated
 @ApiResponse(responseCode = "500", description = "Internal Server Error",
@@ -36,7 +35,7 @@ public class MiscController {
         this.miscService = miscService;
     }
 
-    @GetMapping(produces = TEXT_PLAIN_VALUE)
+    @GetMapping(value = "/jokes", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke")
     @ApiResponse(responseCode = "400", description = "Always: the joke is at /jokes/random", content = @Content(mediaType = TEXT_PLAIN_VALUE))
     public ResponseEntity<String> retrieveJokes() {
@@ -47,7 +46,7 @@ public class MiscController {
                 .body("Don't be greedy, you need to ask for a single random joke :) \nadd /random to the end of URL for random one");
     }
 
-    @GetMapping(value = "/random", produces = TEXT_PLAIN_VALUE)
+    @GetMapping(value = "/jokes/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke", description = "Skips a joke about religion and asks Spoonacular for another, up to 3 tries in all, "
             + "then answers a fallback joke. Each try costs a point of Spoonacular's quota.")
     // Declared, because the class declares a response and springdoc then infers none.
@@ -60,5 +59,20 @@ public class MiscController {
                 .ok()
                 .cacheControl(CacheControl.maxAge(30, TimeUnit.SECONDS))
                 .body(joke);
+    }
+
+    @GetMapping(value = "/trivia/random", produces = TEXT_PLAIN_VALUE)
+    @Operation(summary = "Random food trivia", description = "What the login page shows first, since Spoonacular's jokes are for adults. "
+            + "Costs a point of Spoonacular's quota.")
+    // Declared, because the class declares a response and springdoc then infers none.
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @SpoonacularFailureResponses
+    public ResponseEntity<String> retrieveRandomTrivia() {
+        final String trivia = miscService.tellMeRandomTrivia();
+
+        return ResponseEntity
+                .ok()
+                .cacheControl(CacheControl.maxAge(30, TimeUnit.SECONDS))
+                .body(trivia);
     }
 }

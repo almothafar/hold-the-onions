@@ -156,6 +156,37 @@ class MiscServiceImpUnitTest {
                 .hasFieldOrPropertyWithValue("status", status);
     }
 
+    @Test
+    void tellMeRandomTriviaSendsTheKeyAndReturnsTheTriviaText() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andRespond(withSuccess("""
+                        {"text": "Honey never spoils."}
+                        """, APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"text\": null}"})
+    void tellMeRandomTriviaFallsBackWhenTheAnswerHasNoTriviaText(String answer) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withSuccess(answer, APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
+    // Trivia states facts, so the phrases that skip a joke don't skip it.
+    @Test
+    void tellMeRandomTriviaPassesOnTriviaWithABlockedPhrase() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                .andRespond(withSuccess("""
+                        {"text": "Monks and priests brewed much of medieval Europe's beer."}
+                        """, APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Monks and priests brewed much of medieval Europe's beer.");
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
