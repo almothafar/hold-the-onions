@@ -36,31 +36,24 @@ Run `build` to build the project. The build artifacts will be stored in the `bui
 $ pnpm run build
 ```
 
-## What's included
-
-Within the download you'll find the following directories and files, logically grouping common assets and providing both compiled and minified variations. You'll see something like this:
+## Layout
 
 ```
 ui
-├── public/          # static files
-│   ├── favicon.ico
-│   └── manifest.json
-│
-├── src/             # project root
-│   ├── assets/      # images, icons, etc.
-│   ├── components/  # common components - header, footer, sidebar, etc.
-│   ├── layouts/     # layout containers
-│   ├── scss/        # scss styles
-│   ├── views/       # application views
-│   ├── _nav.js      # sidebar navigation config
-│   ├── App.js
-│   ├── index.js
-│   ├── routes.js    # routes config
-│   └── store.js     # template state example 
-│
-├── index.html       # html template
-├── ...
-├── package.json
-├── ...
-└── vite.config.mjs  # vite config
+├── public/            # served as they are: favicon.ico, manifest.json
+├── src/
+│   ├── assets/        # images bundled by Vite
+│   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards
+│   ├── layout/        # DefaultLayout, the shell around every page after login
+│   ├── services/      # apiService (the axios instance, every call to the gateway) and authService (the mock login)
+│   ├── test/          # Vitest setup: stubs for the browser APIs Mantine needs
+│   ├── views/         # pages: login, recipes, 404
+│   ├── _nav.jsx       # the sidebar's links
+│   ├── App.jsx        # the router
+│   ├── index.jsx      # entry point: Mantine's provider and styles
+│   └── routes.js      # the pages under /recipes, behind the login
+├── index.html
+├── eslint.config.mjs
+├── vite.config.mjs        # build, dev server, the /api proxy to the gateway, Vitest
+└── vite.config.test.mjs   # the build test: assets load from /assets/ on a nested page
 ```
