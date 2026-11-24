@@ -8,18 +8,33 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
 import static java.util.Objects.isNull;
+import static java.util.regex.Pattern.CASE_INSENSITIVE;
+import static java.util.regex.Pattern.UNICODE_CASE;
+import static java.util.stream.Collectors.joining;
 
 @Slf4j
 @Component
 public class MiscServiceImp extends AbstractSpoonacularService implements MiscService {
     private static final String SPOONACULAR_JOKES_URL = "/food/jokes/random";
+    private static final String FALLBACK_JOKE = "No joke for today :(";
+    // Each try costs a point of Spoonacular's quota.
+    private static final int JOKE_TRIES = 3;
+
+    private final List<BlockedPhrase> blockedPhrases;
 
     public MiscServiceImp(
             RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:}") String apiKey
+            @Value("${SPOONACULAR_API_KEY:}") String apiKey,
+            JokeProperties jokeProperties
     ) {
         super(restClientBuilder, apiKey);
+        this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
     }
 
     /**
@@ -27,7 +42,22 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
      */
     @Override
     public String tellMeRandomJoke() {
-        log.info("Retrieving recipes from {}", SPOONACULAR_JOKES_URL);
+        for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
+            final String joke = randomJoke();
+            final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
+            if (blockedPhrase.isEmpty()) {
+                return joke;
+            }
+
+            log.info("Skipped a joke about religion, try {} of {}: it says \"{}\"", tryNo, JOKE_TRIES, blockedPhrase.get().phrase());
+        }
+
+        log.info("All {} jokes were about religion; answering the fallback joke", JOKE_TRIES);
+        return FALLBACK_JOKE;
+    }
+
+    private String randomJoke() {
+        log.info("Retrieving a joke from {}", SPOONACULAR_JOKES_URL);
 
         final ObjectNode response = restClient.get()
                 .uri(SPOONACULAR_JOKES_URL)
@@ -38,6 +68,26 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve a joke! what a joke!");
         }
 
-        return response.path("text").asString("No joke for today :(");
+        return response.path("text").asString(FALLBACK_JOKE);
+    }
+
+    // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".
+    private record BlockedPhrase(String phrase, Pattern pattern) {
+
+        private static BlockedPhrase of(String phrase) {
+            // A blank phrase would find a place in every joke, and every joke would cost three points of quota.
+            if (phrase.isBlank()) {
+                throw new IllegalArgumentException("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
+            }
+
+            final String words = Arrays.stream(phrase.strip().split("\\s+")).map(Pattern::quote).collect(joining("\\s+"));
+            final Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}])" + words + "(?:['\u2019]?s)?(?![\\p{L}\\p{N}])", CASE_INSENSITIVE | UNICODE_CASE);
+
+            return new BlockedPhrase(phrase, pattern);
+        }
+
+        private boolean isIn(String text) {
+            return pattern.matcher(text).find();
+        }
     }
 }

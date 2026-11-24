@@ -2,6 +2,7 @@ package com.almothafar.yum.api;
 
 import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
+import com.almothafar.yum.api.service.JokeProperties;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,9 @@ class YumControllerApiApplicationTests {
     @Autowired
     private HttpClientSettings httpClientSettings;
 
+    @Autowired
+    private JokeProperties jokeProperties;
+
     @Test
     void contextLoads() {
         assertThat(miscController).isNotNull();
@@ -44,6 +48,12 @@ class YumControllerApiApplicationTests {
     void callsToSpoonacularGiveUpWhenItDoesNotAnswer() {
         assertThat(httpClientSettings.connectTimeout()).isEqualTo(Duration.ofSeconds(2));
         assertThat(httpClientSettings.readTimeout()).isEqualTo(Duration.ofSeconds(7));
+    }
+
+    // One phrase of each group in application.yaml, and one of several words.
+    @Test
+    void jokesAboutReligionAreRecognisedByThePhrasesInTheConfiguration() {
+        assertThat(jokeProperties.blockedPhrases()).contains("Allah", "Satan", "Muslim", "Quran", "Christmas", "Judgment Day");
     }
 
     // Skipped on a machine with the key in its environment, which CI never has.

@@ -6,8 +6,10 @@ import org.springframework.stereotype.Service;
 public interface MiscService {
     /**
      * Just for fun :)
+     * <p>
+     * A joke about religion is skipped and another one asked for, up to 3 tries; see {@link JokeProperties}.
      *
-     * @return Random joke
+     * @return Random joke, or a fallback joke when Spoonacular's answer has no text or every try was about religion
      */
     String tellMeRandomJoke();
 }
