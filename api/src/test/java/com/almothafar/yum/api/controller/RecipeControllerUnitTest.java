@@ -1,5 +1,6 @@
 package com.almothafar.yum.api.controller;
 
+import com.almothafar.yum.api.common.SpringJsonMapper;
 import com.almothafar.yum.api.dto.IngredientDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
@@ -109,7 +110,7 @@ class RecipeControllerUnitTest {
 
     @BeforeEach
     void setup() {
-        recipeController = new RecipeController(recipeService, allowedParams, true);
+        recipeController = new RecipeController(recipeService, SpringJsonMapper.get(), allowedParams, true);
     }
 
     @ParameterizedTest
@@ -144,7 +145,7 @@ class RecipeControllerUnitTest {
 
     @Test
     void searchForRecipesSuccessWithInvalidParamsScenarios() {
-        recipeController = new RecipeController(recipeService, allowedParams, false);
+        recipeController = new RecipeController(recipeService, SpringJsonMapper.get(), allowedParams, false);
         when(recipeService.searchForRecipes(searchParams.capture(), anyInt(), anyInt())).thenReturn(getMockRecipeDetails());
 
         final Map<String, String> unknownOption = Map.of("query", "tomato", "extra", "true");

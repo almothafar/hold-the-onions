@@ -1,5 +1,6 @@
 package com.almothafar.yum.api.service;
 
+import com.almothafar.yum.api.common.SpringJsonMapper;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.PaginatedResponse;
@@ -110,7 +111,7 @@ class RecipeServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        recipeService = new RecipeServiceImp(restClientBuilder, "MOCK-API-KEY");
+        recipeService = new RecipeServiceImp(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
     }
 
     @AfterEach

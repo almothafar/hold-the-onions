@@ -9,12 +9,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriBuilder;
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.util.AbstractMap;
@@ -30,14 +30,12 @@ import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.joining;
 
 @Slf4j
-@Component
+@Service
 public class RecipeServiceImp extends AbstractSpoonacularService implements RecipeService {
     private static final String SPOONACULAR_SEARCH_RECIPE_URL = "/recipes/complexSearch";
     private static final String SPOONACULAR_RECIPE_INFO_URL = "/recipes/{id}/information";
     // The most results Spoonacular's search skips: it answers a larger offset as if it were this one.
     private static final int SPOONACULAR_MAX_OFFSET = 900;
-
-    private final ObjectMapper mapper = new ObjectMapper();
 
     // So I have better naming for my service, these are different in Spoonacular, hence we need some kind of mapping for these names.
     // this will be "<MyParam, SpoonacularParam>. The page number and size are not search params: buildSearchQuery sends them as an offset and a number.
@@ -47,11 +45,16 @@ public class RecipeServiceImp extends AbstractSpoonacularService implements Reci
             new AbstractMap.SimpleEntry<>("mealType", "type")
     );
 
+    // Spring Boot's, so the search options become Spoonacular's query with the api's Jackson settings.
+    private final JsonMapper mapper;
+
     public RecipeServiceImp(
             RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:}") String apiKey
+            @Value("${SPOONACULAR_API_KEY:}") String apiKey,
+            JsonMapper mapper
     ) {
         super(restClientBuilder, apiKey);
+        this.mapper = mapper;
     }
 
     /**
