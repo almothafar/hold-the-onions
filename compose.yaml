@@ -9,8 +9,10 @@ services:
     networks:
       - api-gateway
       - gateway-ui
+    # Each service starts once the one it calls reports healthy (the images' HEALTHCHECK).
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
   backend:
     build: api
     restart: always
@@ -31,7 +33,8 @@ services:
     networks:
       - gateway-ui
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
 
 networks:
   api-gateway: { }

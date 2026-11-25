@@ -1,0 +1,2 @@
+# The Dockerfiles run the Gradle wrappers in Linux, where a script checked out with CRLF line endings fails.
+gradlew text eol=lf

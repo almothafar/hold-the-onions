@@ -87,6 +87,21 @@ jobs:
       - name: Build Docker image
         run: docker build --tag yum-${{ matrix.service }}:ci .
 
+      # Starts the image and waits for its health check, then checks it doesn't run as root. A placeholder key is enough: health never calls Spoonacular.
+      - name: Start the image
+        env:
+          CONTAINER: yum-${{ matrix.service }}
+        run: |
+          docker run --detach --name "$CONTAINER" --env SPOONACULAR_API_KEY=placeholder "$CONTAINER:ci"
+          for _ in $(seq 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER")
+            [ "$status" = starting ] || break
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          echo "health: $status, user: $(docker exec "$CONTAINER" id -un) ($(docker exec "$CONTAINER" id -u))"
+          [ "$status" = healthy ] && [ "$(docker exec "$CONTAINER" id -u)" != 0 ]
+
   # The check to require in the ruleset. It always reports, so a PR that touches no backend code isn't left waiting: it passes when every build that was needed passed, or when nothing needed building.
   result:
     name: Backend result

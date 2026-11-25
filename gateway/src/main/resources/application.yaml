@@ -2,6 +2,13 @@ server:
   port: 9000
   forward-headers-strategy: framework
 
+# Only health is open over HTTP, Boot's default written out, for the container's health check.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 spring:
   application:
     name: gateway
