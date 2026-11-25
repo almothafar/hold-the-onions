@@ -87,7 +87,7 @@ updates:
       # Node and Java majors alternate between LTS and short-lived releases; move to the next LTS deliberately, together with CI and engines.
       - dependency-name: node
         update-types: [ "version-update:semver-major" ]
-      - dependency-name: amazoncorretto
+      - dependency-name: eclipse-temurin
         update-types: [ "version-update:semver-major" ]
 
   - package-ecosystem: github-actions

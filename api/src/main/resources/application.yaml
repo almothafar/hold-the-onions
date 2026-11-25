@@ -12,6 +12,13 @@ spring:
       connect-timeout: 2s
       read-timeout: 7s
 
+# Only health is open over HTTP, Boot's default written out, for the container's health check. The gateway doesn't route /api/actuator.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 server:
   forward-headers-strategy: framework
   compression:
