@@ -3,7 +3,7 @@ package com.almothafar.yum.api.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.node.ObjectNode;
@@ -19,7 +19,7 @@ import static java.util.regex.Pattern.UNICODE_CASE;
 import static java.util.stream.Collectors.joining;
 
 @Slf4j
-@Component
+@Service
 public class MiscServiceImp extends AbstractSpoonacularService implements MiscService {
     private static final String SPOONACULAR_JOKES_URL = "/food/jokes/random";
     private static final String SPOONACULAR_TRIVIA_URL = "/food/trivia/random";

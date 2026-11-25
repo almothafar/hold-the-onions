@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -56,9 +56,9 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 @ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class RecipeController {
-    private final ObjectMapper mapper = new ObjectMapper();
-
     private final RecipeService recipeService;
+    // Spring Boot's, so the search options are read with the api's Jackson settings.
+    private final JsonMapper mapper;
     // I could use SearchParams.class.getDeclaredFields(), or Jackson but this is just a showcase, or maybe better to control :)
     private final Set<String> allowedParams;
     private final boolean strictParams;
@@ -66,10 +66,12 @@ public class RecipeController {
     @Autowired
     public RecipeController(
             RecipeService recipeService,
+            JsonMapper mapper,
             @Value("${api.recipe.search.allowedParams}") String[] allowedParams,
             @Value("${api.recipe.search.strictParams}") boolean strictParams
     ) {
         this.recipeService = recipeService;
+        this.mapper = mapper;
         this.allowedParams = new TreeSet<>(Set.of(allowedParams));
         this.strictParams = strictParams;
     }

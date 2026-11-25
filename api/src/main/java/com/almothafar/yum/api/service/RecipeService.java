@@ -4,9 +4,6 @@ import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
 
-import org.springframework.stereotype.Service;
-
-@Service
 public interface RecipeService {
     /**
      * Search for recipe by ingredient or name, return with full details
