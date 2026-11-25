@@ -81,6 +81,65 @@ jobs:
       - name: Build Docker image
         run: docker build --tag yum-ui:ci .
 
+      # Starts the image with no gateway, then a stand-in gateway (a plain nginx that logs the token, path and query of what it gets), and checks what the image serves, what it passes on, and that it doesn't run as root. It reports every check that fails before failing.
+      - name: Start the image
+        run: |
+          failed=0
+          fail() { echo "::error::$1"; failed=1; }
+          docker network create yum
+          docker run --detach --name ui --network yum --publish 3000:3000 --env GATEWAY_API_URL=http://gateway yum-ui:ci
+          for _ in $(seq 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' ui)
+            [ "$status" = starting ] || break
+            sleep 1
+          done
+          uid=$(docker exec ui id -u || true)
+          echo "health: $status, user: $(docker exec ui id -un || true) ($uid)"
+          [ "$status" = healthy ] || fail "Not healthy without a gateway: $status"
+          [ -n "$uid" ] && [ "$uid" != 0 ] || fail "Doesn't run as an unprivileged user: uid ${uid:-unknown}"
+
+          # The app's page, at the root and at paths only the router knows.
+          for path in / /recipes /login /no/such/page; do
+            page=$(curl --silent "http://localhost:3000$path" || true)
+            grep -qF '<div id="root"></div>' <<< "$page" || fail "$path doesn't answer the app's page"
+          done
+
+          # A built asset is compressed and kept for good; a missing one is a 404, not the app's page.
+          page=$(curl --silent http://localhost:3000/ || true)
+          asset=$(grep -o -m 1 '/assets/index-[^"]*\.js' <<< "$page" || true)
+          headers=$(curl --silent --output /dev/null --dump-header - --header 'Accept-Encoding: gzip' "http://localhost:3000$asset" || true)
+          grep -qi '^content-encoding: gzip' <<< "$headers" || fail "$asset isn't compressed"
+          grep -qi '^cache-control: .*immutable' <<< "$headers" || fail "$asset isn't kept for good"
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/assets/missing.js || true)
+          [ "$code" = 404 ] || fail "A missing asset answers $code"
+
+          # With no gateway, a search answers 502. Once one starts, the search reaches it with its path, query and token as sent.
+          search='/api/recipes?query=mac+%26+cheese&includeIngredients=tomato,%7Bbasil%7D&pageNo=2'
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:3000$search" || true)
+          [ "$code" = 502 ] || fail "With no gateway, a search answers $code"
+          cat > "$RUNNER_TEMP/gateway.conf" <<'EOF'
+          log_format seen '$http_authorization $request_uri';
+          server {
+              listen 80;
+              access_log /dev/stdout seen;
+              return 204;
+          }
+          EOF
+          docker run --detach --name gateway --network yum --volume "$RUNNER_TEMP/gateway.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
+          # Tries until the stand-in is up and the image has looked up its address, reading the stand-in's log after each try.
+          for _ in $(seq 30); do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Authorization: Bearer this-is-mock' "http://localhost:3000$search" || true)
+            seen=$(docker logs gateway 2> /dev/null || true)
+            grep -qxF "Bearer this-is-mock $search" <<< "$seen" && break
+            sleep 1
+          done
+          echo "The stand-in gateway got:"
+          grep -F ' /api/' <<< "$seen" || true
+          grep -qxF "Bearer this-is-mock $search" <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
+
+          docker logs ui
+          exit "$failed"
+
   # The check to require in the ruleset. It always reports, so a PR that touches no UI code isn't left waiting: it passes when the build passed, or when nothing needed building.
   result:
     name: UI result

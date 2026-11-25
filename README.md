@@ -30,13 +30,13 @@ The login page opens on a piece of food trivia, and tells a joke only when you a
 
 ```mermaid
 flowchart LR
-    browser([Browser]) --> ui["<b>ui</b><br/>React + Vite<br/>:3000"]
+    browser([Browser]) --> ui["<b>ui</b><br/>React, served by nginx<br/>:3000"]
     ui -- "/api/**" --> gateway["<b>gateway</b><br/>Spring Cloud Gateway<br/>:9000"]
     gateway --> api["<b>api</b><br/>Spring Boot<br/>:8080"]
     api -- "API key" --> spoonacular[("Spoonacular")]
 ```
 
-- **[`ui/`](ui)** is the React app. Its Vite server serves the pages and passes every `/api` call on to the gateway.
+- **[`ui/`](ui)** is the React app. In Docker, nginx serves its build and passes every `/api` call on to the gateway; without Docker, Vite's server does both.
 - **[`gateway/`](gateway)** decides which routes need a bearer token: recipes do, while the joke, the trivia and the API docs don't. Its routes live in `application.yaml`, with almost no Java. It doesn't validate tokens yet, so any token works; real authentication is [#23](https://github.com/almothafar/yum-controller/issues/23).
 - **[`api/`](api)** calls Spoonacular with the key from `SPOONACULAR_API_KEY`, which never leaves it. It turns Spoonacular's answers into ours, its failures into clear statuses, and translates our 1-based page numbers into Spoonacular's offsets.
 
@@ -44,7 +44,7 @@ flowchart LR
 | --- | --- |
 | api | Java 25, Spring Boot 4.1, `RestClient`, Jackson 3, springdoc-openapi, Gradle 9 |
 | gateway | Java 25, Spring Cloud Gateway Server WebMVC (Spring Cloud 2025.1), Gradle 9 |
-| ui | React 19, React Router 8, Mantine 9, Tabler icons, axios, Vite 8, Node 26, pnpm |
+| ui | React 19, React Router 8, Mantine 9, Tabler icons, axios, Vite 8, Node 26, pnpm, nginx |
 | tests | JUnit 5, Mockito, AssertJ, `MockRestServiceServer`; Vitest and Testing Library |
 
 [`GLOSSARY.md`](GLOSSARY.md) pins down what the words mean: "calories" and "calculated calories" are different things, for one.

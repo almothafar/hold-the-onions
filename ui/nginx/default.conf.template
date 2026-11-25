@@ -1,0 +1,31 @@
+# The image's entrypoint writes this file to /etc/nginx/conf.d/default.conf at start, filling in the environment variables GATEWAY_API_URL and NGINX_LOCAL_RESOLVERS (the container's DNS servers, which the Dockerfile asks for). Lowercase names such as $uri are nginx's own and stay as they are.
+server {
+    listen 3000;
+    root /srv/ui;
+    server_tokens off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # The gateway's address is looked up when requests come, and kept for 10 s, rather than once at start: nginx starts even when the gateway isn't up yet, and finds it again after a restart gives it a new address.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $gateway ${GATEWAY_API_URL};
+
+    # A proxy_pass without a path passes each request on with its path and query exactly as the browser sent them, so GATEWAY_API_URL has no path, not even a final /.
+    location /api/ {
+        proxy_pass $gateway;
+    }
+
+    # Vite puts a hash of its content in each asset's name, so a browser can keep one for good. A missing asset is a 404, not the app's page.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Every other path is a page of the app, which the router reads in the browser. The browser checks for a new build each time.
+    location / {
+        add_header Cache-Control no-cache;
+        try_files $uri /index.html;
+    }
+}

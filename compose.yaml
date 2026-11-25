@@ -27,9 +27,7 @@ services:
       GATEWAY_API_URL: http://gateway:9000
     ports:
       - 3000:3000
-    volumes:
-      - ./ui/src:/app/src
-      - /project/node_modules
+    restart: always
     networks:
       - gateway-ui
     depends_on:
