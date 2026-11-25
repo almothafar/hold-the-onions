@@ -105,6 +105,7 @@ jobs:
           done
 
           # A built asset is compressed and kept for good; a missing one is a 404, not the app's page.
+          page=$(curl --silent http://localhost:3000/ || true)
           asset=$(grep -o -m 1 '/assets/index-[^"]*\.js' <<< "$page" || true)
           headers=$(curl --silent --output /dev/null --dump-header - --header 'Accept-Encoding: gzip' "http://localhost:3000$asset" || true)
           grep -qi '^content-encoding: gzip' <<< "$headers" || fail "$asset isn't compressed"
@@ -125,12 +126,15 @@ jobs:
           }
           EOF
           docker run --detach --name gateway --network yum --volume "$RUNNER_TEMP/gateway.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
+          # The stand-in's log can lag behind its answer, so read it again on each try.
           for _ in $(seq 30); do
             code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Authorization: Bearer this-is-mock' "http://localhost:3000$search" || true)
-            [ "$code" = 204 ] && break
+            seen=$(docker logs gateway 2> /dev/null || true)
+            grep -qF "GET $search HTTP/1.0 Bearer this-is-mock" <<< "$seen" && break
             sleep 1
           done
-          seen=$(docker logs gateway 2> /dev/null || true)
+          echo "The stand-in gateway got:"
+          grep -F 'GET ' <<< "$seen" || true
           grep -qF "GET $search HTTP/1.0 Bearer this-is-mock" <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
 
           docker logs ui
