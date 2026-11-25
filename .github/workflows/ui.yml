@@ -81,7 +81,7 @@ jobs:
       - name: Build Docker image
         run: docker build --tag yum-ui:ci .
 
-      # Starts the image with no gateway, then a stand-in gateway (a plain nginx that logs the request line and token of what it gets), and checks what the image serves, what it passes on, and that it doesn't run as root. It reports every check that fails before failing.
+      # Starts the image with no gateway, then a stand-in gateway (a plain nginx that logs the token, path and query of what it gets), and checks what the image serves, what it passes on, and that it doesn't run as root. It reports every check that fails before failing.
       - name: Start the image
         run: |
           failed=0
@@ -96,7 +96,7 @@ jobs:
           uid=$(docker exec ui id -u || true)
           echo "health: $status, user: $(docker exec ui id -un || true) ($uid)"
           [ "$status" = healthy ] || fail "Not healthy without a gateway: $status"
-          [ -n "$uid" ] && [ "$uid" != 0 ] || fail "Runs as root"
+          [ -n "$uid" ] && [ "$uid" != 0 ] || fail "Doesn't run as an unprivileged user: uid ${uid:-unknown}"
 
           # The app's page, at the root and at paths only the router knows.
           for path in / /recipes /login /no/such/page; do
@@ -118,7 +118,7 @@ jobs:
           code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:3000$search" || true)
           [ "$code" = 502 ] || fail "With no gateway, a search answers $code"
           cat > "$RUNNER_TEMP/gateway.conf" <<'EOF'
-          log_format seen '$request $http_authorization';
+          log_format seen '$http_authorization $request_uri';
           server {
               listen 80;
               access_log /dev/stdout seen;
@@ -130,12 +130,12 @@ jobs:
           for _ in $(seq 30); do
             code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Authorization: Bearer this-is-mock' "http://localhost:3000$search" || true)
             seen=$(docker logs gateway 2> /dev/null || true)
-            grep -qF "GET $search HTTP/1.0 Bearer this-is-mock" <<< "$seen" && break
+            grep -qxF "Bearer this-is-mock $search" <<< "$seen" && break
             sleep 1
           done
           echo "The stand-in gateway got:"
-          grep -F 'GET ' <<< "$seen" || true
-          grep -qF "GET $search HTTP/1.0 Bearer this-is-mock" <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
+          grep -F ' /api/' <<< "$seen" || true
+          grep -qxF "Bearer this-is-mock $search" <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
 
           docker logs ui
           exit "$failed"
