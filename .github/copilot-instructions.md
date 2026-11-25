@@ -5,7 +5,7 @@ Recipe search on the Spoonacular API: Spring Boot 4 API (`api/`) behind a Spring
 The full guide is [`AGENTS.md`](../AGENTS.md): layout, commands, the verification gate, coding standards and PR conventions. Read it. Repeated here are only the things most often got wrong:
 
 - **Jackson 3**: import databind/core types from `tools.jackson.*`, never `com.fasterxml.jackson.databind`. Annotations stay `com.fasterxml.jackson.annotation.*`.
-- **Our API is 1-based** (`pageNo`, `pageSize`). Mapping to Spoonacular's names and offsets happens only in `RecipeServiceImp`.
+- **Our API is 1-based** (`pageNo`, `pageSize`). Mapping to Spoonacular's names and offsets happens only in `SpoonacularClient`.
 - **Tests never call Spoonacular.** Use `MockRestServiceServer` and assert on the outgoing URL.
 - **A file containing JSX is `.jsx`**, routing comes from `react-router` (not `react-router-dom`), and remote text is never rendered with `dangerouslySetInnerHTML`.
 - **`final` on locals, not parameters; lines up to 160; slf4j placeholders, not concatenation.**

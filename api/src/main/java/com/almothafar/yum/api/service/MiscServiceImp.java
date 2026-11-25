@@ -1,41 +1,32 @@
 package com.almothafar.yum.api.service;
 
+import com.almothafar.yum.api.client.SpoonacularClient;
+
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import static java.util.Objects.isNull;
 import static java.util.regex.Pattern.CASE_INSENSITIVE;
 import static java.util.regex.Pattern.UNICODE_CASE;
 import static java.util.stream.Collectors.joining;
 
 @Slf4j
 @Service
-public class MiscServiceImp extends AbstractSpoonacularService implements MiscService {
-    private static final String SPOONACULAR_JOKES_URL = "/food/jokes/random";
-    private static final String SPOONACULAR_TRIVIA_URL = "/food/trivia/random";
+public class MiscServiceImp implements MiscService {
     private static final String FALLBACK_JOKE = "No joke for today :(";
     private static final String FALLBACK_TRIVIA = "No trivia for today :(";
     // Each try costs a point of Spoonacular's quota.
     private static final int JOKE_TRIES = 3;
 
+    private final SpoonacularClient spoonacular;
     private final List<BlockedPhrase> blockedPhrases;
 
-    public MiscServiceImp(
-            RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:}") String apiKey,
-            JokeProperties jokeProperties
-    ) {
-        super(restClientBuilder, apiKey);
+    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties) {
+        this.spoonacular = spoonacular;
         this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
     }
 
@@ -45,7 +36,7 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
-            final String joke = randomText(SPOONACULAR_JOKES_URL, FALLBACK_JOKE);
+            final String joke = spoonacular.randomJoke().orElse(FALLBACK_JOKE);
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
                 return joke;
@@ -63,23 +54,7 @@ public class MiscServiceImp extends AbstractSpoonacularService implements MiscSe
      */
     @Override
     public String tellMeRandomTrivia() {
-        return randomText(SPOONACULAR_TRIVIA_URL, FALLBACK_TRIVIA);
-    }
-
-    // Spoonacular's random joke and random trivia both answer {"text": ...}.
-    private String randomText(String url, String fallback) {
-        log.info("Retrieving {}", url);
-
-        final ObjectNode response = restClient.get()
-                .uri(url)
-                .retrieve()
-                .body(ObjectNode.class);
-
-        if (isNull(response)) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Spoonacular answered " + url + " without a body");
-        }
-
-        return response.path("text").asString(fallback);
+        return spoonacular.randomTrivia().orElse(FALLBACK_TRIVIA);
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".

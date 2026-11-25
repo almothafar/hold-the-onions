@@ -25,8 +25,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 // The problem-details body of each kind of error, from the api running on a port: an exception nothing handles goes through the servlet container's
 // error page, which MockMvc doesn't have. Compared strictly, so nothing of an exception reaches the answer, and no instance either: since Spring Framework
-// 7.1 nothing fills it with the request path, which isn't what RFC 9457 means by it.
-@SpringBootTest(webEnvironment = RANDOM_PORT)
+// 7.1 nothing fills it with the request path, which isn't what RFC 9457 means by it. The services are replaced, so the key is never sent.
+@SpringBootTest(webEnvironment = RANDOM_PORT, properties = "SPOONACULAR_API_KEY=MOCK-API-KEY")
 class ProblemDetailsIntegrationTest {
 
     @LocalServerPort
