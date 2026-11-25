@@ -24,7 +24,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 // The problem-details body of each kind of error, from the api running on a port: an exception nothing handles goes through the servlet container's
-// error page, which MockMvc doesn't have. Compared strictly, so nothing of an exception reaches the answer.
+// error page, which MockMvc doesn't have. Compared strictly, so nothing of an exception reaches the answer, and no instance either: since Spring Framework
+// 7.1 nothing fills it with the request path, which isn't what RFC 9457 means by it.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class ProblemDetailsIntegrationTest {
 
@@ -51,7 +52,7 @@ class ProblemDetailsIntegrationTest {
                 .thenThrow(HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "Unauthorized", HttpHeaders.EMPTY, body, StandardCharsets.UTF_8));
 
         assertProblem("/recipes?query=pasta", HttpStatus.INTERNAL_SERVER_ERROR, """
-                {"status": 500, "title": "Internal Server Error", "instance": "/api/recipes"}
+                {"status": 500, "title": "Internal Server Error"}
                 """);
     }
 
@@ -60,7 +61,7 @@ class ProblemDetailsIntegrationTest {
         when(miscService.tellMeRandomJoke()).thenThrow(new NullPointerException("Cannot invoke \"JsonNode.asString()\" because \"text\" is null"));
 
         assertProblem("/jokes/random", HttpStatus.INTERNAL_SERVER_ERROR, """
-                {"status": 500, "title": "Internal Server Error", "instance": "/api/jokes/random"}
+                {"status": 500, "title": "Internal Server Error"}
                 """);
     }
 
@@ -69,28 +70,28 @@ class ProblemDetailsIntegrationTest {
         when(miscService.tellMeRandomJoke()).thenThrow(new Unavailable());
 
         assertProblem("/jokes/random", HttpStatus.SERVICE_UNAVAILABLE, """
-                {"status": 503, "title": "Service Unavailable", "instance": "/api/jokes/random"}
+                {"status": 503, "title": "Service Unavailable"}
                 """);
     }
 
     @Test
     void theErrorPageAskedForDirectlyAnswersAServerError() {
         assertProblem("/error", HttpStatus.INTERNAL_SERVER_ERROR, """
-                {"status": 500, "title": "Internal Server Error", "instance": "/api/error"}
+                {"status": 500, "title": "Internal Server Error"}
                 """);
     }
 
     @Test
     void aParameterOutOfItsBoundsAnswersABadRequestNamingTheParameter() {
         assertProblem("/recipes?query=pasta&pageNo=0", HttpStatus.BAD_REQUEST, """
-                {"status": 400, "title": "Bad Request", "detail": "pageNo: Page number must be greater than 0", "instance": "/api/recipes"}
+                {"status": 400, "title": "Bad Request", "detail": "pageNo: Page number must be greater than 0"}
                 """);
     }
 
     @Test
     void anUnknownRouteAnswersNotFound() {
         assertProblem("/nope", HttpStatus.NOT_FOUND, """
-                {"status": 404, "title": "Not Found", "detail": "No static resource nope.", "instance": "/api/nope"}
+                {"status": 404, "title": "Not Found", "detail": "No static resource nope."}
                 """);
     }
 

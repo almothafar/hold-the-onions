@@ -42,8 +42,8 @@ flowchart LR
 
 | Part | Built with |
 | --- | --- |
-| api | Java 25, Spring Boot 4.1, `RestClient`, Jackson 3, springdoc-openapi, Gradle 9 |
-| gateway | Java 25, Spring Cloud Gateway Server WebMVC (Spring Cloud 2025.1), Gradle 9 |
+| api | Java 25, Spring Boot 4.2, `RestClient`, Jackson 3, springdoc-openapi, Gradle 9 |
+| gateway | Java 25, Spring Cloud Gateway Server WebMVC (Spring Cloud 2026.0), Gradle 9 |
 | ui | React 19, React Router 8, Mantine 9, Tabler icons, axios, Vite 8, Node 26, pnpm, nginx |
 | tests | JUnit 5, Mockito, AssertJ, `MockRestServiceServer`; Vitest and Testing Library |
 
