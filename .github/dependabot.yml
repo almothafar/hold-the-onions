@@ -22,6 +22,8 @@ updates:
     groups:
       gradle-minor-patch:
         update-types: [ minor, patch ]
+        # Spring Boot comes in a PR of its own: a minor version can need the next Spring Cloud release train in the gateway, which Dependabot offers as a major, separately.
+        exclude-patterns: [ org.springframework.boot ]
 
   - package-ecosystem: gradle
     directory: /gateway
@@ -41,6 +43,8 @@ updates:
     groups:
       gradle-minor-patch:
         update-types: [ minor, patch ]
+        # Spring Boot comes in a PR of its own: a minor version can need the next Spring Cloud release train in the gateway, which Dependabot offers as a major, separately.
+        exclude-patterns: [ org.springframework.boot ]
 
   - package-ecosystem: npm
     directory: /ui
