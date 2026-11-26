@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -92,13 +93,6 @@ class SpoonacularClientUnitTest {
                 Arguments.of(named("a refused connection", withException(new ConnectException("Connection refused"))), HttpStatus.BAD_GATEWAY,
                         "Couldn't reach Spoonacular")
         );
-    }
-
-    // A page of a search as Spoonacular answers it, without the recipes.
-    private static String spoonacularPage(int offset, int number, int totalResults) {
-        return """
-                {"results": [], "offset": %d, "number": %d, "totalResults": %d}
-                """.formatted(offset, number, totalResults);
     }
 
     // A recipe as Spoonacular sends it with its nutrition, cut down to a few of its fields; "vegan" stands for the many the api doesn't read.
@@ -240,13 +234,13 @@ class SpoonacularClientUnitTest {
     }
 
     @Test
-    void recipeInformationAsksForTheRecipeWithItsNutritionAndWithoutWinePairing() {
+    void recipeDetailsAsksForTheRecipeWithItsNutritionAndWithoutWinePairing() {
         spoonacular.expect(requestTo("https://api.spoonacular.com/recipes/716429/information?includeNutrition=true&addWinePairing=false"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("x-api-key", "MOCK-API-KEY"))
                 .andRespond(withSuccess(spoonacularRecipe(716429, "Pasta with Garlic"), APPLICATION_JSON));
 
-        final RecipeDetailsDTO recipe = client.recipeInformation(716429);
+        final RecipeDetailsDTO recipe = client.recipeDetails(716429);
 
         assertThat(recipe.getId()).isEqualTo(716429);
         assertThat(recipe.getTitle()).isEqualTo("Pasta with Garlic");
@@ -260,13 +254,13 @@ class SpoonacularClientUnitTest {
     }
 
     @Test
-    void recipeInformationAnswersNotFoundForAnIdSpoonacularDoesNotKnow() {
+    void recipeDetailsAnswersNotFoundForAnIdSpoonacularDoesNotKnow() {
         spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/999999999/information")))
                 .andRespond(withResourceNotFound().contentType(APPLICATION_JSON).body("""
                         {"status": "failure", "code": 404, "message": "A recipe with the id 999999999 does not exist."}
                         """));
 
-        assertThatThrownBy(() -> client.recipeInformation(999999999))
+        assertThatThrownBy(() -> client.recipeDetails(999999999))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasFieldOrPropertyWithValue("reason", "There is no recipe with the id 999999999")
                 .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);

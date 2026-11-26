@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.stream.Stream;
 
+import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -66,13 +67,6 @@ class RecipeServiceImpUnitTest {
                 Arguments.of("   "),
                 Arguments.of(" \t\n")
         );
-    }
-
-    // A page of a search as Spoonacular answers it, without the recipes.
-    private static String spoonacularPage(int offset, int number, int totalResults) {
-        return """
-                {"results": [], "offset": %d, "number": %d, "totalResults": %d}
-                """.formatted(offset, number, totalResults);
     }
 
     @BeforeEach

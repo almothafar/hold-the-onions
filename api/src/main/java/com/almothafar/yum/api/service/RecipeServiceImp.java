@@ -41,7 +41,7 @@ public class RecipeServiceImp implements RecipeService {
      */
     @Override
     public RecipeDetailsDTO recipeDetails(int id) {
-        return spoonacular.recipeInformation(id);
+        return spoonacular.recipeDetails(id);
     }
 
     private void validateParams(SearchParams params) {
@@ -56,8 +56,7 @@ public class RecipeServiceImp implements RecipeService {
 
     }
 
-    // A page Spoonacular can't skip to would come back as another page. Compared as page numbers, because the offset of a very large page
-    // number overflows an int.
+    // A page Spoonacular can't skip to would come back as another page, and the offset of a very large page number would overflow an int.
     private static void validatePage(int pageNo, int pageSize, int lastReachablePageNo) {
         if (pageNo > lastReachablePageNo) {
             final String reason = "Page number must be at most %d for a page size of %d".formatted(lastReachablePageNo, pageSize);

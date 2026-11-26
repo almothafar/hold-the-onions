@@ -56,4 +56,11 @@ public class RecipeTestData {
 
         return recipe;
     }
+
+    // A page of a search as Spoonacular answers it, without the recipes.
+    public static String spoonacularPage(int offset, int number, int totalResults) {
+        return """
+                {"results": [], "offset": %d, "number": %d, "totalResults": %d}
+                """.formatted(offset, number, totalResults);
+    }
 }

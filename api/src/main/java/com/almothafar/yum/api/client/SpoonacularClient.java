@@ -39,8 +39,8 @@ import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.joining;
 
 /**
- * The api's calls to Spoonacular, and the only class that knows its paths, its parameter names and its offsets. It answers in our terms, and turns
- * Spoonacular's failures into statuses of ours.
+ * The api's calls to Spoonacular, and the only class that knows its paths, its offsets and the parameter names it doesn't share with us. It answers in
+ * our terms, and turns Spoonacular's failures into statuses of ours.
  */
 @Slf4j
 @Component
@@ -74,11 +74,7 @@ public class SpoonacularClient {
     // Spring Boot's, so the search options become Spoonacular's query with the api's Jackson settings.
     private final JsonMapper mapper;
 
-    public SpoonacularClient(
-            RestClient.Builder restClientBuilder,
-            @Value("${SPOONACULAR_API_KEY:}") String apiKey,
-            JsonMapper mapper
-    ) {
+    public SpoonacularClient(RestClient.Builder restClientBuilder, @Value("${SPOONACULAR_API_KEY:}") String apiKey, JsonMapper mapper) {
         // Every call to Spoonacular needs the key, so the api doesn't start without one.
         if (isNull(apiKey) || apiKey.isBlank()) {
             throw new MissingSpoonacularKeyException();
@@ -140,7 +136,7 @@ public class SpoonacularClient {
      * @param id the recipe's Spoonacular id
      * @return the recipe; an id Spoonacular doesn't know is a 404 of ours
      */
-    public RecipeDetailsDTO recipeInformation(int id) {
+    public RecipeDetailsDTO recipeDetails(int id) {
         log.info("Retrieving recipe information for ID {} from {}", id, RECIPE_INFORMATION_PATH);
 
         final RecipeDetailsDTO response = restClient.get()
@@ -187,10 +183,7 @@ public class SpoonacularClient {
     }
 
     private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
-        final UriBuilder base = uriBuilder
-                .queryParam(OFFSET, offset)
-                .queryParam(NUMBER, pageSize)
-                .queryParam(ADD_RECIPE_NUTRITION, true);
+        final UriBuilder base = uriBuilder.queryParam(OFFSET, offset).queryParam(NUMBER, pageSize).queryParam(ADD_RECIPE_NUTRITION, true);
 
         // The query comes from here too, with the search options.
         final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
