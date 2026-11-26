@@ -53,17 +53,13 @@ public class SpoonacularClient {
     private static final String RANDOM_JOKE_PATH = "/food/jokes/random";
     private static final String RANDOM_TRIVIA_PATH = "/food/trivia/random";
 
-    private static final String OFFSET = "offset";
-    private static final String NUMBER = "number";
-    private static final String ADD_RECIPE_NUTRITION = "addRecipeNutrition";
-    private static final String INCLUDE_NUTRITION = "includeNutrition";
-    private static final String ADD_WINE_PAIRING = "addWinePairing";
+    private static final String OFFSET_PARAM = "offset";
+    private static final String NUMBER_PARAM = "number";
+    private static final String ADD_RECIPE_NUTRITION_PARAM = "addRecipeNutrition";
+    private static final String INCLUDE_NUTRITION_PARAM = "includeNutrition";
+    private static final String ADD_WINE_PAIRING_PARAM = "addWinePairing";
     // The search options Spoonacular names differently, as <ours, Spoonacular's>. The others go out under our names.
-    private static final Map<String, String> SEARCH_OPTION_NAMES = Map.of(
-            "sortBy", "sort",
-            "sortOrder", "sortDirection",
-            "mealType", "type"
-    );
+    private static final Map<String, String> SEARCH_OPTION_NAMES = Map.of("sortBy", "sort", "sortOrder", "sortDirection", "mealType", "type");
 
     // The most results Spoonacular's search skips: it answers a larger offset as if it were this one.
     private static final int MAX_OFFSET = 900;
@@ -140,7 +136,10 @@ public class SpoonacularClient {
         log.info("Retrieving recipe information for ID {} from {}", id, RECIPE_INFORMATION_PATH);
 
         final RecipeDetailsDTO response = restClient.get()
-                .uri(uriBuilder -> uriBuilder.path(RECIPE_INFORMATION_PATH).queryParam(INCLUDE_NUTRITION, true).queryParam(ADD_WINE_PAIRING, false).build(id))
+                .uri(uriBuilder -> uriBuilder.path(RECIPE_INFORMATION_PATH)
+                        .queryParam(INCLUDE_NUTRITION_PARAM, true)
+                        .queryParam(ADD_WINE_PAIRING_PARAM, false)
+                        .build(id))
                 .retrieve()
                 // An id Spoonacular doesn't know is the client's mistake; Spoonacular's other errors are handled for every call.
                 .onStatus(HttpStatus.NOT_FOUND::isSameCodeAs, (request, notFound) -> {
@@ -183,7 +182,7 @@ public class SpoonacularClient {
     }
 
     private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
-        final UriBuilder base = uriBuilder.queryParam(OFFSET, offset).queryParam(NUMBER, pageSize).queryParam(ADD_RECIPE_NUTRITION, true);
+        final UriBuilder base = uriBuilder.queryParam(OFFSET_PARAM, offset).queryParam(NUMBER_PARAM, pageSize).queryParam(ADD_RECIPE_NUTRITION_PARAM, true);
 
         // The query comes from here too, with the search options.
         final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
