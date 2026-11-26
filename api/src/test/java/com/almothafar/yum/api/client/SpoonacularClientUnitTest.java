@@ -213,7 +213,7 @@ class SpoonacularClientUnitTest {
         assertThat(page.recipes())
                 .extracting(RecipeDetailsDTO::getId, RecipeDetailsDTO::getTitle)
                 .containsExactly(tuple(1, "First Recipe"), tuple(2, "Second Recipe"));
-        assertThat(page.recipes().getFirst().getNutrition().getNutrients().getFirst().getAmount()).isEqualByComparingTo("584.46");
+        assertThat(page.recipes().getFirst().getCalories()).isEqualByComparingTo("584.46");
         assertThat(page.pageNo()).isEqualTo(2);
         assertThat(page.pageSize()).isEqualTo(12);
         assertThat(page.total()).isEqualTo(14);
@@ -249,9 +249,8 @@ class SpoonacularClientUnitTest {
         // Spoonacular's names: spoonacularScore and pricePerServing.
         assertThat(recipe.getRating()).isEqualByComparingTo("87.5");
         assertThat(recipe.getPrice()).isEqualByComparingTo("163.15");
-        // What the service counts calories from: the recipe's own nutrients, and its ingredients'.
-        assertThat(recipe.getNutrition().getNutrients().getFirst().getAmount()).isEqualByComparingTo("584.46");
-        assertThat(recipe.getNutrition().getIngredients().getFirst().getNutrients().getFirst().getAmount()).isEqualByComparingTo("227.5");
+        assertThat(recipe.getCalories()).isEqualByComparingTo("584.46");
+        assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("227.5");
     }
 
     @Test

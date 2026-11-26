@@ -1,6 +1,5 @@
 package com.almothafar.yum.api.controller;
 
-import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -21,12 +20,12 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
 import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithCaloriesWithoutAmount;
+import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithNamelessNutrients;
 import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -74,11 +73,6 @@ class RecipeControllerWebMvcTest {
         );
     }
 
-    // The sample with its calories counted, as the service answers it.
-    private static RecipeDetailsDTO countedSample(int id, String title) {
-        return getSingleSample(id, title).setCalories(new BigDecimal("144.75")).setCalculatedCalories(new BigDecimal("5.42"));
-    }
-
     // An error answers with a problem-details body, whose detail says what was wrong.
     private static AbstractStringAssert<?> assertBadRequestDetail(MvcTestResult result) {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
@@ -87,8 +81,7 @@ class RecipeControllerWebMvcTest {
 
     @Test
     void searchForRecipesPassesTheQueryPageAndSearchOptionsOnAndAnswersThePage() {
-        final PaginatedResponse<RecipeDetailsDTO> page = new PaginatedResponse<>(List.of(countedSample(1, "First Recipe")), 2, 12, 14, 2);
-        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(page);
+        when(recipeService.searchForRecipes(any(), anyInt(), anyInt())).thenReturn(new PaginatedResponse<>(List.of(getSingleSample(1, "First Recipe")), 2, 12, 14, 2));
 
         assertThat(mvc.get().uri("/recipes?query=pasta&pageNo=2&pageSize=12&includeIngredients=egg, brown sugar&mealType=main course"))
                 .hasStatusOk()
@@ -155,7 +148,7 @@ class RecipeControllerWebMvcTest {
     @Test
     void retrieveRecipeDetailsPassesTheExcludedIngredientsGivenAsAListOn() {
         // Split at the commas and trimmed. The service leaves them out, matched without case: RecipeServiceImpUnitTest.
-        when(recipeService.recipeDetails(1, Set.of("FLOUR", "salt"))).thenReturn(countedSample(1, "First Recipe"));
+        when(recipeService.recipeDetails(1, Set.of("FLOUR", "salt"))).thenReturn(getSingleSample(1, "First Recipe"));
 
         assertThat(mvc.get().uri("/recipes/1?excludeIngredients=FLOUR, salt"))
                 .hasStatusOk()
@@ -166,8 +159,8 @@ class RecipeControllerWebMvcTest {
     }
 
     @Test
-    void retrieveRecipeDetailsWithoutExcludedIngredientsAnswersTheRecipeWithItsCalories() {
-        when(recipeService.recipeDetails(1, Set.of())).thenReturn(countedSample(1, "First Recipe"));
+    void retrieveRecipeDetailsAnswersARecipeWithANutrientWithoutAName() {
+        when(recipeService.recipeDetails(1, Set.of())).thenReturn(getSampleWithNamelessNutrients(1, "First Recipe"));
 
         assertThat(mvc.get().uri("/recipes/1"))
                 .hasStatusOk()

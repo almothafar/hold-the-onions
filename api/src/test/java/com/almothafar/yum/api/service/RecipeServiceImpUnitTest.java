@@ -155,35 +155,6 @@ class RecipeServiceImpUnitTest {
         assertThat(page.getLastPageNo()).isEqualTo(3);
     }
 
-    @Test
-    void searchForRecipesCountsTheCaloriesOfEachRecipe() {
-        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
-                .andRespond(withSuccess("""
-                        {"results": [%s], "offset": 0, "number": 12, "totalResults": 1}
-                        """.formatted(spoonacularRecipe(getSingleSample(1, "First Recipe"))), APPLICATION_JSON));
-
-        final PaginatedResponse<RecipeDetailsDTO> page = recipeService.searchForRecipes(new SearchParams("pasta"), 1, 12);
-
-        assertThat(page.getResult()).singleElement().satisfies(recipe -> {
-            assertThat(recipe.getCalories()).isEqualByComparingTo("144.75");
-            assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("5.42");
-        });
-    }
-
-    // Without a list there is nothing to count, and the page is still answered.
-    @Test
-    void searchForRecipesAnswersAPageWithoutResults() {
-        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
-                .andRespond(withSuccess("""
-                        {"offset": 0, "number": 12, "totalResults": 0}
-                        """, APPLICATION_JSON));
-
-        final PaginatedResponse<RecipeDetailsDTO> page = recipeService.searchForRecipes(new SearchParams("pasta"), 1, 12);
-
-        assertThat(page.getResult()).isNull();
-        assertThat(page.getTotal()).isZero();
-    }
-
     @ParameterizedTest
     @MethodSource("searchForRecipesLastPageProvider")
     void searchForRecipesAnswersTheLastPageItCanReturn(int total, int pageSize, int lastPageNo) {
@@ -232,7 +203,7 @@ class RecipeServiceImpUnitTest {
 
     @ParameterizedTest
     @MethodSource("recipeDetailsExcludedIngredientsProvider")
-    void recipeDetailsCountsTheCaloriesAfterLeavingOutTheExcludedIngredients(
+    void recipeDetailsLeavesTheExcludedIngredientsOutOfTheCalculatedCalories(
             Set<String> excludeIngredients,
             double expectedCalories,
             double expectedCalculatedCalories,

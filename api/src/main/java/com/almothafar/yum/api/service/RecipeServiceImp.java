@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 
 import static java.util.Objects.isNull;
-import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.toSet;
 
 @Slf4j
@@ -39,9 +38,6 @@ public class RecipeServiceImp implements RecipeService {
         validatePage(pageNo, pageSize, lastReachablePageNo);
 
         final RecipePage page = spoonacular.searchRecipes(params, pageNo, pageSize);
-        if (nonNull(page.recipes())) {
-            page.recipes().forEach(CalorieCounter::count);
-        }
 
         // The page of the last result, unless Spoonacular can't skip that far. A search that found nothing still has its first page.
         final int lastPageNo = Math.clamp(Math.ceilDiv(page.total(), pageSize), 1, lastReachablePageNo);
@@ -55,12 +51,12 @@ public class RecipeServiceImp implements RecipeService {
     public RecipeDetailsDTO recipeDetails(int id, Set<String> excludeIngredients) {
         final RecipeDetailsDTO recipeDetails = spoonacular.recipeDetails(id);
 
+        // Calculated calories follow: the recipe works them out from the ingredients left.
         if (!excludeIngredients.isEmpty()) {
             excludeIngredients(recipeDetails, excludeIngredients);
         }
 
-        // After the exclusion, so calculated calories count only the ingredients left.
-        return CalorieCounter.count(recipeDetails);
+        return recipeDetails;
     }
 
     private void validateParams(SearchParams params) {

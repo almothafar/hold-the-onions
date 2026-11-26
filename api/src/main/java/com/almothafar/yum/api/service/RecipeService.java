@@ -21,8 +21,8 @@ public interface RecipeService {
      * Recipe details such as price, calories, rating and so on
      *
      * @param id                 teh id of recipe returned from search or if you remember it already
-     * @param excludeIngredients the names of ingredients to remove from the recipe before its calculated calories are counted, matched without case; empty
-     *                           for none
+     * @param excludeIngredients the names of ingredients to remove from the recipe, and so from its calculated calories, matched without case; empty for
+     *                           none
      * @return details of recipe
      */
     RecipeDetailsDTO recipeDetails(int id, Set<String> excludeIngredients);
