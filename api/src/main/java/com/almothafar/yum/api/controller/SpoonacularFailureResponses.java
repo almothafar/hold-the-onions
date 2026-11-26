@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
 /**
- * Documents the answers of operations that call Spoonacular when the call fails. {@code AbstractSpoonacularService} picks these statuses.
+ * Documents the answers of operations that call Spoonacular when the call fails. {@code SpoonacularClient} picks these statuses.
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

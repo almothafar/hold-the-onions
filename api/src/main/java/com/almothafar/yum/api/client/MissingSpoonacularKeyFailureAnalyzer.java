@@ -1,4 +1,4 @@
-package com.almothafar.yum.api.service;
+package com.almothafar.yum.api.client;
 
 import org.springframework.boot.diagnostics.AbstractFailureAnalyzer;
 import org.springframework.boot.diagnostics.FailureAnalysis;

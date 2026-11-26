@@ -20,7 +20,7 @@ The optional filters on a recipe search: include ingredients, exclude ingredient
 _Avoid_: filters, extra params.
 
 **Page number** (`pageNo`):
-The 1-based page of results in our API. Spoonacular has no page number; it takes an `offset`, the number of results to skip, which `RecipeServiceImp` derives from the page number and page size.
+The 1-based page of results in our API. Spoonacular has no page number; it takes an `offset`, the number of results to skip, which `SpoonacularClient` derives from the page number and page size.
 _Avoid_: offset (Spoonacular's term), page index.
 
 **Page size** (`pageSize`):

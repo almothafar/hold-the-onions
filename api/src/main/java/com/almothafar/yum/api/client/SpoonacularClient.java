@@ -1,0 +1,258 @@
+package com.almothafar.yum.api.client;
+
+import com.almothafar.yum.api.dto.PaginatedResultDTO;
+import com.almothafar.yum.api.dto.RecipeDetailsDTO;
+import com.almothafar.yum.api.model.SearchParams;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.client.ClientHttpRequestExecution;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriBuilder;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.IntStream;
+
+import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
+import static java.util.stream.Collectors.joining;
+
+/**
+ * The api's calls to Spoonacular, and the only class that knows its paths, its offsets and the parameter names it doesn't share with us. It answers in
+ * our terms, and turns Spoonacular's failures into statuses of ours.
+ */
+@Slf4j
+@Component
+public class SpoonacularClient {
+    private static final String BASE_URL = "https://api.spoonacular.com";
+    private static final String KEY_HEADER = "x-api-key";
+
+    private static final String SEARCH_RECIPES_PATH = "/recipes/complexSearch";
+    private static final String RECIPE_INFORMATION_PATH = "/recipes/{id}/information";
+    private static final String RANDOM_JOKE_PATH = "/food/jokes/random";
+    private static final String RANDOM_TRIVIA_PATH = "/food/trivia/random";
+
+    private static final String OFFSET_PARAM = "offset";
+    private static final String NUMBER_PARAM = "number";
+    private static final String ADD_RECIPE_NUTRITION_PARAM = "addRecipeNutrition";
+    private static final String INCLUDE_NUTRITION_PARAM = "includeNutrition";
+    private static final String ADD_WINE_PAIRING_PARAM = "addWinePairing";
+    // The search options Spoonacular names differently, as <ours, Spoonacular's>. The others go out under our names.
+    private static final Map<String, String> SEARCH_OPTION_NAMES = Map.of("sortBy", "sort", "sortOrder", "sortDirection", "mealType", "type");
+
+    // The most results Spoonacular's search skips: it answers a larger offset as if it were this one.
+    private static final int MAX_OFFSET = 900;
+    // Enough of an error answer to log Spoonacular's message, which doesn't repeat the key.
+    private static final int LOGGED_ERROR_BYTES = 500;
+
+    private final RestClient restClient;
+    // Spring Boot's, so the search options become Spoonacular's query with the api's Jackson settings.
+    private final JsonMapper mapper;
+
+    public SpoonacularClient(RestClient.Builder restClientBuilder, @Value("${SPOONACULAR_API_KEY:}") String apiKey, JsonMapper mapper) {
+        // Every call to Spoonacular needs the key, so the api doesn't start without one.
+        if (isNull(apiKey) || apiKey.isBlank()) {
+            throw new MissingSpoonacularKeyException();
+        }
+
+        this.restClient = restClientBuilder.baseUrl(BASE_URL)
+                .defaultHeaders(headers -> {
+                    headers.set(KEY_HEADER, apiKey);
+                    headers.set(HttpHeaders.ACCEPT_CHARSET, "UTF-8");
+                })
+                .requestInterceptor(SpoonacularClient::failWhenUnreachable)
+                .defaultStatusHandler(HttpStatusCode::isError, SpoonacularClient::failWithOurStatus)
+                .build();
+        this.mapper = mapper;
+    }
+
+    /**
+     * The last page of a recipe search Spoonacular can answer at this page size: it skips at most 900 results.
+     *
+     * @param pageSize the number of recipes a page holds
+     * @return the number of that page, from 1
+     */
+    public int lastReachablePageNo(int pageSize) {
+        return MAX_OFFSET / pageSize + 1;
+    }
+
+    /**
+     * One page of the recipes that match the query and the search options, each with its nutrition.
+     *
+     * @param params   the query and the search options, under our names
+     * @param pageNo   the page number, from 1 up to {@link #lastReachablePageNo(int)}
+     * @param pageSize the number of recipes a page holds
+     * @return the page, numbered as ours
+     */
+    public RecipePage searchRecipes(SearchParams params, int pageNo, int pageSize) {
+        log.info("Retrieving recipes from {}?{}", SEARCH_RECIPES_PATH, params);
+
+        // Spoonacular has no pages: it takes the number of results to skip.
+        final int offset = (pageNo - 1) * pageSize;
+        final ParameterizedTypeReference<PaginatedResultDTO<RecipeDetailsDTO>> typeReference = new ParameterizedTypeReference<>() {
+        };
+
+        final PaginatedResultDTO<RecipeDetailsDTO> response = restClient.get()
+                .uri(uriBuilder -> buildSearchQuery(uriBuilder.path(SEARCH_RECIPES_PATH), params, offset, pageSize))
+                .retrieve()
+                .body(typeReference);
+
+        if (isNull(response)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipes");
+        }
+
+        // The page number back from the offset Spoonacular answered with.
+        return new RecipePage(response.getResult(), response.getOffset() / pageSize + 1, response.getPageSize(), response.getTotal());
+    }
+
+    /**
+     * A recipe with its nutrition, without wine pairing.
+     *
+     * @param id the recipe's Spoonacular id
+     * @return the recipe; an id Spoonacular doesn't know is a 404 of ours
+     */
+    public RecipeDetailsDTO recipeDetails(int id) {
+        log.info("Retrieving recipe information for ID {} from {}", id, RECIPE_INFORMATION_PATH);
+
+        final RecipeDetailsDTO response = restClient.get()
+                .uri(uriBuilder -> uriBuilder.path(RECIPE_INFORMATION_PATH)
+                        .queryParam(INCLUDE_NUTRITION_PARAM, true)
+                        .queryParam(ADD_WINE_PAIRING_PARAM, false)
+                        .build(id))
+                .retrieve()
+                // An id Spoonacular doesn't know is the client's mistake; Spoonacular's other errors are handled for every call.
+                .onStatus(HttpStatus.NOT_FOUND::isSameCodeAs, (request, notFound) -> {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no recipe with the id %d".formatted(id));
+                })
+                .body(RecipeDetailsDTO.class);
+
+        if (isNull(response)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipe details");
+        }
+
+        return response;
+    }
+
+    /**
+     * @return a random food joke, or nothing when Spoonacular's answer has no text
+     */
+    public Optional<String> randomJoke() {
+        return randomText(RANDOM_JOKE_PATH);
+    }
+
+    /**
+     * @return a random food fact, or nothing when Spoonacular's answer has no text
+     */
+    public Optional<String> randomTrivia() {
+        return randomText(RANDOM_TRIVIA_PATH);
+    }
+
+    // Spoonacular's random joke and random trivia both answer {"text": ...}.
+    private Optional<String> randomText(String path) {
+        log.info("Retrieving {}", path);
+
+        final ObjectNode response = restClient.get().uri(path).retrieve().body(ObjectNode.class);
+
+        if (isNull(response)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Spoonacular answered " + path + " without a body");
+        }
+
+        return response.path("text").asStringOpt();
+    }
+
+    private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
+        final UriBuilder base = uriBuilder.queryParam(OFFSET_PARAM, offset).queryParam(NUMBER_PARAM, pageSize).queryParam(ADD_RECIPE_NUTRITION_PARAM, true);
+
+        // The query comes from here too, with the search options.
+        final Map<String, Object> paramsMap = mapper.convertValue(params, new TypeReference<>() {
+        });
+        // The user's text goes in as URI variables, never into the URI template, where a brace would read as a variable of its own.
+        final Map<String, Object> variables = new HashMap<>();
+
+        paramsMap.forEach((key, value) -> {
+            final String name = SEARCH_OPTION_NAMES.getOrDefault(key, key);
+            // Spoonacular takes a list as one comma-separated value; passed as one object, it would go out as its toString(), "[a, b]".
+            if (value instanceof Collection<?> values) {
+                // An empty list filters nothing, so it is left out.
+                if (!values.isEmpty()) {
+                    // A variable per item, joined by the template's commas, so the commas go out as they are and only the items are encoded.
+                    final List<?> items = new ArrayList<>(values);
+                    final String placeholders = IntStream.range(0, items.size())
+                            .mapToObj(index -> variable(variables, name + index, items.get(index)))
+                            .collect(joining(","));
+                    base.queryParam(name, placeholders);
+                }
+            } else if (nonNull(value)) {
+                base.queryParam(name, variable(variables, name, value));
+            }
+        });
+
+        return base.build(variables);
+    }
+
+    // Keeps one of the user's values as a URI variable and answers its placeholder.
+    private static String variable(Map<String, Object> variables, String name, Object value) {
+        variables.put(name, value);
+        return "{" + name + "}";
+    }
+
+    // Spoonacular's error, as a status of ours: its 401 means the api's key is wrong, which is not the client's mistake.
+    private static void failWithOurStatus(HttpRequest request, ClientHttpResponse response) throws IOException {
+        final int status = response.getStatusCode().value();
+        final String answer = new String(response.getBody().readNBytes(LOGGED_ERROR_BYTES), StandardCharsets.UTF_8);
+        log.warn("Spoonacular answered {} to {}: {}", status, request.getURI().getPath(), answer);
+
+        throw switch (status) {
+            case 401 -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Spoonacular rejected the api's key");
+            case 402 -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Spoonacular's daily quota is used up; it resets at midnight UTC");
+            case 429 -> new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Spoonacular is getting more requests than it allows; try again in a minute");
+            default -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Spoonacular answered " + status);
+        };
+    }
+
+    // A call that gets no answer, because Spoonacular is slow or out of reach. The JDK client reports a timeout as HttpTimeoutException, other clients
+    // as SocketTimeoutException.
+    private static ClientHttpResponse failWhenUnreachable(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+        try {
+            return execution.execute(request, body);
+        } catch (HttpTimeoutException | SocketTimeoutException ex) {
+            log.warn("Spoonacular didn't answer {} in time: {}", request.getURI().getPath(), ex.toString());
+            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Spoonacular didn't answer in time", ex);
+        } catch (IOException ex) {
+            log.warn("Couldn't reach Spoonacular for {}: {}", request.getURI().getPath(), ex.toString());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Couldn't reach Spoonacular", ex);
+        }
+    }
+
+    /**
+     * A page of a recipe search, numbered as ours.
+     *
+     * @param recipes  the recipes on the page
+     * @param pageNo   the page number, from 1
+     * @param pageSize the number of recipes a page holds
+     * @param total    the number of recipes the search found, on every page
+     */
+    public record RecipePage(List<RecipeDetailsDTO> recipes, int pageNo, int pageSize, int total) {
+    }
+}

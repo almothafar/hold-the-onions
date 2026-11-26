@@ -1,0 +1,328 @@
+package com.almothafar.yum.api.client;
+
+import com.almothafar.yum.api.client.SpoonacularClient.RecipePage;
+import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.dto.RecipeDetailsDTO;
+import com.almothafar.yum.api.model.MealType;
+import com.almothafar.yum.api.model.SearchParams;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.RequestMatcher;
+import org.springframework.test.web.client.ResponseCreator;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Named.named;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamCount;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParamList;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withTooManyRequests;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withUnauthorizedRequest;
+
+// Spoonacular is replaced on the client's own RestClient, so the tests see the URL the client sends.
+class SpoonacularClientUnitTest {
+
+    private MockRestServiceServer spoonacular;
+
+    private SpoonacularClient client;
+
+    private static Stream<Arguments> searchRecipesPagesProvider() {
+        return Stream.of(
+                Arguments.of(1, 12, 0),
+                Arguments.of(2, 12, 12),
+                Arguments.of(3, 10, 20),
+                Arguments.of(76, 12, 900) // the last page Spoonacular can reach at 12 per page
+        );
+    }
+
+    private static Stream<Arguments> lastReachablePageNoProvider() {
+        return Stream.of(
+                Arguments.of(12, 76),
+                Arguments.of(10, 91),
+                Arguments.of(50, 19)
+        );
+    }
+
+    // What Spoonacular does, and the status and reason a client gets for it. The two timeouts are how the JDK client and the others report one.
+    private static Stream<Arguments> spoonacularFailuresProvider() {
+        return Stream.of(
+                Arguments.of(named("401 Unauthorized", withUnauthorizedRequest()), HttpStatus.BAD_GATEWAY, "Spoonacular rejected the api's key"),
+                Arguments.of(named("402 Payment Required", withStatus(HttpStatus.PAYMENT_REQUIRED)), HttpStatus.SERVICE_UNAVAILABLE,
+                        "Spoonacular's daily quota is used up; it resets at midnight UTC"),
+                Arguments.of(named("429 Too Many Requests", withTooManyRequests()), HttpStatus.TOO_MANY_REQUESTS,
+                        "Spoonacular is getting more requests than it allows; try again in a minute"),
+                Arguments.of(named("500 Internal Server Error", withServerError()), HttpStatus.BAD_GATEWAY, "Spoonacular answered 500"),
+                Arguments.of(named("the JDK client's timeout", withException(new HttpTimeoutException("request timed out"))), HttpStatus.GATEWAY_TIMEOUT,
+                        "Spoonacular didn't answer in time"),
+                Arguments.of(named("a socket timeout", withException(new SocketTimeoutException("Read timed out"))), HttpStatus.GATEWAY_TIMEOUT,
+                        "Spoonacular didn't answer in time"),
+                Arguments.of(named("a refused connection", withException(new ConnectException("Connection refused"))), HttpStatus.BAD_GATEWAY,
+                        "Couldn't reach Spoonacular")
+        );
+    }
+
+    // A recipe as Spoonacular sends it with its nutrition, cut down to a few of its fields; "vegan" stands for the many the api doesn't read.
+    private static String spoonacularRecipe(int id, String title) {
+        return """
+                {"id": %d, "title": "%s", "image": "https://img.spoonacular.com/recipes/%d-556x370.jpg", "servings": 2, "readyInMinutes": 45,
+                 "spoonacularScore": 87.5, "pricePerServing": 163.15, "glutenFree": true, "vegan": false,
+                 "nutrition": {
+                   "nutrients": [{"name": "Calories", "amount": 584.46, "unit": "kcal", "percentOfDailyNeeds": 29.22}],
+                   "ingredients": [{"id": 20081, "name": "flour", "amount": 0.5, "unit": "cups", "nutrients": [{"name": "Calories", "amount": 227.5, "unit": "kcal"}]}]
+                 }}
+                """.formatted(id, title, id);
+    }
+
+    private static RequestMatcher noQueryParam(String name) {
+        return request -> assertThat(UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams()).doesNotContainKey(name);
+    }
+
+    @BeforeEach
+    void setup() {
+        final RestClient.Builder restClientBuilder = RestClient.builder();
+        spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
+    }
+
+    @AfterEach
+    void verifySpoonacularRequests() {
+        spoonacular.verify();
+    }
+
+    @ParameterizedTest
+    @MethodSource("searchRecipesPagesProvider")
+    void searchRecipesSkipsTheResultsOfThePagesBefore(int pageNo, int pageSize, int offset) {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(queryParam("offset", String.valueOf(offset)))
+                .andExpect(queryParam("number", String.valueOf(pageSize)))
+                .andRespond(withSuccess(spoonacularPage(offset, pageSize, 1000), APPLICATION_JSON));
+
+        final RecipePage page = client.searchRecipes(new SearchParams("honey"), pageNo, pageSize);
+
+        assertThat(page.pageNo()).isEqualTo(pageNo);
+        assertThat(page.pageSize()).isEqualTo(pageSize);
+        assertThat(page.total()).isEqualTo(1000);
+    }
+
+    // Spoonacular skips at most 900 results.
+    @ParameterizedTest
+    @MethodSource("lastReachablePageNoProvider")
+    void lastReachablePageNoIsTheLastPageSpoonacularCanSkipTo(int pageSize, int lastPageNo) {
+        assertThat(client.lastReachablePageNo(pageSize)).isEqualTo(lastPageNo);
+    }
+
+    // Values are read from the URL as sent, so a space shows as %20.
+    @Test
+    void searchRecipesSendsTheQueryAndEachSearchOptionOnceUnderSpoonacularsNames() {
+        final SearchParams params = new SearchParams("honey")
+                .setSortBy("calories")
+                .setSortOrder("asc")
+                .setIncludeIngredients(new LinkedHashSet<>(List.of("egg", "brown sugar")))
+                .setExcludeIngredients(Set.of("nuts"))
+                .setMinCalories(100)
+                .setMaxCalories(500)
+                .setMealType(MealType.MAIN_COURSE);
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("query", contains("honey")))
+                .andExpect(queryParamList("sort", contains("calories")))
+                .andExpect(queryParamList("sortDirection", contains("asc")))
+                .andExpect(queryParamList("includeIngredients", contains("egg,brown%20sugar")))
+                .andExpect(queryParamList("excludeIngredients", contains("nuts")))
+                .andExpect(queryParamList("minCalories", contains("100")))
+                .andExpect(queryParamList("maxCalories", contains("500")))
+                .andExpect(queryParamList("type", contains("main%20course")))
+                // The ones above, plus offset, number and addRecipeNutrition.
+                .andExpect(queryParamCount(11))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
+
+        client.searchRecipes(params, 1, 12);
+    }
+
+    // A brace is the user's text, not a URI template variable, so it is sent encoded.
+    @Test
+    void searchRecipesSendsABraceInTheQueryOrAnIngredientAsText() {
+        final SearchParams params = new SearchParams("{x}").setIncludeIngredients(new LinkedHashSet<>(List.of("{y}", "egg")));
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("query", contains("%7Bx%7D")))
+                .andExpect(queryParamList("includeIngredients", contains("%7By%7D,egg")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON));
+
+        client.searchRecipes(params, 1, 12);
+    }
+
+    @Test
+    void searchRecipesLeavesOutAnEmptyIngredientList() {
+        final SearchParams params = new SearchParams("honey").setIncludeIngredients(Set.of()).setExcludeIngredients(Set.of("nuts"));
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(noQueryParam("includeIngredients"))
+                .andExpect(queryParamList("excludeIngredients", contains("nuts")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
+
+        client.searchRecipes(params, 1, 12);
+    }
+
+    @Test
+    void searchRecipesSendsTheKeyAndReadsTheRecipesWithTheirNutrition() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andExpect(queryParamList("addRecipeNutrition", contains("true")))
+                .andRespond(withSuccess("""
+                        {"results": [%s, %s], "offset": 12, "number": 12, "totalResults": 14}
+                        """.formatted(spoonacularRecipe(1, "First Recipe"), spoonacularRecipe(2, "Second Recipe")), APPLICATION_JSON));
+
+        final RecipePage page = client.searchRecipes(new SearchParams("pasta"), 2, 12);
+
+        assertThat(page.recipes())
+                .extracting(RecipeDetailsDTO::getId, RecipeDetailsDTO::getTitle)
+                .containsExactly(tuple(1, "First Recipe"), tuple(2, "Second Recipe"));
+        assertThat(page.recipes().getFirst().getCalories()).isEqualByComparingTo("584.46");
+        assertThat(page.pageNo()).isEqualTo(2);
+        assertThat(page.pageSize()).isEqualTo(12);
+        assertThat(page.total()).isEqualTo(14);
+    }
+
+    // The status the search page tells a used-up quota by. randomJokeAnswersSpoonacularsFailureWithAStatusOfOurs goes through each of Spoonacular's failures.
+    @Test
+    void searchRecipesAnswersAUsedUpQuotaWithServiceUnavailable() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch")))
+                .andRespond(withStatus(HttpStatus.PAYMENT_REQUIRED).contentType(APPLICATION_JSON).body("""
+                        {"status": "failure", "code": 402, "message": "Your daily points limit of 150 has been reached."}
+                        """));
+
+        assertThatThrownBy(() -> client.searchRecipes(new SearchParams("honey"), 1, 12))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", "Spoonacular's daily quota is used up; it resets at midnight UTC")
+                .hasFieldOrPropertyWithValue("status", HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    void recipeDetailsAsksForTheRecipeWithItsNutritionAndWithoutWinePairing() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/recipes/716429/information?includeNutrition=true&addWinePairing=false"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andRespond(withSuccess(spoonacularRecipe(716429, "Pasta with Garlic"), APPLICATION_JSON));
+
+        final RecipeDetailsDTO recipe = client.recipeDetails(716429);
+
+        assertThat(recipe.getId()).isEqualTo(716429);
+        assertThat(recipe.getTitle()).isEqualTo("Pasta with Garlic");
+        assertThat(recipe.getServings()).isEqualTo(2);
+        assertThat(recipe.getGlutenFree()).isTrue();
+        // Spoonacular's names: spoonacularScore and pricePerServing.
+        assertThat(recipe.getRating()).isEqualByComparingTo("87.5");
+        assertThat(recipe.getPrice()).isEqualByComparingTo("163.15");
+        assertThat(recipe.getCalories()).isEqualByComparingTo("584.46");
+        assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("227.5");
+    }
+
+    @Test
+    void recipeDetailsAnswersNotFoundForAnIdSpoonacularDoesNotKnow() {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/999999999/information")))
+                .andRespond(withResourceNotFound().contentType(APPLICATION_JSON).body("""
+                        {"status": "failure", "code": 404, "message": "A recipe with the id 999999999 does not exist."}
+                        """));
+
+        assertThatThrownBy(() -> client.recipeDetails(999999999))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", "There is no recipe with the id 999999999")
+                .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void randomJokeSendsTheKeyAndAnswersTheJokeText() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andRespond(withSuccess("""
+                        {"text": "Any salad can be a Caesar salad if you stab it enough."}
+                        """, APPLICATION_JSON));
+
+        assertThat(client.randomJoke()).contains("Any salad can be a Caesar salad if you stab it enough.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"text\": null}"})
+    void randomJokeIsEmptyWhenTheAnswerHasNoText(String answer) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random")).andRespond(withSuccess(answer, APPLICATION_JSON));
+
+        assertThat(client.randomJoke()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("spoonacularFailuresProvider")
+    void randomJokeAnswersSpoonacularsFailureWithAStatusOfOurs(ResponseCreator failure, HttpStatus status, String reason) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random")).andRespond(failure);
+
+        assertThatThrownBy(() -> client.randomJoke())
+                .isInstanceOf(ResponseStatusException.class)
+                .hasFieldOrPropertyWithValue("reason", reason)
+                .hasFieldOrPropertyWithValue("status", status);
+    }
+
+    @Test
+    void randomTriviaSendsTheKeyAndAnswersTheTriviaText() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("x-api-key", "MOCK-API-KEY"))
+                .andRespond(withSuccess("""
+                        {"text": "Honey never spoils."}
+                        """, APPLICATION_JSON));
+
+        assertThat(client.randomTrivia()).contains("Honey never spoils.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"text\": null}"})
+    void randomTriviaIsEmptyWhenTheAnswerHasNoText(String answer) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withSuccess(answer, APPLICATION_JSON));
+
+        assertThat(client.randomTrivia()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void theClientIsNotCreatedWithoutAKey(String apiKey) {
+        assertThatThrownBy(() -> new SpoonacularClient(RestClient.builder(), apiKey, SpringJsonMapper.get()))
+                .isInstanceOf(MissingSpoonacularKeyException.class)
+                .hasMessage("SPOONACULAR_API_KEY is not set: the api needs a Spoonacular key");
+    }
+}
