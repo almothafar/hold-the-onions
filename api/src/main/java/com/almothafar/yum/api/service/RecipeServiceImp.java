@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static java.util.Objects.isNull;
@@ -81,11 +82,12 @@ public class RecipeServiceImp implements RecipeService {
             return;
         }
 
-        final Set<String> excludedNames = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
+        // Lowercased in Locale.ROOT: the server's own locale could be Turkish, which turns I into a dotless ı and misses the match.
+        final Set<String> excludedNames = excludeIngredients.stream().map(name -> name.toLowerCase(Locale.ROOT)).collect(toSet());
 
         // An ingredient without a name can't match an excluded one, so it stays.
         final List<IngredientDTO> filteredIngredients = nutrition.getIngredients().stream()
-                .filter(ingredient -> isNull(ingredient.getName()) || !excludedNames.contains(ingredient.getName().toLowerCase()))
+                .filter(ingredient -> isNull(ingredient.getName()) || !excludedNames.contains(ingredient.getName().toLowerCase(Locale.ROOT)))
                 .toList();
         nutrition.setIngredients(filteredIngredients);
     }

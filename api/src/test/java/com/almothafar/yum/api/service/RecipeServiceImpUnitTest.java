@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -92,6 +93,14 @@ class RecipeServiceImpUnitTest {
                 // recipe, description
                 Arguments.of(withoutNutrition, "Recipe without nutrition data"),
                 Arguments.of(withoutIngredients, "Nutrition data without ingredients")
+        );
+    }
+
+    private static Stream<Arguments> recipeDetailsExcludedIngredientsInATurkishLocaleProvider() {
+        return Stream.of(
+                // excluded ingredient, cinnamon's name as Spoonacular sends it, description
+                Arguments.of("CINNAMON", "cinnamon", "An excluded ingredient in capitals"),
+                Arguments.of("cinnamon", "CINNAMON", "An ingredient's name in capitals")
         );
     }
 
@@ -239,5 +248,26 @@ class RecipeServiceImpUnitTest {
                 .as("An ingredient without a name can't match an excluded one, so it stays")
                 .extracting(IngredientDTO::getName)
                 .containsExactly(null, "cinnamon");
+    }
+
+    // In a Turkish locale, toLowerCase() turns I into a dotless ı, so a match that follows the server's locale misses cinnamon.
+    @ParameterizedTest
+    @MethodSource("recipeDetailsExcludedIngredientsInATurkishLocaleProvider")
+    void recipeDetailsMatchesTheExcludedIngredientsWhateverTheServersLocale(String excludedIngredient, String cinnamonName, String description) {
+        final RecipeDetailsDTO recipe = getSingleSample(1, "First Recipe");
+        recipe.getNutrition().getIngredients().get(2).setName(cinnamonName);
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                .andRespond(withSuccess(spoonacularRecipe(recipe), APPLICATION_JSON));
+
+        final Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertThat(recipeService.recipeDetails(1, Set.of(excludedIngredient)).getNutrition().getIngredients())
+                    .as(description)
+                    .extracting(IngredientDTO::getName)
+                    .containsExactly("flour", "salt");
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 }
