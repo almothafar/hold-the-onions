@@ -51,7 +51,7 @@ flowchart LR
 
 ## Run it
 
-You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it.
+You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it. To save it, the api asks for at most 10 jokes and 10 pieces of trivia a day, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets the numbers.
 
 ### With Docker
 
