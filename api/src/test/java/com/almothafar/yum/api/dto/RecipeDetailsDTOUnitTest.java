@@ -20,7 +20,7 @@ class RecipeDetailsDTOUnitTest {
     }
 
     @Test
-    void caloriesMatchTheCaloriesNutrientWithoutCase() {
+    void caloriesAndCalculatedCaloriesMatchTheCaloriesNutrientWithoutCase() {
         final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe");
         recipeDetailsDTO.getNutrition().getNutrients().getFirst().setName("CALORIES");
         recipeDetailsDTO.getNutrition().getIngredients().getFirst().getNutrients().getFirst().setName("calories");
@@ -58,7 +58,7 @@ class RecipeDetailsDTOUnitTest {
     }
 
     @Test
-    void bothAreUnknownForARecipeWithoutNutrition() {
+    void caloriesAndCalculatedCaloriesAreUnknownForARecipeWithoutNutrition() {
         final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe").setNutrition(null);
 
         assertThat(recipeDetailsDTO.getCalories()).isNull();

@@ -30,8 +30,9 @@ public class RecipeDetailsDTO extends RecipeDTO {
     private NutritionDTO nutrition;
     private Boolean glutenFree;
 
-    // Calories and calculated calories are worked out from the recipe's own nutrition each time they are read, so they always match its ingredient
-    // list, whatever has removed ingredients from it.
+    // Calories are Spoonacular's own Calories nutrient. Calculated calories are added up from the recipe's ingredients each time they are read, so
+    // they always match its ingredient list, whatever has removed ingredients from it. Both stay getters rather than stored values, which a later
+    // change could leave stale or forget to fill.
     public BigDecimal getCalories() {
         if (isNull(nutrition) || isNull(nutrition.getNutrients())) {
             return null;

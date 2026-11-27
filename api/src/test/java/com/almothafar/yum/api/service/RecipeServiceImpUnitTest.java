@@ -224,10 +224,8 @@ class RecipeServiceImpUnitTest {
         spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
                 .andRespond(withSuccess(spoonacularRecipe(recipe), APPLICATION_JSON));
 
-        // Nothing to exclude, so the recipe comes back as it was: calculated calories stay unknown rather than becoming 0.
-        assertThat(recipeService.recipeDetails(1, Set.of("flour")).getCalculatedCalories())
-                .as(description)
-                .isNull();
+        // Nothing to exclude, so calculated calories stay unknown rather than becoming 0.
+        assertThat(recipeService.recipeDetails(1, Set.of("flour")).getCalculatedCalories()).as(description).isNull();
     }
 
     @Test

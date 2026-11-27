@@ -53,7 +53,7 @@ public class RecipeServiceImp implements RecipeService {
 
         // Calculated calories follow: the recipe works them out from the ingredients left.
         if (!excludeIngredients.isEmpty()) {
-            excludeIngredients(recipeDetails, excludeIngredients);
+            removeExcludedIngredients(recipeDetails, excludeIngredients);
         }
 
         return recipeDetails;
@@ -71,7 +71,7 @@ public class RecipeServiceImp implements RecipeService {
 
     }
 
-    private static void excludeIngredients(RecipeDetailsDTO recipeDetails, Set<String> excludeIngredients) {
+    private static void removeExcludedIngredients(RecipeDetailsDTO recipeDetails, Set<String> excludeIngredients) {
         log.info("Excluding ingredients {} from: {}:{}", excludeIngredients, recipeDetails.getId(), recipeDetails.getTitle());
 
         final NutritionDTO nutrition = recipeDetails.getNutrition();
@@ -81,11 +81,11 @@ public class RecipeServiceImp implements RecipeService {
             return;
         }
 
-        final Set<String> normalizedExcludeList = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
+        final Set<String> excludedNames = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
 
         // An ingredient without a name can't match an excluded one, so it stays.
         final List<IngredientDTO> filteredIngredients = nutrition.getIngredients().stream()
-                .filter(ingredient -> isNull(ingredient.getName()) || !normalizedExcludeList.contains(ingredient.getName().toLowerCase()))
+                .filter(ingredient -> isNull(ingredient.getName()) || !excludedNames.contains(ingredient.getName().toLowerCase()))
                 .toList();
         nutrition.setIngredients(filteredIngredients);
     }
