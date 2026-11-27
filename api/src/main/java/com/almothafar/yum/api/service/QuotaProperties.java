@@ -9,7 +9,8 @@ import static java.util.Objects.isNull;
 /**
  * How much of Spoonacular's daily quota the api keeps for searches; see {@link QuotaReserve}.
  *
- * @param reserve the points of the day's quota below which the api stops asking for jokes and trivia, at least 0; 0 never stops them
+ * @param reserve the points of the day's quota below which the api stops asking for jokes and trivia, at least 0. With 0 it stops only once an
+ *                answer shows the quota overspent.
  */
 @ConfigurationProperties("api.quota")
 public record QuotaProperties(BigDecimal reserve) {

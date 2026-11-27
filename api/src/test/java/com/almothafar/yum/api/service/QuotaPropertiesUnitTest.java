@@ -22,7 +22,7 @@ class QuotaPropertiesUnitTest {
                 .hasMessage("api.quota.reserve must be at least 0, but is -0.5");
     }
 
-    // A reserve of 0 never stops jokes and trivia.
+    // A reserve of 0 keeps nothing back for searches.
     @Test
     void theReserveMayBeZero() {
         assertThat(new QuotaProperties(BigDecimal.ZERO).reserve()).isZero();
