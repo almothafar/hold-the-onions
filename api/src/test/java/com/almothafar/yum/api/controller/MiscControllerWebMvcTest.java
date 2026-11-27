@@ -1,12 +1,16 @@
 package com.almothafar.yum.api.controller;
 
 import com.almothafar.yum.api.service.MiscService;
+import com.almothafar.yum.api.service.PoolProperties;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -15,8 +19,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.TEXT_PLAIN;
 
-// The trivia and jokes the login page shows, over HTTP with the service replaced.
+// The trivia and jokes the login page shows, over HTTP with the service replaced. The pool's flag comes from application.yaml, which switches it off;
+// the slice doesn't scan for configuration properties, so the test asks for it.
 @WebMvcTest(MiscController.class)
+@EnableConfigurationProperties(PoolProperties.class)
 class MiscControllerWebMvcTest {
 
     @Autowired
@@ -25,7 +31,7 @@ class MiscControllerWebMvcTest {
     @MockitoBean
     private MiscService miscService;
 
-    // Kept for 30 seconds, by the visitor's own browser only.
+    // With the pool switched off, kept for 30 seconds, by the visitor's own browser only.
     @Test
     void retrieveRandomJokeAnswersTheJokeAsTextForThirtySeconds() {
         when(miscService.tellMeRandomJoke()).thenReturn("Any salad can be a Caesar salad if you stab it enough.");
@@ -46,6 +52,32 @@ class MiscControllerWebMvcTest {
                 .hasContentTypeCompatibleWith(TEXT_PLAIN)
                 .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30, private")
                 .hasBodyTextEqualTo("Honey never spoils.");
+    }
+
+    // Past the limit the api answers from the pool without spending a point, so nothing keeps a text and every click asks the api again.
+    @Nested
+    @TestPropertySource(properties = "api.pool.enabled=true")
+    class WithThePoolSwitchedOn {
+
+        @Test
+        void retrieveRandomJokeAnswersAJokeNothingKeeps() {
+            when(miscService.tellMeRandomJoke()).thenReturn("Any salad can be a Caesar salad if you stab it enough.");
+
+            assertThat(mvc.get().uri("/jokes/random"))
+                    .hasStatusOk()
+                    .hasHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .hasBodyTextEqualTo("Any salad can be a Caesar salad if you stab it enough.");
+        }
+
+        @Test
+        void retrieveRandomTriviaAnswersTriviaNothingKeeps() {
+            when(miscService.tellMeRandomTrivia()).thenReturn("Honey never spoils.");
+
+            assertThat(mvc.get().uri("/trivia/random"))
+                    .hasStatusOk()
+                    .hasHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .hasBodyTextEqualTo("Honey never spoils.");
+        }
     }
 
     @Test

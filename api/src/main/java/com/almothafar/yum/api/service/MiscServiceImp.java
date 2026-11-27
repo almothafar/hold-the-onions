@@ -25,15 +25,25 @@ public class MiscServiceImp implements MiscService {
 
     private final SpoonacularClient spoonacular;
     private final List<BlockedPhrase> blockedPhrases;
-    // Spoonacular's terms don't let the api keep what it fetched, so past a limit there is only the fallback to answer.
     private final FetchLimiter jokeFetches;
     private final FetchLimiter triviaFetches;
+    // What the api answers when it has no new text, past a limit for one, instead of the fallback. Switched off, they keep nothing.
+    private final TextPool jokePool;
+    private final TextPool triviaPool;
 
-    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties, TriviaProperties triviaProperties, InstantSource time) {
+    public MiscServiceImp(
+            SpoonacularClient spoonacular,
+            JokeProperties jokeProperties,
+            TriviaProperties triviaProperties,
+            PoolProperties poolProperties,
+            InstantSource time
+    ) {
         this.spoonacular = spoonacular;
         this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
         this.jokeFetches = new FetchLimiter("jokes", jokeProperties.fetchLimit(), time);
         this.triviaFetches = new FetchLimiter("trivia", triviaProperties.fetchLimit(), time);
+        this.jokePool = new TextPool(poolProperties.enabled(), time);
+        this.triviaPool = new TextPool(poolProperties.enabled(), time);
     }
 
     /**
@@ -45,20 +55,22 @@ public class MiscServiceImp implements MiscService {
             // Nothing past the limit, or when Spoonacular's answer has no text.
             final Optional<String> answer = jokeFetches.fetch(spoonacular::randomJoke);
             if (answer.isEmpty()) {
-                return FALLBACK_JOKE;
+                return jokePool.pick().orElse(FALLBACK_JOKE);
             }
 
             final String joke = answer.get();
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
+                // Only a joke the api passes on joins the pool.
+                jokePool.keep(joke);
                 return joke;
             }
 
             log.info("Skipped a joke about religion, try {} of {}: it says \"{}\"", tryNo, JOKE_TRIES, blockedPhrase.get().phrase());
         }
 
-        log.info("All {} jokes were about religion; answering the fallback joke", JOKE_TRIES);
-        return FALLBACK_JOKE;
+        log.info("All {} jokes were about religion", JOKE_TRIES);
+        return jokePool.pick().orElse(FALLBACK_JOKE);
     }
 
     /**
@@ -66,7 +78,11 @@ public class MiscServiceImp implements MiscService {
      */
     @Override
     public String tellMeRandomTrivia() {
-        return triviaFetches.fetch(spoonacular::randomTrivia).orElse(FALLBACK_TRIVIA);
+        // Nothing past the limit, or when Spoonacular's answer has no text.
+        final Optional<String> trivia = triviaFetches.fetch(spoonacular::randomTrivia);
+        trivia.ifPresent(triviaPool::keep);
+
+        return trivia.or(triviaPool::pick).orElse(FALLBACK_TRIVIA);
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".
