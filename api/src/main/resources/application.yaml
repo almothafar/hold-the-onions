@@ -123,6 +123,11 @@ api:
   # caching only with that, for at most an hour. Issue #148 records the permission.
   pool:
     enabled: false
+  # Below this many points of the day's quota, as Spoonacular's latest answer to any call says, the api stops asking for jokes and trivia, so searches
+  # keep them: a search of 12 recipes costs about 1.7 points. Past the reserve it answers as past a fetch limit. It asks again once a later answer
+  # shows the reserve left, or at midnight UTC, when the quota resets. 0 never stops them.
+  quota:
+    reserve: 20
 
 ---
 # SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.

@@ -22,16 +22,21 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.InstantSource;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import static java.util.Objects.isNull;
@@ -49,6 +54,10 @@ public class SpoonacularClient {
     private static final String KEY_HEADER = "x-api-key";
     // What a call cost in points of the quota. Every answer Spoonacular charged for has it, and its error answers, which cost nothing, don't.
     private static final String QUOTA_REQUEST_HEADER = "X-API-Quota-Request";
+    // The points of the day's quota left after a call, in the same answers. The quota resets at midnight UTC.
+    private static final String QUOTA_LEFT_HEADER = "X-API-Quota-Left";
+    // Points as Spoonacular writes them, such as 133.68; below zero too, in case a call costs more than was left.
+    private static final Pattern POINTS = Pattern.compile("-?\\d+(\\.\\d+)?");
 
     private static final String SEARCH_RECIPES_PATH = "/recipes/complexSearch";
     private static final String RECIPE_INFORMATION_PATH = "/recipes/{id}/information";
@@ -71,8 +80,12 @@ public class SpoonacularClient {
     private final RestClient restClient;
     // Spring Boot's, so the search options become Spoonacular's query with the api's Jackson settings.
     private final JsonMapper mapper;
+    // The time that says which of Spoonacular's days it is.
+    private final InstantSource time;
+    // What the latest charged answer said is left of the quota, and on which day; null before the first one.
+    private volatile QuotaLeft quotaLeft;
 
-    public SpoonacularClient(RestClient.Builder restClientBuilder, @Value("${SPOONACULAR_API_KEY:}") String apiKey, JsonMapper mapper) {
+    public SpoonacularClient(RestClient.Builder restClientBuilder, @Value("${SPOONACULAR_API_KEY:}") String apiKey, JsonMapper mapper, InstantSource time) {
         // Every call to Spoonacular needs the key, so the api doesn't start without one.
         if (isNull(apiKey) || apiKey.isBlank()) {
             throw new MissingSpoonacularKeyException();
@@ -84,9 +97,26 @@ public class SpoonacularClient {
                     headers.set(HttpHeaders.ACCEPT_CHARSET, "UTF-8");
                 })
                 .requestInterceptor(SpoonacularClient::failWhenUnreachable)
+                .requestInterceptor(this::readQuotaLeft)
                 .defaultStatusHandler(HttpStatusCode::isError, SpoonacularClient::failWithOurStatus)
                 .build();
         this.mapper = mapper;
+        this.time = time;
+    }
+
+    /**
+     * What is left of today's quota, as Spoonacular's latest charged answer to any call said. Spoonacular's day ends at midnight UTC, when the quota
+     * resets.
+     *
+     * @return the points left, or nothing before Spoonacular's first charged answer of the day
+     */
+    public Optional<BigDecimal> quotaLeftToday() {
+        final QuotaLeft latest = quotaLeft;
+        if (isNull(latest) || !latest.day().equals(today())) {
+            return Optional.empty();
+        }
+
+        return Optional.of(latest.points());
     }
 
     /**
@@ -251,6 +281,31 @@ public class SpoonacularClient {
             log.warn("Couldn't reach Spoonacular for {}: {}", request.getURI().getPath(), ex.toString());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Couldn't reach Spoonacular", ex);
         }
+    }
+
+    // Keeps what an answer says is left of the quota. An error answer that cost nothing says nothing, and the latest value stays.
+    private ClientHttpResponse readQuotaLeft(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+        final ClientHttpResponse response = execution.execute(request, body);
+        final String points = response.getHeaders().getFirst(QUOTA_LEFT_HEADER);
+
+        if (nonNull(points)) {
+            if (POINTS.matcher(points).matches()) {
+                quotaLeft = new QuotaLeft(new BigDecimal(points), today());
+            } else {
+                log.warn("Spoonacular answered {} with {} \"{}\", which isn't a number of points", request.getURI().getPath(), QUOTA_LEFT_HEADER, points);
+            }
+        }
+
+        return response;
+    }
+
+    // Spoonacular's day, which starts at midnight UTC.
+    private LocalDate today() {
+        return LocalDate.ofInstant(time.instant(), ZoneOffset.UTC);
+    }
+
+    // The points of the quota left on one of Spoonacular's days.
+    private record QuotaLeft(BigDecimal points, LocalDate day) {
     }
 
     /**

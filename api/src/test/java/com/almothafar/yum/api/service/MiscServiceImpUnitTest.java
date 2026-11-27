@@ -3,6 +3,7 @@ package com.almothafar.yum.api.service;
 import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.client.UnchargedSpoonacularFailureException;
 import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.model.SearchParams;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,13 +14,16 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -30,6 +34,7 @@ class MiscServiceImpUnitTest {
 
     private static final String JOKES_URL = "https://api.spoonacular.com/food/jokes/random";
     private static final String TRIVIA_URL = "https://api.spoonacular.com/food/trivia/random";
+    private static final String SEARCH_URL = "https://api.spoonacular.com/recipes/complexSearch?";
     private static final String CLEAN_JOKE = "Any salad can be a Caesar salad if you stab it enough.";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> BLOCKED_PHRASES = List.of("God", "priest", "Judgment Day");
@@ -37,6 +42,8 @@ class MiscServiceImpUnitTest {
     private static final FetchLimit ONE_A_DAY = new FetchLimit(1, Duration.ofDays(1));
     private static final PoolProperties POOL_ON = new PoolProperties(true);
     private static final PoolProperties POOL_OFF = new PoolProperties(false);
+    // As application.yaml has it.
+    private static final QuotaProperties RESERVE_OF_20 = new QuotaProperties(new BigDecimal("20"));
     private static final Instant START = Instant.parse("2026-11-27T10:00:00Z");
 
     // The time the limits count in: it stands still unless a test moves it.
@@ -52,7 +59,7 @@ class MiscServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now);
         miscService = withLimits(TEN_A_DAY, TEN_A_DAY);
     }
 
@@ -348,12 +355,82 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
     }
 
+    // Below the reserve, the next joke and trivia aren't asked for: a request would fail the test.
+    @Test
+    void anAnswerBelowTheReserveStopsTheNextJokeAndTrivia() {
+        expectTriviaWithQuotaLeft("Honey never spoils.", "19.99");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
+    @Test
+    void anAnswerWithTheReserveLeftDoesNotStopTheNextJokeAndTrivia() {
+        expectTriviaWithQuotaLeft("Honey never spoils.", "20");
+        expectJoke(CLEAN_JOKE);
+        expectTrivia("Carrots were once purple.");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Carrots were once purple.");
+    }
+
+    // Searches spend the quota, and the reserve never stops one: the second search goes out below it, and its answer starts the jokes again.
+    @Test
+    void aLaterAnswerWithTheReserveLeftStartsTheJokesAgain() {
+        expectSearchWithQuotaLeft("12.5");
+        expectSearchWithQuotaLeft("40");
+        expectJoke(CLEAN_JOKE);
+
+        client.searchRecipes(new SearchParams("pasta"), 1, 12);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+        client.searchRecipes(new SearchParams("salad"), 1, 12);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    // The quota resets at midnight UTC, and the api asks again without waiting for an answer to say so.
+    @Test
+    void theJokesStartAgainAtMidnightUtc() {
+        expectTriviaWithQuotaLeft("Honey never spoils.", "3.5");
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        now = Instant.parse("2026-11-27T23:59:59Z");
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+        now = Instant.parse("2026-11-28T00:00:00Z");
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    // With one trivia call a day, the call the reserve stopped would have been the one: it wasn't made, so the limit still allows it.
+    @Test
+    void aCallTheReserveStopsDoesNotCountAgainstTheLimit() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY);
+        expectSearchWithQuotaLeft("12.5");
+        expectSearchWithQuotaLeft("40");
+        expectTrivia("Honey never spoils.");
+
+        client.searchRecipes(new SearchParams("pasta"), 1, 12);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+        client.searchRecipes(new SearchParams("salad"), 1, 12);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+    }
+
+    @Test
+    void belowTheReserveTheTriviaComesFromThePool() {
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY, POOL_ON);
+        expectTriviaWithQuotaLeft("Honey never spoils.", "19.99");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", " "})
     void theServiceIsNotCreatedWithABlankBlockedPhrase(String phrase) {
         final JokeProperties jokeProperties = new JokeProperties(List.of("God", phrase), TEN_A_DAY);
 
-        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), POOL_OFF, () -> now))
+        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), POOL_OFF, RESERVE_OF_20, () -> now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
     }
@@ -364,7 +441,7 @@ class MiscServiceImpUnitTest {
     }
 
     private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia, PoolProperties pool) {
-        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), pool, () -> now);
+        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), pool, RESERVE_OF_20, () -> now);
     }
 
     private void expectJoke(String text) {
@@ -373,5 +450,17 @@ class MiscServiceImpUnitTest {
 
     private void expectTrivia(String text) {
         spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
+    }
+
+    // Trivia whose answer says how many points of the day's quota are left.
+    private void expectTriviaWithQuotaLeft(String text, String points) {
+        spoonacular.expect(requestTo(TRIVIA_URL))
+                .andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON).header("X-API-Quota-Left", points));
+    }
+
+    // A search that found nothing, whose answer says how many points of the day's quota are left.
+    private void expectSearchWithQuotaLeft(String points) {
+        spoonacular.expect(requestTo(startsWith(SEARCH_URL)))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON).header("X-API-Quota-Left", points));
     }
 }

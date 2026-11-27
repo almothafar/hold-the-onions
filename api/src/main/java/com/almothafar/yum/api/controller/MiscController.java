@@ -57,9 +57,10 @@ public class MiscController {
 
     @GetMapping(value = "/jokes/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke", description = "Skips a joke about religion and asks Spoonacular for another, up to 3 tries in all. "
-            + "Each try costs a point of Spoonacular's quota, so the api makes only so many in a set period, for all callers (api.jokes.fetch-limit). "
-            + "Without a new joke, past that limit or after 3 jokes about religion, it answers one it fetched in the last hour if the pool is switched on "
-            + "(api.pool.enabled), otherwise a fallback joke.")
+            + "Each try costs a point of Spoonacular's quota, so the api makes only so many in a set period, for all callers (api.jokes.fetch-limit), "
+            + "and none while fewer points of the day's quota are left than a reserve kept for searches (api.quota.reserve). "
+            + "Without a new joke, past that limit or reserve or after 3 jokes about religion, it answers one it fetched in the last hour if the pool "
+            + "is switched on (api.pool.enabled), otherwise a fallback joke.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
     @SpoonacularFailureResponses
@@ -72,7 +73,8 @@ public class MiscController {
     @GetMapping(value = "/trivia/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Random food trivia", description = "What the login page shows first, since Spoonacular's jokes are for adults. "
             + "Costs a point of Spoonacular's quota, so the api asks only so many times in a set period, for all callers (api.trivia.fetch-limit), "
-            + "and past that answers without asking: trivia it fetched in the last hour if the pool is switched on (api.pool.enabled), "
+            + "and not at all while fewer points of the day's quota are left than a reserve kept for searches (api.quota.reserve). "
+            + "Past either, it answers without asking: trivia it fetched in the last hour if the pool is switched on (api.pool.enabled), "
             + "otherwise a fallback text.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
