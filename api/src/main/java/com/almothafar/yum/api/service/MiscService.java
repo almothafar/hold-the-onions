@@ -4,8 +4,8 @@ public interface MiscService {
     /**
      * Just for fun :)
      * <p>
-     * A joke about religion is skipped and another one asked for, up to 3 tries; see {@link JokeProperties}. Every try counts against the joke's
-     * {@link FetchLimit}.
+     * A joke about religion is skipped and another one asked for, up to 3 tries; see {@link JokeProperties}. Every try counts against the jokes'
+     * {@link FetchLimit}, unless Spoonacular answers it with an error it charges nothing for.
      *
      * @return Random joke, or a fallback joke when Spoonacular's answer has no text, every try was about religion or the limit is reached
      */

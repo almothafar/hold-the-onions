@@ -83,5 +83,5 @@ A random food joke from Spoonacular (`GET /api/jokes/random`), which Spoonacular
 A random food fact from Spoonacular (`GET /api/trivia/random`), what the login page shows first on every visit. Not behind the bearer-token route, and not filtered: it states facts. Asked for under a fetch limit of its own.
 
 **Fetch limit**:
-How often the api asks Spoonacular for jokes, or for trivia, for all callers together: at most a number of calls in any period of a set length (`api.jokes.fetch-limit`, `api.trivia.fetch-limit`). Past it, the api answers the fallback text without asking. Nothing Spoonacular returned is kept to answer instead: its terms allow caching only with its written permission.
+How often the api asks Spoonacular for jokes, or for trivia, for all callers together: at most a number of calls in any period of a set length (`api.jokes.fetch-limit`, `api.trivia.fetch-limit`). Past it, the api answers the fallback text without asking. A call Spoonacular answers with an error doesn't count, since it charges nothing for one; a call that gets no answer, such as a timeout, does. Nothing Spoonacular returned is kept to answer instead: its terms allow caching only with its written permission.
 _Avoid_: rate limit (a limit per client, which #24 plans at the gateway), quota (Spoonacular's points per key and day).

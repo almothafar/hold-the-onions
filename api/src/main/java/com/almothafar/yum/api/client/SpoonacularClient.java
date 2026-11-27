@@ -47,6 +47,8 @@ import static java.util.stream.Collectors.joining;
 public class SpoonacularClient {
     private static final String BASE_URL = "https://api.spoonacular.com";
     private static final String KEY_HEADER = "x-api-key";
+    // What a call cost in points of the quota. Every answer Spoonacular charged for has it, and its error answers, which cost nothing, don't.
+    private static final String QUOTA_REQUEST_HEADER = "X-API-Quota-Request";
 
     private static final String SEARCH_RECIPES_PATH = "/recipes/complexSearch";
     private static final String RECIPE_INFORMATION_PATH = "/recipes/{id}/information";
@@ -222,13 +224,19 @@ public class SpoonacularClient {
         final int status = response.getStatusCode().value();
         final String answer = new String(response.getBody().readNBytes(LOGGED_ERROR_BYTES), StandardCharsets.UTF_8);
         log.warn("Spoonacular answered {} to {}: {}", status, request.getURI().getPath(), answer);
+        final boolean charged = response.getHeaders().containsHeader(QUOTA_REQUEST_HEADER);
 
         throw switch (status) {
-            case 401 -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Spoonacular rejected the api's key");
-            case 402 -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Spoonacular's daily quota is used up; it resets at midnight UTC");
-            case 429 -> new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Spoonacular is getting more requests than it allows; try again in a minute");
-            default -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Spoonacular answered " + status);
+            case 401 -> failure(charged, HttpStatus.BAD_GATEWAY, "Spoonacular rejected the api's key");
+            case 402 -> failure(charged, HttpStatus.SERVICE_UNAVAILABLE, "Spoonacular's daily quota is used up; it resets at midnight UTC");
+            case 429 -> failure(charged, HttpStatus.TOO_MANY_REQUESTS, "Spoonacular is getting more requests than it allows; try again in a minute");
+            default -> failure(charged, HttpStatus.BAD_GATEWAY, "Spoonacular answered " + status);
         };
+    }
+
+    // A failure Spoonacular charged nothing for says so, so that it doesn't count against a fetch limit.
+    private static ResponseStatusException failure(boolean charged, HttpStatus status, String reason) {
+        return charged ? new ResponseStatusException(status, reason) : new UnchargedSpoonacularFailureException(status, reason);
     }
 
     // A call that gets no answer, because Spoonacular is slow or out of reach. The JDK client reports a timeout as HttpTimeoutException, other clients

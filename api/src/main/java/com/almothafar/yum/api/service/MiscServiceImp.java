@@ -42,11 +42,13 @@ public class MiscServiceImp implements MiscService {
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
-            if (!jokeFetches.tryAcquire()) {
+            // Nothing past the limit, or when Spoonacular's answer has no text.
+            final Optional<String> answer = jokeFetches.fetch(spoonacular::randomJoke);
+            if (answer.isEmpty()) {
                 return FALLBACK_JOKE;
             }
 
-            final String joke = spoonacular.randomJoke().orElse(FALLBACK_JOKE);
+            final String joke = answer.get();
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
                 return joke;
@@ -64,11 +66,7 @@ public class MiscServiceImp implements MiscService {
      */
     @Override
     public String tellMeRandomTrivia() {
-        if (!triviaFetches.tryAcquire()) {
-            return FALLBACK_TRIVIA;
-        }
-
-        return spoonacular.randomTrivia().orElse(FALLBACK_TRIVIA);
+        return triviaFetches.fetch(spoonacular::randomTrivia).orElse(FALLBACK_TRIVIA);
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".

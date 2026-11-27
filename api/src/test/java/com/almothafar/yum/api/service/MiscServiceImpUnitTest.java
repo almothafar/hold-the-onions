@@ -1,6 +1,7 @@
 package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.client.SpoonacularClient;
+import com.almothafar.yum.api.client.UnchargedSpoonacularFailureException;
 import com.almothafar.yum.api.common.SpringJsonMapper;
 
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 // Spoonacular is replaced on the client's RestClient, as in RecipeServiceImpUnitTest. SpoonacularClientUnitTest checks the URLs and Spoonacular's failures.
@@ -139,6 +141,17 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("Why did the cookie go to the doctor? It felt crummy.");
     }
 
+    // Spoonacular charged nothing for the failed try, so the next request may still ask.
+    @Test
+    void tellMeRandomJokeDoesNotCountATrySpoonacularChargesNothingFor() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY);
+        spoonacular.expect(requestTo(JOKES_URL)).andRespond(withServerError());
+        expectJoke(CLEAN_JOKE);
+
+        assertThatThrownBy(() -> miscService.tellMeRandomJoke()).isInstanceOf(UnchargedSpoonacularFailureException.class);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
     // Whole words in any case, also with a trailing s or 's, and the words of a phrase apart by any white space.
     @ParameterizedTest
     @ValueSource(strings = {"THANK GOD for soup", "thank god for soup", "Two priests walk into a bar", "The priest's soup", "God's own kitchen",
@@ -197,6 +210,17 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
         now = START.plus(Duration.ofDays(1));
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Carrots were once purple.");
+    }
+
+    // Spoonacular charged nothing for the failed call, so the next request may still ask.
+    @Test
+    void tellMeRandomTriviaDoesNotCountACallSpoonacularChargesNothingFor() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY);
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withServerError());
+        expectTrivia("Honey never spoils.");
+
+        assertThatThrownBy(() -> miscService.tellMeRandomTrivia()).isInstanceOf(UnchargedSpoonacularFailureException.class);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
     }
 
     // Trivia states facts, so the phrases that skip a joke don't skip it.

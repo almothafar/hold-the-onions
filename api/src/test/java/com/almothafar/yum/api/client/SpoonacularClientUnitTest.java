@@ -8,6 +8,7 @@ import com.almothafar.yum.api.model.SearchParams;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -92,6 +93,16 @@ class SpoonacularClientUnitTest {
                         "Spoonacular didn't answer in time"),
                 Arguments.of(named("a refused connection", withException(new ConnectException("Connection refused"))), HttpStatus.BAD_GATEWAY,
                         "Couldn't reach Spoonacular")
+        );
+    }
+
+    // Spoonacular's error answers don't say what they cost, in X-API-Quota-Request: they cost nothing.
+    private static Stream<Named<ResponseCreator>> unchargedFailuresProvider() {
+        return Stream.of(
+                named("401 Unauthorized", withUnauthorizedRequest()),
+                named("402 Payment Required", withStatus(HttpStatus.PAYMENT_REQUIRED)),
+                named("429 Too Many Requests", withTooManyRequests()),
+                named("500 Internal Server Error", withServerError())
         );
     }
 
@@ -295,6 +306,36 @@ class SpoonacularClientUnitTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasFieldOrPropertyWithValue("reason", reason)
                 .hasFieldOrPropertyWithValue("status", status);
+    }
+
+    @ParameterizedTest
+    @MethodSource("unchargedFailuresProvider")
+    void randomTriviaAnswersAnErrorWithoutAQuotaHeaderAsUncharged(ResponseCreator failure) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(failure);
+
+        assertThatThrownBy(() -> client.randomTrivia()).isInstanceOf(UnchargedSpoonacularFailureException.class);
+    }
+
+    // An error answer that says what it cost was charged for.
+    @Test
+    void randomTriviaAnswersAnErrorWithAQuotaHeaderAsCharged() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withServerError().header("X-API-Quota-Request", "1.0"));
+
+        assertThatThrownBy(() -> client.randomTrivia())
+                .isInstanceOf(ResponseStatusException.class)
+                .isNotInstanceOf(UnchargedSpoonacularFailureException.class)
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_GATEWAY);
+    }
+
+    // Without an answer there is no telling what Spoonacular charged.
+    @Test
+    void randomTriviaAnswersATimeoutAsCharged() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                .andRespond(withException(new HttpTimeoutException("request timed out")));
+
+        assertThatThrownBy(() -> client.randomTrivia())
+                .isInstanceOf(ResponseStatusException.class)
+                .isNotInstanceOf(UnchargedSpoonacularFailureException.class);
     }
 
     @Test
