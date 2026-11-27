@@ -14,7 +14,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
 
@@ -28,12 +27,16 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class MiscServiceImpUnitTest {
 
     private static final String JOKES_URL = "https://api.spoonacular.com/food/jokes/random";
+    private static final String TRIVIA_URL = "https://api.spoonacular.com/food/trivia/random";
     private static final String CLEAN_JOKE = "Any salad can be a Caesar salad if you stab it enough.";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> BLOCKED_PHRASES = List.of("God", "priest", "Judgment Day");
     private static final FetchLimit TEN_A_DAY = new FetchLimit(10, Duration.ofDays(1));
-    // FetchLimiterUnitTest moves the time; here it stands still, inside every limit's period.
-    private static final InstantSource TIME = InstantSource.fixed(Instant.parse("2026-11-27T10:00:00Z"));
+    private static final FetchLimit ONE_A_DAY = new FetchLimit(1, Duration.ofDays(1));
+    private static final Instant START = Instant.parse("2026-11-27T10:00:00Z");
+
+    // The time the limits count in: it stands still unless a test moves it.
+    private Instant now = START;
 
     private MockRestServiceServer spoonacular;
 
@@ -122,6 +125,20 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
     }
 
+    // A minute short of the period the first try still counts; once it has passed, the api asks Spoonacular again.
+    @Test
+    void tellMeRandomJokeAsksSpoonacularAgainOnceThePeriodHasPassed() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY);
+        expectJoke(CLEAN_JOKE);
+        expectJoke("Why did the cookie go to the doctor? It felt crummy.");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        now = START.plus(Duration.ofDays(1)).minus(Duration.ofMinutes(1));
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+        now = START.plus(Duration.ofDays(1));
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("Why did the cookie go to the doctor? It felt crummy.");
+    }
+
     // Whole words in any case, also with a trailing s or 's, and the words of a phrase apart by any white space.
     @ParameterizedTest
     @ValueSource(strings = {"THANK GOD for soup", "thank god for soup", "Two priests walk into a bar", "The priest's soup", "God's own kitchen",
@@ -161,23 +178,31 @@ class MiscServiceImpUnitTest {
 
     @Test
     void tellMeRandomTriviaAnswersTheFallbackWithoutAskingPastTheLimit() {
-        miscService = withLimits(TEN_A_DAY, new FetchLimit(1, Duration.ofDays(1)));
-        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
-                .andRespond(withSuccess("""
-                        {"text": "Honey never spoils."}
-                        """, APPLICATION_JSON));
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY);
+        expectTrivia("Honey never spoils.");
 
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
     }
 
+    // A minute short of the period the first call still counts; once it has passed, the api asks Spoonacular again.
+    @Test
+    void tellMeRandomTriviaAsksSpoonacularAgainOnceThePeriodHasPassed() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY);
+        expectTrivia("Honey never spoils.");
+        expectTrivia("Carrots were once purple.");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        now = START.plus(Duration.ofDays(1)).minus(Duration.ofMinutes(1));
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+        now = START.plus(Duration.ofDays(1));
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Carrots were once purple.");
+    }
+
     // Trivia states facts, so the phrases that skip a joke don't skip it.
     @Test
     void tellMeRandomTriviaPassesOnTriviaWithABlockedPhrase() {
-        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
-                .andRespond(withSuccess("""
-                        {"text": "Monks and priests brewed much of medieval Europe's beer."}
-                        """, APPLICATION_JSON));
+        expectTrivia("Monks and priests brewed much of medieval Europe's beer.");
 
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Monks and priests brewed much of medieval Europe's beer.");
     }
@@ -187,16 +212,20 @@ class MiscServiceImpUnitTest {
     void theServiceIsNotCreatedWithABlankBlockedPhrase(String phrase) {
         final JokeProperties jokeProperties = new JokeProperties(List.of("God", phrase), TEN_A_DAY);
 
-        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), TIME))
+        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), () -> now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
     }
 
     private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia) {
-        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), TIME);
+        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), () -> now);
     }
 
     private void expectJoke(String text) {
         spoonacular.expect(requestTo(JOKES_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
+    }
+
+    private void expectTrivia(String text) {
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
     }
 }

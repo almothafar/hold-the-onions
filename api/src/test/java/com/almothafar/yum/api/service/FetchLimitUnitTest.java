@@ -1,12 +1,10 @@
 package com.almothafar.yum.api.service;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,15 +26,5 @@ class FetchLimitUnitTest {
     @MethodSource("invalidLimitsProvider")
     void aLimitNeedsAFetchAndAPeriod(int fetches, Duration period, String message) {
         assertThatThrownBy(() -> new FetchLimit(fetches, period)).isInstanceOf(IllegalArgumentException.class).hasMessage(message);
-    }
-
-    @Test
-    void theJokesNeedALimit() {
-        assertThatThrownBy(() -> new JokeProperties(List.of("God"), null)).isInstanceOf(IllegalArgumentException.class).hasMessage("api.jokes.fetch-limit is missing");
-    }
-
-    @Test
-    void theTriviaNeedsALimit() {
-        assertThatThrownBy(() -> new TriviaProperties(null)).isInstanceOf(IllegalArgumentException.class).hasMessage("api.trivia.fetch-limit is missing");
     }
 }

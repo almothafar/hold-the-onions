@@ -13,7 +13,7 @@ import java.util.Deque;
  */
 @Slf4j
 final class FetchLimiter {
-    private final String texts;
+    private final String kind;
     private final FetchLimit limit;
     private final InstantSource time;
     // When each call that still counts was made, the oldest first.
@@ -22,12 +22,12 @@ final class FetchLimiter {
     private boolean refusing;
 
     /**
-     * @param texts what the calls fetch, as the log names it: jokes, trivia
+     * @param kind  what the calls fetch, as the log names it: jokes, trivia
      * @param limit the most calls in any one period
      * @param time  the time the periods are counted in
      */
-    FetchLimiter(String texts, FetchLimit limit, InstantSource time) {
-        this.texts = texts;
+    FetchLimiter(String kind, FetchLimit limit, InstantSource time) {
+        this.kind = kind;
         this.limit = limit;
         this.time = time;
     }
@@ -37,7 +37,7 @@ final class FetchLimiter {
      */
     synchronized boolean tryAcquire() {
         final Instant now = time.instant();
-        while (!calls.isEmpty() && !calls.peekFirst().plus(limit.period()).isAfter(now)) {
+        while (!calls.isEmpty() && !oldestCallStopsCounting().isAfter(now)) {
             calls.removeFirst();
         }
 
@@ -48,10 +48,20 @@ final class FetchLimiter {
         }
 
         if (!refusing) {
-            log.info("Asked Spoonacular for {} {} times in {}, its limit; the next call can go at {}", texts, limit.fetches(), limit.period(),
-                    calls.peekFirst().plus(limit.period()));
+            log.info(
+                    "Asked Spoonacular for {} {} times in {}, its limit; the next call can go at {}",
+                    kind,
+                    limit.fetches(),
+                    limit.period(),
+                    oldestCallStopsCounting()
+            );
             refusing = true;
         }
         return false;
+    }
+
+    // When the oldest call that still counts stops counting, which frees a place for the next one.
+    private Instant oldestCallStopsCounting() {
+        return calls.peekFirst().plus(limit.period());
     }
 }

@@ -51,7 +51,7 @@ public class MiscController {
 
     @GetMapping(value = "/jokes/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke", description = "Skips a joke about religion and asks Spoonacular for another, up to 3 tries in all, "
-            + "then answers a fallback joke. Each try costs a point of Spoonacular's quota, so the api makes only so many in a day, "
+            + "then answers a fallback joke. Each try costs a point of Spoonacular's quota, so the api makes only so many in a set period, "
             + "for all callers (api.jokes.fetch-limit), and past that answers the fallback joke without asking.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
@@ -59,15 +59,12 @@ public class MiscController {
     public ResponseEntity<String> retrieveRandomJoke() {
         final String joke = miscService.tellMeRandomJoke();
 
-        return ResponseEntity
-                .ok()
-                .cacheControl(BROWSER_ONLY_FOR_30_SECONDS)
-                .body(joke);
+        return ResponseEntity.ok().cacheControl(BROWSER_ONLY_FOR_30_SECONDS).body(joke);
     }
 
     @GetMapping(value = "/trivia/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Random food trivia", description = "What the login page shows first, since Spoonacular's jokes are for adults. "
-            + "Costs a point of Spoonacular's quota, so the api asks only so many times in a day, for all callers (api.trivia.fetch-limit), "
+            + "Costs a point of Spoonacular's quota, so the api asks only so many times in a set period, for all callers (api.trivia.fetch-limit), "
             + "and past that answers a fallback text without asking.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
@@ -75,9 +72,6 @@ public class MiscController {
     public ResponseEntity<String> retrieveRandomTrivia() {
         final String trivia = miscService.tellMeRandomTrivia();
 
-        return ResponseEntity
-                .ok()
-                .cacheControl(BROWSER_ONLY_FOR_30_SECONDS)
-                .body(trivia);
+        return ResponseEntity.ok().cacheControl(BROWSER_ONLY_FOR_30_SECONDS).body(trivia);
     }
 }

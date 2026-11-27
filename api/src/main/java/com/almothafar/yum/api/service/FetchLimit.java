@@ -21,4 +21,16 @@ public record FetchLimit(int fetches, Duration period) {
             throw new IllegalArgumentException("period must be longer than zero, but is " + period);
         }
     }
+
+    /**
+     * Stops the api at startup when application.yaml has no fetch limit at {@code key}.
+     *
+     * @param limit what Spring Boot bound at {@code key}
+     * @param key   where the limit belongs in application.yaml, such as {@code api.jokes.fetch-limit}
+     */
+    static void requirePresent(FetchLimit limit, String key) {
+        if (isNull(limit)) {
+            throw new IllegalArgumentException(key + " is missing");
+        }
+    }
 }

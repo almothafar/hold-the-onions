@@ -18,8 +18,6 @@ public record JokeProperties(List<String> blockedPhrases, FetchLimit fetchLimit)
 
     public JokeProperties {
         blockedPhrases = isNull(blockedPhrases) ? List.of() : List.copyOf(blockedPhrases);
-        if (isNull(fetchLimit)) {
-            throw new IllegalArgumentException("api.jokes.fetch-limit is missing");
-        }
+        FetchLimit.requirePresent(fetchLimit, "api.jokes.fetch-limit");
     }
 }
