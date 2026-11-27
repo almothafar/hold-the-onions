@@ -36,6 +36,11 @@ api:
   # is skipped and another one asked for, up to 3 tries, then the fallback joke. Each try costs a point of quota, so a harmless joke skipped by mistake
   # costs a point; a joke about religion let through means a phrase to add here.
   jokes:
+    # How often the api asks Spoonacular for a joke, for all callers: at most this many tries in any period this long, a skipped joke's try too. Past
+    # the limit, the api answers the fallback joke without asking. Each try costs a point of the key's daily quota, a small one on the free plan.
+    fetch-limit:
+      fetches: 10
+      period: 1d
     blocked-phrases:
       # Names and people
       - God
@@ -106,6 +111,12 @@ api:
       - kosher
       - halal
       - amen
+  # How often the api asks Spoonacular for trivia, which the login page shows on every visit; as for the jokes, past the limit it answers the
+  # fallback text. Each one costs a point of the key's daily quota.
+  trivia:
+    fetch-limit:
+      fetches: 10
+      period: 1d
 
 ---
 # SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.

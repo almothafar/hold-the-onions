@@ -77,7 +77,11 @@ The UI's login page. It checks nothing on a server: any username and password of
 _Avoid_: authentication, sign-in (until there is real authentication).
 
 **Joke**:
-A random food joke from Spoonacular (`GET /api/jokes/random`), which Spoonacular marks as for adults. The login page shows one in place of the trivia only when you ask for one, and goes back to the same trivia without another call. Not behind the bearer-token route. A joke about religion is skipped: the api recognises it by the phrases in `api.jokes.blocked-phrases` and asks for another, up to three tries, then answers a fallback joke.
+A random food joke from Spoonacular (`GET /api/jokes/random`), which Spoonacular marks as for adults. The login page shows one in place of the trivia only when you ask for one, and goes back to the same trivia without another call. Not behind the bearer-token route. A joke about religion is skipped: the api recognises it by the phrases in `api.jokes.blocked-phrases` and asks for another, up to three tries, then answers a fallback joke. Every try counts against the jokes' fetch limit.
 
 **Trivia**:
-A random food fact from Spoonacular (`GET /api/trivia/random`), what the login page shows first on every visit. Not behind the bearer-token route, and not filtered: it states facts.
+A random food fact from Spoonacular (`GET /api/trivia/random`), what the login page shows first on every visit. Not behind the bearer-token route, and not filtered: it states facts. Asked for under a fetch limit of its own.
+
+**Fetch limit**:
+How often the api asks Spoonacular for jokes, or for trivia, for all callers together: at most a number of calls in any period of a set length (`api.jokes.fetch-limit`, `api.trivia.fetch-limit`). Past it, the api answers the fallback text without asking. A call Spoonacular answers with an error doesn't count, since it charges nothing for one; a call that gets no answer, such as a timeout, does. Nothing Spoonacular returned is kept to answer instead: its terms allow caching only with its written permission.
+_Avoid_: rate limit (a limit per client, which #24 plans at the gateway), quota (Spoonacular's points per key and day).

@@ -27,6 +27,9 @@ import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 @ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class MiscController {
+    // A second click within 30 seconds doesn't spend a point of quota. Only the visitor's own browser keeps the text: Spoonacular's terms don't let the api
+    // keep what it fetched without Spoonacular's written permission, nor a shared cache on its behalf.
+    private static final CacheControl BROWSER_ONLY_FOR_30_SECONDS = CacheControl.maxAge(30, TimeUnit.SECONDS).cachePrivate();
 
     private final MiscService miscService;
 
@@ -48,31 +51,27 @@ public class MiscController {
 
     @GetMapping(value = "/jokes/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Just random daily joke", description = "Skips a joke about religion and asks Spoonacular for another, up to 3 tries in all, "
-            + "then answers a fallback joke. Each try costs a point of Spoonacular's quota.")
+            + "then answers a fallback joke. Each try costs a point of Spoonacular's quota, so the api makes only so many in a set period, "
+            + "for all callers (api.jokes.fetch-limit), and past that answers the fallback joke without asking.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
     @SpoonacularFailureResponses
     public ResponseEntity<String> retrieveRandomJoke() {
         final String joke = miscService.tellMeRandomJoke();
 
-        return ResponseEntity
-                .ok()
-                .cacheControl(CacheControl.maxAge(30, TimeUnit.SECONDS))
-                .body(joke);
+        return ResponseEntity.ok().cacheControl(BROWSER_ONLY_FOR_30_SECONDS).body(joke);
     }
 
     @GetMapping(value = "/trivia/random", produces = TEXT_PLAIN_VALUE)
     @Operation(summary = "Random food trivia", description = "What the login page shows first, since Spoonacular's jokes are for adults. "
-            + "Costs a point of Spoonacular's quota.")
+            + "Costs a point of Spoonacular's quota, so the api asks only so many times in a set period, for all callers (api.trivia.fetch-limit), "
+            + "and past that answers a fallback text without asking.")
     // Declared, because the class declares a response and springdoc then infers none.
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
     @SpoonacularFailureResponses
     public ResponseEntity<String> retrieveRandomTrivia() {
         final String trivia = miscService.tellMeRandomTrivia();
 
-        return ResponseEntity
-                .ok()
-                .cacheControl(CacheControl.maxAge(30, TimeUnit.SECONDS))
-                .body(trivia);
+        return ResponseEntity.ok().cacheControl(BROWSER_ONLY_FOR_30_SECONDS).body(trivia);
     }
 }

@@ -25,6 +25,7 @@ class MiscControllerWebMvcTest {
     @MockitoBean
     private MiscService miscService;
 
+    // Kept for 30 seconds, by the visitor's own browser only.
     @Test
     void retrieveRandomJokeAnswersTheJokeAsTextForThirtySeconds() {
         when(miscService.tellMeRandomJoke()).thenReturn("Any salad can be a Caesar salad if you stab it enough.");
@@ -32,7 +33,7 @@ class MiscControllerWebMvcTest {
         assertThat(mvc.get().uri("/jokes/random"))
                 .hasStatusOk()
                 .hasContentTypeCompatibleWith(TEXT_PLAIN)
-                .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30")
+                .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30, private")
                 .hasBodyTextEqualTo("Any salad can be a Caesar salad if you stab it enough.");
     }
 
@@ -43,7 +44,7 @@ class MiscControllerWebMvcTest {
         assertThat(mvc.get().uri("/trivia/random"))
                 .hasStatusOk()
                 .hasContentTypeCompatibleWith(TEXT_PLAIN)
-                .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30")
+                .hasHeader(HttpHeaders.CACHE_CONTROL, "max-age=30, private")
                 .hasBodyTextEqualTo("Honey never spoils.");
     }
 

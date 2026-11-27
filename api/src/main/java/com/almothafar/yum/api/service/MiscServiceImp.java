@@ -5,6 +5,7 @@ import com.almothafar.yum.api.client.SpoonacularClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.InstantSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -24,10 +25,15 @@ public class MiscServiceImp implements MiscService {
 
     private final SpoonacularClient spoonacular;
     private final List<BlockedPhrase> blockedPhrases;
+    // Spoonacular's terms don't let the api keep what it fetched, so past a limit there is only the fallback to answer.
+    private final FetchLimiter jokeFetches;
+    private final FetchLimiter triviaFetches;
 
-    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties) {
+    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties, TriviaProperties triviaProperties, InstantSource time) {
         this.spoonacular = spoonacular;
         this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
+        this.jokeFetches = new FetchLimiter("jokes", jokeProperties.fetchLimit(), time);
+        this.triviaFetches = new FetchLimiter("trivia", triviaProperties.fetchLimit(), time);
     }
 
     /**
@@ -36,7 +42,13 @@ public class MiscServiceImp implements MiscService {
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
-            final String joke = spoonacular.randomJoke().orElse(FALLBACK_JOKE);
+            // Nothing past the limit, or when Spoonacular's answer has no text.
+            final Optional<String> answer = jokeFetches.fetch(spoonacular::randomJoke);
+            if (answer.isEmpty()) {
+                return FALLBACK_JOKE;
+            }
+
+            final String joke = answer.get();
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
                 return joke;
@@ -54,7 +66,7 @@ public class MiscServiceImp implements MiscService {
      */
     @Override
     public String tellMeRandomTrivia() {
-        return spoonacular.randomTrivia().orElse(FALLBACK_TRIVIA);
+        return triviaFetches.fetch(spoonacular::randomTrivia).orElse(FALLBACK_TRIVIA);
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".
