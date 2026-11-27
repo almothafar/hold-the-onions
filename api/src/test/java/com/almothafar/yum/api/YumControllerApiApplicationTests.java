@@ -4,6 +4,7 @@ import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
 import com.almothafar.yum.api.service.FetchLimit;
 import com.almothafar.yum.api.service.JokeProperties;
+import com.almothafar.yum.api.service.QuotaProperties;
 import com.almothafar.yum.api.service.TriviaProperties;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ class YumControllerApiApplicationTests {
     @Autowired
     private TriviaProperties triviaProperties;
 
+    @Autowired
+    private QuotaProperties quotaProperties;
+
     @Test
     void contextLoads() {
         assertThat(miscController).isNotNull();
@@ -66,6 +70,12 @@ class YumControllerApiApplicationTests {
     void theApiAsksSpoonacularForTenJokesAndTenTriviaADayAtMost() {
         assertThat(jokeProperties.fetchLimit()).isEqualTo(new FetchLimit(10, Duration.ofDays(1)));
         assertThat(triviaProperties.fetchLimit()).isEqualTo(new FetchLimit(10, Duration.ofDays(1)));
+    }
+
+    // About 11 searches of 12 recipes, at 1.72 points each.
+    @Test
+    void theApiKeepsTwentyPointsOfTheDaysQuotaForSearches() {
+        assertThat(quotaProperties.reserve()).isEqualByComparingTo("20");
     }
 
     // Skipped on a machine with the key in its environment, which CI never has.

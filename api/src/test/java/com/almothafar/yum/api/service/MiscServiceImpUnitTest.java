@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.response.DefaultResponseCreator;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,6 +36,7 @@ class MiscServiceImpUnitTest {
     private static final String JOKES_URL = "https://api.spoonacular.com/food/jokes/random";
     private static final String TRIVIA_URL = "https://api.spoonacular.com/food/trivia/random";
     private static final String SEARCH_URL = "https://api.spoonacular.com/recipes/complexSearch?";
+    private static final String QUOTA_LEFT_HEADER = "X-API-Quota-Left";
     private static final String CLEAN_JOKE = "Any salad can be a Caesar salad if you stab it enough.";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<String> BLOCKED_PHRASES = List.of("God", "priest", "Judgment Day");
@@ -42,7 +44,7 @@ class MiscServiceImpUnitTest {
     private static final FetchLimit ONE_A_DAY = new FetchLimit(1, Duration.ofDays(1));
     private static final PoolProperties POOL_ON = new PoolProperties(true);
     private static final PoolProperties POOL_OFF = new PoolProperties(false);
-    // As application.yaml has it.
+    // As application.yaml has it, which YumControllerApiApplicationTests checks.
     private static final QuotaProperties RESERVE_OF_20 = new QuotaProperties(new BigDecimal("20"));
     private static final Instant START = Instant.parse("2026-11-27T10:00:00Z");
 
@@ -365,6 +367,14 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
     }
 
+    // Each try at a joke costs a point, so the reserve is checked before each: a joke about religion whose answer is below it gets no second try.
+    @Test
+    void anAnswerBelowTheReserveStopsTheNextTryAtAJoke() {
+        expectJokeWithQuotaLeft("Thank God it's Friday, said the fish.", "19.99");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
     @Test
     void anAnswerWithTheReserveLeftDoesNotStopTheNextJokeAndTrivia() {
         expectTriviaWithQuotaLeft("Honey never spoils.", "20");
@@ -445,22 +455,31 @@ class MiscServiceImpUnitTest {
     }
 
     private void expectJoke(String text) {
-        spoonacular.expect(requestTo(JOKES_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
+        spoonacular.expect(requestTo(JOKES_URL)).andRespond(textAnswer(text));
     }
 
     private void expectTrivia(String text) {
-        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON));
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(textAnswer(text));
+    }
+
+    // A joke whose answer says how many points of the day's quota are left.
+    private void expectJokeWithQuotaLeft(String text, String points) {
+        spoonacular.expect(requestTo(JOKES_URL)).andRespond(textAnswer(text).header(QUOTA_LEFT_HEADER, points));
     }
 
     // Trivia whose answer says how many points of the day's quota are left.
     private void expectTriviaWithQuotaLeft(String text, String points) {
-        spoonacular.expect(requestTo(TRIVIA_URL))
-                .andRespond(withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON).header("X-API-Quota-Left", points));
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(textAnswer(text).header(QUOTA_LEFT_HEADER, points));
     }
 
     // A search that found nothing, whose answer says how many points of the day's quota are left.
     private void expectSearchWithQuotaLeft(String points) {
         spoonacular.expect(requestTo(startsWith(SEARCH_URL)))
-                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON).header("X-API-Quota-Left", points));
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON).header(QUOTA_LEFT_HEADER, points));
+    }
+
+    // A joke or trivia as Spoonacular answers it.
+    private static DefaultResponseCreator textAnswer(String text) {
+        return withSuccess(JSON.writeValueAsString(Map.of("text", text)), APPLICATION_JSON);
     }
 }
