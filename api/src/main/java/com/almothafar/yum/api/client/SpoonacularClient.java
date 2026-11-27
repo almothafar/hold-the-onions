@@ -45,7 +45,7 @@ import static java.util.stream.Collectors.joining;
 
 /**
  * The api's calls to Spoonacular, and the only class that knows its paths, its offsets and the parameter names it doesn't share with us. It answers in
- * our terms, and turns Spoonacular's failures into statuses of ours.
+ * our terms, turns Spoonacular's failures into statuses of ours, and keeps what Spoonacular's latest answer said is left of the day's quota.
  */
 @Slf4j
 @Component
@@ -57,7 +57,7 @@ public class SpoonacularClient {
     // The points of the day's quota left after a call, in the same answers. The quota resets at midnight UTC.
     private static final String QUOTA_LEFT_HEADER = "X-API-Quota-Left";
     // Points as Spoonacular writes them, such as 133.68; below zero too, in case a call costs more than was left.
-    private static final Pattern POINTS = Pattern.compile("-?\\d+(\\.\\d+)?");
+    private static final Pattern POINTS_FORMAT = Pattern.compile("-?\\d+(\\.\\d+)?");
 
     private static final String SEARCH_RECIPES_PATH = "/recipes/complexSearch";
     private static final String RECIPE_INFORMATION_PATH = "/recipes/{id}/information";
@@ -283,14 +283,16 @@ public class SpoonacularClient {
         }
     }
 
-    // Keeps what an answer says is left of the quota. An error answer that cost nothing says nothing, and the latest value stays.
+    // Keeps what an answer says is left of the quota, under the day the call went out on: an answer that comes back after midnight UTC may speak for
+    // the day that ended, so the new day starts unknown. An error answer that cost nothing says nothing, and the latest value stays.
     private ClientHttpResponse readQuotaLeft(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+        final LocalDate day = today();
         final ClientHttpResponse response = execution.execute(request, body);
         final String points = response.getHeaders().getFirst(QUOTA_LEFT_HEADER);
 
         if (nonNull(points)) {
-            if (POINTS.matcher(points).matches()) {
-                quotaLeft = new QuotaLeft(new BigDecimal(points), today());
+            if (POINTS_FORMAT.matcher(points).matches()) {
+                quotaLeft = new QuotaLeft(new BigDecimal(points), day);
             } else {
                 log.warn("Spoonacular answered {} with {} \"{}\", which isn't a number of points", request.getURI().getPath(), QUOTA_LEFT_HEADER, points);
             }
