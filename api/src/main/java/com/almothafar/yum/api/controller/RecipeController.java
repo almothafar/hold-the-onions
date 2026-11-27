@@ -1,7 +1,5 @@
 package com.almothafar.yum.api.controller;
 
-import com.almothafar.yum.api.dto.IngredientDTO;
-import com.almothafar.yum.api.dto.NutritionDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -33,13 +31,12 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static java.util.Objects.isNull;
-import static java.util.Objects.nonNull;
+import static java.util.Objects.requireNonNullElse;
 import static java.util.stream.Collectors.toSet;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
@@ -96,13 +93,7 @@ public class RecipeController {
     @ApiResponse(responseCode = "404", description = "Not Found: Spoonacular has no recipe with this id",
             content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     public RecipeDetailsDTO retrieveRecipeDetails(@PathVariable int id, @RequestParam(required = false) Set<String> excludeIngredients) {
-        final RecipeDetailsDTO recipeDetails = recipeService.recipeDetails(id);
-
-        if (nonNull(excludeIngredients) && !excludeIngredients.isEmpty()) {
-            return getFilteredRecipeDetails(recipeDetails, excludeIngredients);
-        }
-
-        return recipeDetails;
+        return recipeService.recipeDetails(id, requireNonNullElse(excludeIngredients, Set.of()));
     }
 
     /**
@@ -142,26 +133,5 @@ public class RecipeController {
             log.error("Can't parse search parameters: {}", options, ex);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Parameter values");
         }
-    }
-
-    private RecipeDetailsDTO getFilteredRecipeDetails(RecipeDetailsDTO recipeDetails, Set<String> excludeIngredients) {
-        log.info("Excluding ingredients {} from: {}:{}", excludeIngredients, recipeDetails.getId(), recipeDetails.getTitle());
-
-        final NutritionDTO nutrition = recipeDetails.getNutrition();
-        // A recipe without nutrition data, or without its ingredient list, has nothing to exclude. Leaving it as it is keeps calculated calories unknown
-        // rather than 0.
-        if (isNull(nutrition) || isNull(nutrition.getIngredients())) {
-            return recipeDetails;
-        }
-
-        final Set<String> normalizedExcludeList = excludeIngredients.stream().map(String::toLowerCase).collect(toSet());
-
-        // An ingredient without a name can't match an excluded one, so it stays.
-        final List<IngredientDTO> filteredIngredients = nutrition.getIngredients().stream().parallel()
-                .filter(ingredient -> isNull(ingredient.getName()) || !normalizedExcludeList.contains(ingredient.getName().toLowerCase()))
-                .toList();
-        nutrition.setIngredients(filteredIngredients);
-
-        return recipeDetails;
     }
 }

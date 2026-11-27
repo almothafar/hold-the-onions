@@ -17,6 +17,9 @@ import static java.util.Objects.nonNull;
 @NoArgsConstructor
 @Accessors(chain = true)
 public class RecipeDetailsDTO extends RecipeDTO {
+    // Spoonacular's name for the nutrient, matched without case.
+    private static final String CALORIES = "Calories";
+
     private Integer servings;
     private Integer readyInMinutes, cookingMinutes, preparationMinutes;
     private BigDecimal healthScore;
@@ -27,13 +30,15 @@ public class RecipeDetailsDTO extends RecipeDTO {
     private NutritionDTO nutrition;
     private Boolean glutenFree;
 
-    // TODO business logic shouldn't happen in DTOs, we can move it later
+    // Calories are Spoonacular's own Calories nutrient. Calculated calories are added up from the recipe's ingredients each time they are read, so
+    // they always match its ingredient list, whatever has removed ingredients from it. Both stay getters rather than stored values, which a later
+    // change could leave stale or forget to fill.
     public BigDecimal getCalories() {
         if (isNull(nutrition) || isNull(nutrition.getNutrients())) {
             return null;
         }
 
-        return sumOfCalories(nutrition.getNutrients().stream().parallel());
+        return sumOfCalories(nutrition.getNutrients().stream());
     }
 
     public BigDecimal getCalculatedCalories() {
@@ -41,7 +46,7 @@ public class RecipeDetailsDTO extends RecipeDTO {
             return null;
         }
 
-        final Stream<NutritionUnitDTO> nutrients = nutrition.getIngredients().stream().parallel()
+        final Stream<NutritionUnitDTO> nutrients = nutrition.getIngredients().stream()
                 .filter(ingredient -> nonNull(ingredient.getNutrients()))
                 .flatMap(ingredient -> ingredient.getNutrients().stream());
 
@@ -57,6 +62,6 @@ public class RecipeDetailsDTO extends RecipeDTO {
 
     // A nutrient without a name isn't calories.
     private static boolean isCalories(NutritionUnitDTO nutrient) {
-        return "calories".equalsIgnoreCase(nutrient.getName());
+        return CALORIES.equalsIgnoreCase(nutrient.getName());
     }
 }

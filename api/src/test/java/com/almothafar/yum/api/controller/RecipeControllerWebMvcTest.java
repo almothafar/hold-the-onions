@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static com.almothafar.yum.api.common.RecipeTestData.getSampleWithCaloriesWithoutAmount;
@@ -145,21 +146,21 @@ class RecipeControllerWebMvcTest {
     }
 
     @Test
-    void retrieveRecipeDetailsLeavesOutTheExcludedIngredientsGivenAsAList() {
-        when(recipeService.recipeDetails(1)).thenReturn(getSingleSample(1, "First Recipe"));
+    void retrieveRecipeDetailsPassesTheExcludedIngredientsGivenAsAListOn() {
+        // Split at the commas and trimmed. The service leaves them out, matched without case: RecipeServiceImpUnitTest.
+        when(recipeService.recipeDetails(1, Set.of("FLOUR", "salt"))).thenReturn(getSingleSample(1, "First Recipe"));
 
-        // Matched without case and trimmed, so flour and salt go and cinnamon's calories are all that is left.
         assertThat(mvc.get().uri("/recipes/1?excludeIngredients=FLOUR, salt"))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
-                        {"id": 1, "title": "First Recipe", "calories": 144.75, "calculatedCalories": 0.32, "nutrition": {"ingredients": [{"name": "cinnamon"}]}}
+                        {"id": 1, "title": "First Recipe"}
                         """);
     }
 
     @Test
     void retrieveRecipeDetailsAnswersARecipeWithANutrientWithoutAName() {
-        when(recipeService.recipeDetails(1)).thenReturn(getSampleWithNamelessNutrients(1, "First Recipe"));
+        when(recipeService.recipeDetails(1, Set.of())).thenReturn(getSampleWithNamelessNutrients(1, "First Recipe"));
 
         assertThat(mvc.get().uri("/recipes/1"))
                 .hasStatusOk()
@@ -171,7 +172,7 @@ class RecipeControllerWebMvcTest {
 
     @Test
     void retrieveRecipeDetailsAnswersARecipeWithACaloriesNutrientWithoutAnAmount() {
-        when(recipeService.recipeDetails(1)).thenReturn(getSampleWithCaloriesWithoutAmount(1, "First Recipe"));
+        when(recipeService.recipeDetails(1, Set.of())).thenReturn(getSampleWithCaloriesWithoutAmount(1, "First Recipe"));
 
         // Unknown calories are left out of the body, as for a recipe without nutrition data.
         assertThat(mvc.get().uri("/recipes/1"))

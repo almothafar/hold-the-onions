@@ -2,6 +2,7 @@ package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.dto.IngredientDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -17,8 +18,11 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.util.Set;
 import java.util.stream.Stream;
 
+import static com.almothafar.yum.api.common.RecipeTestData.getSingleSample;
 import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,6 +71,33 @@ class RecipeServiceImpUnitTest {
                 Arguments.of("   "),
                 Arguments.of(" \t\n")
         );
+    }
+
+    private static Stream<Arguments> recipeDetailsExcludedIngredientsProvider() {
+        return Stream.of(
+                // exclude, calories, calculatedCalories, description
+                Arguments.of(Set.of(), 144.75, 5.42, "No exclude"),
+                Arguments.of(Set.of("banana"), 144.75, 5.42, "Exclude not in the list of ingredient"),
+                Arguments.of(Set.of("flour"), 144.75, 0.32, "Exclude in the list of ingredient"),
+                Arguments.of(Set.of("FlOuR"), 144.75, 0.32, "Exclude in the list of ingredient, case insensitive")
+        );
+    }
+
+    private static Stream<Arguments> recipeDetailsWithoutIngredientsProvider() {
+        final RecipeDetailsDTO withoutNutrition = getSingleSample(1, "First Recipe").setNutrition(null);
+        final RecipeDetailsDTO withoutIngredients = getSingleSample(1, "First Recipe");
+        withoutIngredients.getNutrition().setIngredients(null);
+
+        return Stream.of(
+                // recipe, description
+                Arguments.of(withoutNutrition, "Recipe without nutrition data"),
+                Arguments.of(withoutIngredients, "Nutrition data without ingredients")
+        );
+    }
+
+    // A recipe as Spoonacular sends it: written by the api's mapper, it reads back as the same recipe.
+    private static String spoonacularRecipe(RecipeDetailsDTO recipe) {
+        return SpringJsonMapper.get().writeValueAsString(recipe);
     }
 
     @BeforeEach
@@ -164,9 +195,49 @@ class RecipeServiceImpUnitTest {
                         {"id": 716429, "title": "Pasta with Garlic"}
                         """, APPLICATION_JSON));
 
-        final RecipeDetailsDTO recipe = recipeService.recipeDetails(716429);
+        final RecipeDetailsDTO recipe = recipeService.recipeDetails(716429, Set.of());
 
         assertThat(recipe.getId()).isEqualTo(716429);
         assertThat(recipe.getTitle()).isEqualTo("Pasta with Garlic");
+    }
+
+    @ParameterizedTest
+    @MethodSource("recipeDetailsExcludedIngredientsProvider")
+    void recipeDetailsLeavesTheExcludedIngredientsOutOfTheCalculatedCalories(
+            Set<String> excludeIngredients,
+            double expectedCalories,
+            double expectedCalculatedCalories,
+            String description
+    ) {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                .andRespond(withSuccess(spoonacularRecipe(getSingleSample(1, "First Recipe")), APPLICATION_JSON));
+
+        assertThat(recipeService.recipeDetails(1, excludeIngredients))
+                .as(description)
+                .satisfies(recipe -> assertThat(recipe.getCalories()).isEqualByComparingTo(BigDecimal.valueOf(expectedCalories)))
+                .satisfies(recipe -> assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo(BigDecimal.valueOf(expectedCalculatedCalories)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("recipeDetailsWithoutIngredientsProvider")
+    void recipeDetailsExcludingFromARecipeWithoutIngredients(RecipeDetailsDTO recipe, String description) {
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                .andRespond(withSuccess(spoonacularRecipe(recipe), APPLICATION_JSON));
+
+        // Nothing to exclude, so calculated calories stay unknown rather than becoming 0.
+        assertThat(recipeService.recipeDetails(1, Set.of("flour")).getCalculatedCalories()).as(description).isNull();
+    }
+
+    @Test
+    void recipeDetailsKeepsIngredientsWithoutNameWhenExcluding() {
+        final RecipeDetailsDTO recipe = getSingleSample(1, "First Recipe");
+        recipe.getNutrition().getIngredients().get(1).setName(null);
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                .andRespond(withSuccess(spoonacularRecipe(recipe), APPLICATION_JSON));
+
+        assertThat(recipeService.recipeDetails(1, Set.of("flour")).getNutrition().getIngredients())
+                .as("An ingredient without a name can't match an excluded one, so it stays")
+                .extracting(IngredientDTO::getName)
+                .containsExactly(null, "cinnamon");
     }
 }

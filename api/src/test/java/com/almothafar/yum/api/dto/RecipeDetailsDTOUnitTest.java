@@ -20,6 +20,16 @@ class RecipeDetailsDTOUnitTest {
     }
 
     @Test
+    void caloriesAndCalculatedCaloriesMatchTheCaloriesNutrientWithoutCase() {
+        final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe");
+        recipeDetailsDTO.getNutrition().getNutrients().getFirst().setName("CALORIES");
+        recipeDetailsDTO.getNutrition().getIngredients().getFirst().getNutrients().getFirst().setName("calories");
+
+        assertThat(recipeDetailsDTO.getCalories()).isEqualTo(BigDecimal.valueOf(144.75));
+        assertThat(recipeDetailsDTO.getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(5.42));
+    }
+
+    @Test
     void caloriesLeaveOutANutrientWithoutAName() {
         assertThat(getSampleWithNamelessNutrients(1, "test recipe").getCalories()).isEqualTo(BigDecimal.valueOf(144.75));
     }
@@ -30,6 +40,14 @@ class RecipeDetailsDTOUnitTest {
     }
 
     @Test
+    void calculatedCaloriesLeaveOutAnIngredientWithoutNutrients() {
+        final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe");
+        recipeDetailsDTO.getNutrition().getIngredients().getFirst().setNutrients(null);
+
+        assertThat(recipeDetailsDTO.getCalculatedCalories()).isEqualTo(BigDecimal.valueOf(0.32)); // cinnamon's, without flour's 5.1
+    }
+
+    @Test
     void caloriesAreUnknownWhenTheCaloriesNutrientHasNoAmount() {
         assertThat(getSampleWithCaloriesWithoutAmount(1, "test recipe").getCalories()).isNull();
     }
@@ -37,5 +55,13 @@ class RecipeDetailsDTOUnitTest {
     @Test
     void calculatedCaloriesAreUnknownWhenAnIngredientsCaloriesNutrientHasNoAmount() {
         assertThat(getSampleWithCaloriesWithoutAmount(1, "test recipe").getCalculatedCalories()).isNull();
+    }
+
+    @Test
+    void caloriesAndCalculatedCaloriesAreUnknownForARecipeWithoutNutrition() {
+        final RecipeDetailsDTO recipeDetailsDTO = getSingleSample(1, "test recipe").setNutrition(null);
+
+        assertThat(recipeDetailsDTO.getCalories()).isNull();
+        assertThat(recipeDetailsDTO.getCalculatedCalories()).isNull();
     }
 }
