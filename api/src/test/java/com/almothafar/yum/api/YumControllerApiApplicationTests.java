@@ -2,7 +2,9 @@ package com.almothafar.yum.api;
 
 import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
+import com.almothafar.yum.api.service.FetchLimit;
 import com.almothafar.yum.api.service.JokeProperties;
+import com.almothafar.yum.api.service.TriviaProperties;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +39,9 @@ class YumControllerApiApplicationTests {
     @Autowired
     private JokeProperties jokeProperties;
 
+    @Autowired
+    private TriviaProperties triviaProperties;
+
     @Test
     void contextLoads() {
         assertThat(miscController).isNotNull();
@@ -54,6 +59,13 @@ class YumControllerApiApplicationTests {
     @Test
     void jokesAboutReligionAreRecognisedByThePhrasesInTheConfiguration() {
         assertThat(jokeProperties.blockedPhrases()).contains("Allah", "Satan", "Muslim", "Quran", "Christmas", "Judgment Day");
+    }
+
+    // At most 20 points of the key's daily quota go to the login page's texts.
+    @Test
+    void theApiAsksSpoonacularForTenJokesAndTenTriviaADayAtMost() {
+        assertThat(jokeProperties.fetchLimit()).isEqualTo(new FetchLimit(10, Duration.ofDays(1)));
+        assertThat(triviaProperties.fetchLimit()).isEqualTo(new FetchLimit(10, Duration.ofDays(1)));
     }
 
     // Skipped on a machine with the key in its environment, which CI never has.

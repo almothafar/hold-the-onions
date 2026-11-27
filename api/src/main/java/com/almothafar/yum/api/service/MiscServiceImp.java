@@ -5,6 +5,7 @@ import com.almothafar.yum.api.client.SpoonacularClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.InstantSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -24,10 +25,15 @@ public class MiscServiceImp implements MiscService {
 
     private final SpoonacularClient spoonacular;
     private final List<BlockedPhrase> blockedPhrases;
+    // Spoonacular's terms don't let the api keep what it fetched, so past a limit there is only the fallback to answer.
+    private final FetchLimiter jokeFetches;
+    private final FetchLimiter triviaFetches;
 
-    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties) {
+    public MiscServiceImp(SpoonacularClient spoonacular, JokeProperties jokeProperties, TriviaProperties triviaProperties, InstantSource time) {
         this.spoonacular = spoonacular;
         this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
+        this.jokeFetches = new FetchLimiter("jokes", jokeProperties.fetchLimit(), time);
+        this.triviaFetches = new FetchLimiter("trivia", triviaProperties.fetchLimit(), time);
     }
 
     /**
@@ -36,6 +42,10 @@ public class MiscServiceImp implements MiscService {
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
+            if (!jokeFetches.tryAcquire()) {
+                return FALLBACK_JOKE;
+            }
+
             final String joke = spoonacular.randomJoke().orElse(FALLBACK_JOKE);
             final Optional<BlockedPhrase> blockedPhrase = blockedPhrases.stream().filter(phrase -> phrase.isIn(joke)).findFirst();
             if (blockedPhrase.isEmpty()) {
@@ -54,6 +64,10 @@ public class MiscServiceImp implements MiscService {
      */
     @Override
     public String tellMeRandomTrivia() {
+        if (!triviaFetches.tryAcquire()) {
+            return FALLBACK_TRIVIA;
+        }
+
         return spoonacular.randomTrivia().orElse(FALLBACK_TRIVIA);
     }
 

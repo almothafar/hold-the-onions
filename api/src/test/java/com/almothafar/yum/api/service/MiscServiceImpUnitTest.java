@@ -12,6 +12,9 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
 
@@ -27,8 +30,14 @@ class MiscServiceImpUnitTest {
     private static final String JOKES_URL = "https://api.spoonacular.com/food/jokes/random";
     private static final String CLEAN_JOKE = "Any salad can be a Caesar salad if you stab it enough.";
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<String> BLOCKED_PHRASES = List.of("God", "priest", "Judgment Day");
+    private static final FetchLimit TEN_A_DAY = new FetchLimit(10, Duration.ofDays(1));
+    // FetchLimiterUnitTest moves the time; here it stands still, inside every limit's period.
+    private static final InstantSource TIME = InstantSource.fixed(Instant.parse("2026-11-27T10:00:00Z"));
 
     private MockRestServiceServer spoonacular;
+
+    private SpoonacularClient client;
 
     private MiscServiceImp miscService;
 
@@ -36,8 +45,8 @@ class MiscServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        final SpoonacularClient client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
-        miscService = new MiscServiceImp(client, new JokeProperties(List.of("God", "priest", "Judgment Day")));
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY);
     }
 
     @AfterEach
@@ -91,6 +100,28 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
     }
 
+    // Past the limit the api doesn't ask Spoonacular, so a third request would fail the test.
+    @Test
+    void tellMeRandomJokeAnswersTheFallbackJokeWithoutAskingPastTheLimit() {
+        miscService = withLimits(new FetchLimit(2, Duration.ofDays(1)), TEN_A_DAY);
+        expectJoke(CLEAN_JOKE);
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
+    // A skipped joke's try costs a point too, so it counts: the limit allows no third try.
+    @Test
+    void tellMeRandomJokeCountsEveryTryAgainstTheLimit() {
+        miscService = withLimits(new FetchLimit(2, Duration.ofDays(1)), TEN_A_DAY);
+        expectJoke("Thank God it's Friday, said the fish.");
+        expectJoke("A priest walks into a bakery.");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
     // Whole words in any case, also with a trailing s or 's, and the words of a phrase apart by any white space.
     @ParameterizedTest
     @ValueSource(strings = {"THANK GOD for soup", "thank god for soup", "Two priests walk into a bar", "The priest's soup", "God's own kitchen",
@@ -128,6 +159,18 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
     }
 
+    @Test
+    void tellMeRandomTriviaAnswersTheFallbackWithoutAskingPastTheLimit() {
+        miscService = withLimits(TEN_A_DAY, new FetchLimit(1, Duration.ofDays(1)));
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                .andRespond(withSuccess("""
+                        {"text": "Honey never spoils."}
+                        """, APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
     // Trivia states facts, so the phrases that skip a joke don't skip it.
     @Test
     void tellMeRandomTriviaPassesOnTriviaWithABlockedPhrase() {
@@ -142,11 +185,15 @@ class MiscServiceImpUnitTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " "})
     void theServiceIsNotCreatedWithABlankBlockedPhrase(String phrase) {
-        final SpoonacularClient client = new SpoonacularClient(RestClient.builder(), "MOCK-API-KEY", SpringJsonMapper.get());
+        final JokeProperties jokeProperties = new JokeProperties(List.of("God", phrase), TEN_A_DAY);
 
-        assertThatThrownBy(() -> new MiscServiceImp(client, new JokeProperties(List.of("God", phrase))))
+        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), TIME))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
+    }
+
+    private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia) {
+        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), TIME);
     }
 
     private void expectJoke(String text) {
