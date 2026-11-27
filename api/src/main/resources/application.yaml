@@ -33,11 +33,12 @@ api:
       allowedParams: excludeIngredients,includeIngredients,minCalories,maxCalories,mealType
       strictParams: true
   # The api doesn't pass on a joke about religion. A joke that contains one of these phrases, as whole words, in any case and also with a trailing s or 's,
-  # is skipped and another one asked for, up to 3 tries, then the fallback joke. Each try costs a point of quota, so a harmless joke skipped by mistake
-  # costs a point; a joke about religion let through means a phrase to add here.
+  # is skipped and another one asked for, up to 3 tries, then a joke from the pool or the fallback joke. Each try costs a point of quota, so a harmless
+  # joke skipped by mistake costs a point; a joke about religion let through means a phrase to add here.
   jokes:
     # How often the api asks Spoonacular for a joke, for all callers: at most this many tries in any period this long, a skipped joke's try too. Past
-    # the limit, the api answers the fallback joke without asking. Each try costs a point of the key's daily quota, a small one on the free plan.
+    # the limit, the api answers without asking: a joke from the pool when that is switched on, otherwise the fallback joke. Each try costs a point of
+    # the key's daily quota, a small one on the free plan.
     fetch-limit:
       fetches: 10
       period: 1d
@@ -111,12 +112,17 @@ api:
       - kosher
       - halal
       - amen
-  # How often the api asks Spoonacular for trivia, which the login page shows on every visit; as for the jokes, past the limit it answers the
-  # fallback text. Each one costs a point of the key's daily quota.
+  # How often the api asks Spoonacular for trivia, which the login page shows on every visit; as for the jokes, past the limit it answers trivia
+  # from the pool or the fallback text. Each one costs a point of the key's daily quota.
   trivia:
     fetch-limit:
       fetches: 10
       period: 1d
+  # Switched on, the api keeps the jokes and trivia it fetched, each for at most an hour, and answers one of them past a fetch limit instead of the
+  # fallback text; browsers then no longer keep a text for 30 seconds. Leave it off until Spoonacular gives written permission: its terms allow
+  # caching only with that, for at most an hour. Issue #148 records the permission.
+  pool:
+    enabled: false
 
 ---
 # SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.

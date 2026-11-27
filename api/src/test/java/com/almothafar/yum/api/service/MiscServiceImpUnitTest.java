@@ -35,6 +35,8 @@ class MiscServiceImpUnitTest {
     private static final List<String> BLOCKED_PHRASES = List.of("God", "priest", "Judgment Day");
     private static final FetchLimit TEN_A_DAY = new FetchLimit(10, Duration.ofDays(1));
     private static final FetchLimit ONE_A_DAY = new FetchLimit(1, Duration.ofDays(1));
+    private static final PoolProperties POOL_ON = new PoolProperties(true);
+    private static final PoolProperties POOL_OFF = new PoolProperties(false);
     private static final Instant START = Instant.parse("2026-11-27T10:00:00Z");
 
     // The time the limits count in: it stands still unless a test moves it.
@@ -231,18 +233,138 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Monks and priests brewed much of medieval Europe's beer.");
     }
 
+    // Past the limit, a request that would get the fallback joke gets the joke Spoonacular gave earlier, without a request.
+    @Test
+    void tellMeRandomJokeAnswersAJokeFromThePoolPastTheLimit() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    // Spoonacular's terms allow an hour at most: a second short of it the joke is still answered, at the hour it is gone.
+    @Test
+    void tellMeRandomJokeNeverAnswersAJokeFromThePoolOnceItsHourHasPassed() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        now = START.plus(Duration.ofHours(1)).minusSeconds(1);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        now = START.plus(Duration.ofHours(1));
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
+    // The limit refuses the second try, and the joke about religion isn't in the pool to answer instead.
+    @Test
+    void tellMeRandomJokeDoesNotPoolAJokeAboutReligion() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke("Thank God it's Friday, said the fish.");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
+    @Test
+    void tellMeRandomJokeAnswersAJokeFromThePoolWhenEveryTryIsAboutReligion() {
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke(CLEAN_JOKE);
+        expectJoke("Thank God it's Friday, said the fish.");
+        expectJoke("A priest walks into a bakery.");
+        expectJoke("On Judgment Day, every soup is judged.");
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    @Test
+    void tellMeRandomJokeAnswersAJokeFromThePoolWhenTheAnswerHasNoJokeText() {
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke(CLEAN_JOKE);
+        spoonacular.expect(requestTo(JOKES_URL)).andRespond(withSuccess("{}", APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+    }
+
+    @Test
+    void tellMeRandomJokeKeepsNothingWithThePoolSwitchedOff() {
+        miscService = withLimits(ONE_A_DAY, TEN_A_DAY, POOL_OFF);
+        expectJoke(CLEAN_JOKE);
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
+    }
+
+    @Test
+    void tellMeRandomTriviaAnswersTriviaFromThePoolPastTheLimit() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY, POOL_ON);
+        expectTrivia("Honey never spoils.");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+    }
+
+    @Test
+    void tellMeRandomTriviaNeverAnswersTriviaFromThePoolOnceItsHourHasPassed() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY, POOL_ON);
+        expectTrivia("Honey never spoils.");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        now = START.plus(Duration.ofHours(1)).minusSeconds(1);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        now = START.plus(Duration.ofHours(1));
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
+    @Test
+    void tellMeRandomTriviaAnswersTriviaFromThePoolWhenTheAnswerHasNoTriviaText() {
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY, POOL_ON);
+        expectTrivia("Honey never spoils.");
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withSuccess("{}", APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+    }
+
+    // Each kind has a pool of its own: trivia without text doesn't answer the joke in the jokes' pool.
+    @Test
+    void tellMeRandomTriviaNeverAnswersAJokeFromThePool() {
+        miscService = withLimits(TEN_A_DAY, TEN_A_DAY, POOL_ON);
+        expectJoke(CLEAN_JOKE);
+        spoonacular.expect(requestTo(TRIVIA_URL)).andRespond(withSuccess("{}", APPLICATION_JSON));
+
+        assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
+    @Test
+    void tellMeRandomTriviaKeepsNothingWithThePoolSwitchedOff() {
+        miscService = withLimits(TEN_A_DAY, ONE_A_DAY, POOL_OFF);
+        expectTrivia("Honey never spoils.");
+
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
+        assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", " "})
     void theServiceIsNotCreatedWithABlankBlockedPhrase(String phrase) {
         final JokeProperties jokeProperties = new JokeProperties(List.of("God", phrase), TEN_A_DAY);
 
-        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), () -> now))
+        assertThatThrownBy(() -> new MiscServiceImp(client, jokeProperties, new TriviaProperties(TEN_A_DAY), POOL_OFF, () -> now))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
     }
 
+    // The pool switched off, as application.yaml has it.
     private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia) {
-        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), () -> now);
+        return withLimits(jokes, trivia, POOL_OFF);
+    }
+
+    private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia, PoolProperties pool) {
+        return new MiscServiceImp(client, new JokeProperties(BLOCKED_PHRASES, jokes), new TriviaProperties(trivia), pool, () -> now);
     }
 
     private void expectJoke(String text) {
