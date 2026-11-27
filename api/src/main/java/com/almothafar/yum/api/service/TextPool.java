@@ -10,8 +10,8 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The jokes, or the trivia, the api fetched from Spoonacular in the last hour, so that past the {@link FetchLimit} it can answer one of them instead of
- * the fallback text.
+ * The jokes, or the trivia, the api fetched from Spoonacular in the last hour, so that past the {@link FetchLimit} or below the {@link QuotaReserve} it
+ * can answer one of them instead of the fallback text.
  * <p>
  * Spoonacular's terms (https://spoonacular.com/food-api/terms, "Prohibitions", last updated April 16, 2026) forbid storing what its API provides, except
  * that "With prior written permission from spoonacular, you may cache user-requested data to improve performance" "(for a maximum of 1 hour)". This pool

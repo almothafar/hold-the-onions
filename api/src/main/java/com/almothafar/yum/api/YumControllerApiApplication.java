@@ -15,7 +15,7 @@ public class YumControllerApiApplication {
         SpringApplication.run(YumControllerApiApplication.class, args);
     }
 
-    // The time the limits on calls to Spoonacular count in; their tests pass a time of their own.
+    // The time the limits on calls to Spoonacular count in, and which says when Spoonacular's day ends; their tests pass a time of their own.
     @Bean
     InstantSource instantSource() {
         return InstantSource.system();

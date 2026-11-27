@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.InstantSource;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -113,7 +114,7 @@ class RecipeServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        recipeService = new RecipeServiceImp(new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get()));
+        recipeService = new RecipeServiceImp(new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), InstantSource.system()));
     }
 
     @AfterEach

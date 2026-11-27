@@ -9,6 +9,7 @@ import java.time.InstantSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import static java.util.regex.Pattern.CASE_INSENSITIVE;
@@ -25,9 +26,11 @@ public class MiscServiceImp implements MiscService {
 
     private final SpoonacularClient spoonacular;
     private final List<BlockedPhrase> blockedPhrases;
+    // Spoonacular's quota for the day, which searches spend too, comes first: below the reserve, jokes and trivia aren't fetched at all.
+    private final QuotaReserve quotaReserve;
     private final FetchLimiter jokeFetches;
     private final FetchLimiter triviaFetches;
-    // What the api answers when it has no new text, past a limit for one, instead of the fallback. Switched off, they keep nothing.
+    // What the api answers when it has no new text, below the reserve or past a limit for one, instead of the fallback. Switched off, they keep nothing.
     private final TextPool jokePool;
     private final TextPool triviaPool;
 
@@ -36,10 +39,12 @@ public class MiscServiceImp implements MiscService {
             JokeProperties jokeProperties,
             TriviaProperties triviaProperties,
             PoolProperties poolProperties,
+            QuotaProperties quotaProperties,
             InstantSource time
     ) {
         this.spoonacular = spoonacular;
         this.blockedPhrases = jokeProperties.blockedPhrases().stream().map(BlockedPhrase::of).toList();
+        this.quotaReserve = new QuotaReserve(quotaProperties.reserve(), spoonacular::quotaLeftToday);
         this.jokeFetches = new FetchLimiter("jokes", jokeProperties.fetchLimit(), time);
         this.triviaFetches = new FetchLimiter("trivia", triviaProperties.fetchLimit(), time);
         this.jokePool = new TextPool(poolProperties.enabled(), time);
@@ -52,8 +57,8 @@ public class MiscServiceImp implements MiscService {
     @Override
     public String tellMeRandomJoke() {
         for (int tryNo = 1; tryNo <= JOKE_TRIES; tryNo++) {
-            // Nothing past the limit, or when Spoonacular's answer has no text.
-            final Optional<String> answer = jokeFetches.fetch(spoonacular::randomJoke);
+            // Nothing below the reserve or past the limit, or when Spoonacular's answer has no text.
+            final Optional<String> answer = fetch(jokeFetches, spoonacular::randomJoke);
             if (answer.isEmpty()) {
                 return jokePool.pick().orElse(FALLBACK_JOKE);
             }
@@ -78,11 +83,16 @@ public class MiscServiceImp implements MiscService {
      */
     @Override
     public String tellMeRandomTrivia() {
-        // Nothing past the limit, or when Spoonacular's answer has no text.
-        final Optional<String> trivia = triviaFetches.fetch(spoonacular::randomTrivia);
+        // Nothing below the reserve or past the limit, or when Spoonacular's answer has no text.
+        final Optional<String> trivia = fetch(triviaFetches, spoonacular::randomTrivia);
         trivia.ifPresent(triviaPool::keep);
 
         return trivia.or(triviaPool::pick).orElse(FALLBACK_TRIVIA);
+    }
+
+    // A call the reserve stops isn't made, so it doesn't count against the limit.
+    private Optional<String> fetch(FetchLimiter fetches, Supplier<Optional<String>> call) {
+        return quotaReserve.allowsAFetch() ? fetches.fetch(call) : Optional.empty();
     }
 
     // A phrase of JokeProperties, as whole words in any case, with a trailing s or 's: "God" finds "gods" and "God's", not "goddess" or "Godiva".

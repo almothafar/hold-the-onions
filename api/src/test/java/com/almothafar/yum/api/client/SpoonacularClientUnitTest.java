@@ -27,6 +27,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +58,13 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 // Spoonacular is replaced on the client's own RestClient, so the tests see the URL the client sends.
 class SpoonacularClientUnitTest {
+
+    private static final String TRIVIA = "{\"text\": \"Honey never spoils.\"}";
+    // Late on one of Spoonacular's days, which end at midnight UTC.
+    private static final Instant LATE = Instant.parse("2026-11-27T23:59:00Z");
+
+    // The time that says which of Spoonacular's days it is: it stands still unless a test moves it.
+    private Instant now = LATE;
 
     private MockRestServiceServer spoonacular;
 
@@ -118,6 +127,11 @@ class SpoonacularClientUnitTest {
                 """.formatted(id, title, id);
     }
 
+    // An answer Spoonacular charged for, which says how many points of the day's quota are left.
+    private static ResponseCreator chargedAnswer(String body, String quotaLeft) {
+        return withSuccess(body, APPLICATION_JSON).header("X-API-Quota-Left", quotaLeft);
+    }
+
     private static RequestMatcher noQueryParam(String name) {
         return request -> assertThat(UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams()).doesNotContainKey(name);
     }
@@ -126,7 +140,7 @@ class SpoonacularClientUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get());
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now);
     }
 
     @AfterEach
@@ -358,11 +372,86 @@ class SpoonacularClientUnitTest {
         assertThat(client.randomTrivia()).isEmpty();
     }
 
+    @Test
+    void quotaLeftTodayIsUnknownBeforeAnyAnswer() {
+        assertThat(client.quotaLeftToday()).isEmpty();
+    }
+
+    // X-API-Quota-Left as Spoonacular may write it: below zero too, when a call cost more than was left.
+    @ParameterizedTest
+    @ValueSource(strings = {"133.68", "20", "0", "-0.5"})
+    void quotaLeftTodayIsWhatTheAnswerSaid(String points) {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(chargedAnswer(TRIVIA, points));
+
+        client.randomTrivia();
+
+        assertThat(client.quotaLeftToday()).hasValueSatisfying(left -> assertThat(left).isEqualByComparingTo(points));
+    }
+
+    // Searches spend the quota too, so the latest answer to any call says what is left.
+    @Test
+    void quotaLeftTodayIsWhatTheLatestAnswerSaid() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(chargedAnswer(TRIVIA, "133.68"));
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andRespond(chargedAnswer(spoonacularPage(0, 12, 0), "131.96"));
+
+        client.randomTrivia();
+        client.searchRecipes(new SearchParams("pasta"), 1, 12);
+
+        assertThat(client.quotaLeftToday()).hasValueSatisfying(left -> assertThat(left).isEqualByComparingTo("131.96"));
+    }
+
+    // Spoonacular's error answers cost nothing and say nothing about the quota, so what the answer before said still holds.
+    @Test
+    void quotaLeftTodayStaysWhatItWasAfterAnErrorAnswer() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(chargedAnswer(TRIVIA, "133.68"));
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withServerError());
+
+        client.randomTrivia();
+        assertThatThrownBy(() -> client.randomTrivia()).isInstanceOf(UnchargedSpoonacularFailureException.class);
+
+        assertThat(client.quotaLeftToday()).hasValueSatisfying(left -> assertThat(left).isEqualByComparingTo("133.68"));
+    }
+
+    // The quota resets at midnight UTC: a minute before, yesterday's answer still holds; from midnight, nothing is known until the next answer.
+    @Test
+    void quotaLeftTodayIsUnknownFromMidnightUtc() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(chargedAnswer(TRIVIA, "3.5"));
+
+        client.randomTrivia();
+        now = LATE.plus(Duration.ofSeconds(59));
+        assertThat(client.quotaLeftToday()).isPresent();
+        now = LATE.plus(Duration.ofMinutes(1));
+        assertThat(client.quotaLeftToday()).isEmpty();
+    }
+
+    // An answer to a call sent before midnight UTC that comes back after it may speak for the day that ended, so the new day starts unknown.
+    @Test
+    void quotaLeftTodayIsUnknownAfterAnAnswerThatCrossedMidnightUtc() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(request -> {
+            now = LATE.plus(Duration.ofMinutes(1));
+            return chargedAnswer(TRIVIA, "3.5").createResponse(request);
+        });
+
+        client.randomTrivia();
+
+        assertThat(client.quotaLeftToday()).isEmpty();
+    }
+
+    // A value that isn't a number of points is left out, and the call still answers.
+    @Test
+    void quotaLeftTodayIgnoresAQuotaHeaderThatIsNotANumber() {
+        spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(chargedAnswer(TRIVIA, "plenty"));
+
+        assertThat(client.randomTrivia()).contains("Honey never spoils.");
+        assertThat(client.quotaLeftToday()).isEmpty();
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void theClientIsNotCreatedWithoutAKey(String apiKey) {
-        assertThatThrownBy(() -> new SpoonacularClient(RestClient.builder(), apiKey, SpringJsonMapper.get()))
+        assertThatThrownBy(() -> new SpoonacularClient(RestClient.builder(), apiKey, SpringJsonMapper.get(), () -> now))
                 .isInstanceOf(MissingSpoonacularKeyException.class)
                 .hasMessage("SPOONACULAR_API_KEY is not set: the api needs a Spoonacular key");
     }
