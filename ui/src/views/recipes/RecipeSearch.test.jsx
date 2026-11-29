@@ -5,6 +5,7 @@ import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchRecipe } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
+import { failedWith } from 'src/test/failedWith'
 import RecipeSearch from 'src/views/recipes/RecipeSearch'
 
 // The gateway is the boundary: everything up to the searchRecipe call is real.
@@ -57,17 +58,6 @@ const searchWaits = () => {
   respond.fail = (error) => fail(error)
   return respond
 }
-
-// A failed answer as axios rejects it: the status and headers come on the error's response, the headers' names in
-// lower case.
-const failedWith = (status, headers = {}) =>
-  new AxiosError(
-    `Request failed with status code ${status}`,
-    AxiosError.ERR_BAD_RESPONSE,
-    undefined,
-    undefined,
-    { status, headers, data: { status } },
-  )
 
 // Chrome takes focus off a control once it is disabled and leaves it on the page; jsdom keeps it where it was. The
 // tests drop it as Chrome does, while the search is on its way.

@@ -1,8 +1,11 @@
-import { Card, Image, Table, Title } from '@mantine/core'
-import { IconCircleCheck, IconCircleX } from '@tabler/icons-react'
+import { useState } from 'react'
+import { Alert, Button, Card, Checkbox, Group, Image, Table, Text, Title } from '@mantine/core'
+import { IconAlertTriangle, IconCircleCheck, IconCircleX } from '@tabler/icons-react'
 import PropTypes from 'prop-types'
+import { fetchRecipeDetails } from 'src/services/apiService'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeModel from 'src/views/recipes/RecipeModel'
+import { failureMessage } from 'src/views/recipes/failureMessage'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
@@ -13,19 +16,47 @@ const compareNames = (a, b) => (a.name && b.name ? a.name.localeCompare(b.name) 
 // A copy, so showing the details doesn't reorder the search result's own lists.
 const sortedByName = (items) => [...items].sort(compareNames)
 
+// The api matches excluded ingredients by name, ignoring case, so ingredients that share a name are excluded together.
+// toLowerCase, unlike toLocaleLowerCase, lowers case the same way in every language, as the api does.
+const nameKey = (name) => name.toLowerCase()
+
+// What a failed recalculation says.
+const recalculationFailures = {
+  quotaUsedUp:
+    "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC.",
+  tooMany: (retryTime) =>
+    `Too many recipe requests for now. Recalculating works again ${retryTime}.`,
+  otherwise: 'Calculated calories could not be updated. Please try again.',
+}
+
 // Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
-// has neither list.
-const NutritionRows = ({ items }) =>
+// has neither list. Given onToggle, each name is a checkbox that excludes the ingredient, struck through while it is
+// excluded; an ingredient without a name can't be.
+const NutritionRows = ({ items, excluded, onToggle }) =>
   items?.length ? (
-    sortedByName(items).map((item, index) => (
-      <Table.Tr key={index} tt="capitalize">
-        <Table.Th scope="row" c={item.name ? undefined : 'dimmed'}>
-          {item.name || 'Unnamed'}
-        </Table.Th>
-        <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
-        <Table.Td>{item.unit}</Table.Td>
-      </Table.Tr>
-    ))
+    sortedByName(items).map((item, index) => {
+      const name = item.name || 'Unnamed'
+      const isExcluded = Boolean(item.name && excluded?.has(nameKey(item.name)))
+      return (
+        <Table.Tr key={index} tt="capitalize" td={isExcluded ? 'line-through' : undefined}>
+          <Table.Th scope="row" c={item.name && !isExcluded ? undefined : 'dimmed'}>
+            {onToggle ? (
+              <Checkbox
+                label={name}
+                aria-label={item.name ? `Exclude ${item.name}` : undefined}
+                checked={isExcluded}
+                disabled={!item.name}
+                onChange={() => onToggle(item.name)}
+              />
+            ) : (
+              name
+            )}
+          </Table.Th>
+          <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
+          <Table.Td>{item.unit}</Table.Td>
+        </Table.Tr>
+      )
+    })
   ) : (
     <Table.Tr>
       <Table.Td c="dimmed">None listed</Table.Td>
@@ -36,10 +67,58 @@ NutritionRows.propTypes = {
   items: PropTypes.arrayOf(
     PropTypes.shape({ name: PropTypes.string, amount: PropTypes.number, unit: PropTypes.string }),
   ),
+  excluded: PropTypes.instanceOf(Set),
+  onToggle: PropTypes.func,
 }
 
 const RecipeDetails = (props) => {
   const { model } = props
+  const ingredients = model.nutrition?.ingredients
+
+  // The ticked names, as nameKey gives them. Ticking calls nothing: Recalculate does, once for what is ticked by then.
+  const [excluded, setExcluded] = useState(() => new Set())
+  // The calculated calories the api gave for each set of excluded names, so going back to one asks for nothing.
+  const [recalculated, setRecalculated] = useState(() => new Map())
+  const [recalculating, setRecalculating] = useState(false)
+  // The last recalculation's failure, as the message the panel shows; null while nothing failed.
+  const [failure, setFailure] = useState(null)
+
+  const hasIngredients = ingredients?.length > 0
+  const excludedNames = [...excluded].sort()
+  // The ticked names as one string, the key of their answer in recalculated.
+  const exclusionKey = excludedNames.join('\n')
+  // With nothing excluded, the search result's own value is the answer.
+  const nothingExcluded = excluded.size === 0
+  const calculatedCaloriesKnown = nothingExcluded || recalculated.has(exclusionKey)
+  const calculatedCalories = nothingExcluded
+    ? model.calculatedCalories
+    : recalculated.get(exclusionKey)
+
+  // Another tick leaves the last failure behind: it was about other ticks, and its time to wait runs on.
+  const toggle = (name) => {
+    setFailure(null)
+    setExcluded((previous) => {
+      const next = new Set(previous)
+      if (!next.delete(nameKey(name))) {
+        next.add(nameKey(name))
+      }
+      return next
+    })
+  }
+
+  // The answer belongs to the names it was asked for, whatever is ticked by the time it comes.
+  const recalculate = async () => {
+    setRecalculating(true)
+    setFailure(null)
+    try {
+      const details = await fetchRecipeDetails(model.id, excludedNames)
+      setRecalculated((previous) => new Map(previous).set(exclusionKey, details.calculatedCalories))
+    } catch (error) {
+      setFailure(failureMessage(error, recalculationFailures))
+    } finally {
+      setRecalculating(false)
+    }
+  }
 
   return (
     <Card withBorder padding="md">
@@ -62,12 +141,22 @@ const RecipeDetails = (props) => {
               <Table.Td>{model.calories}</Table.Td>
               <Table.Td>kcal</Table.Td>
             </Table.Tr>
-            <Table.Tr>
+            {/* Polite, so a screen reader says the new value once it comes, or that it waits for Recalculate. */}
+            <Table.Tr aria-live="polite">
               <Table.Th scope="row">
                 <CalculatedCaloriesLabel />
               </Table.Th>
-              <Table.Td>{model.calculatedCalories}</Table.Td>
-              <Table.Td>kcal</Table.Td>
+              {calculatedCaloriesKnown ? (
+                <>
+                  {/* - for unknown, as the cards show it: the api can't add up calories an ingredient lacks. */}
+                  <Table.Td>{calculatedCalories ?? '-'}</Table.Td>
+                  <Table.Td>kcal</Table.Td>
+                </>
+              ) : (
+                <Table.Td colSpan={2} c="dimmed">
+                  Press Recalculate
+                </Table.Td>
+              )}
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">Rating</Table.Th>
@@ -113,14 +202,38 @@ const RecipeDetails = (props) => {
       </Card.Section>
       {/* Inline, not a wrapper component: Card styles only the sections that are its direct children. */}
       <Card.Section withBorder inheritPadding py="xs" className={cardClasses.cap}>
-        <Title order={6} fz="md" fw={500}>
-          Ingredients
-        </Title>
+        <Group justify="space-between" wrap="nowrap">
+          <Title order={6} fz="md" fw={500}>
+            Ingredients
+          </Title>
+          {hasIngredients && (
+            <Button
+              size="compact-sm"
+              disabled={calculatedCaloriesKnown}
+              loading={recalculating}
+              onClick={recalculate}
+            >
+              Recalculate
+            </Button>
+          )}
+        </Group>
       </Card.Section>
+      {hasIngredients && (
+        <Card.Section inheritPadding pt="xs">
+          <Text size="sm" c="dimmed">
+            Tick ingredients to leave them out of calculated calories, then press Recalculate.
+          </Text>
+          {failure && (
+            <Alert color="red" icon={<IconAlertTriangle />} title="Recalculation failed" mt="xs">
+              {failure}
+            </Alert>
+          )}
+        </Card.Section>
+      )}
       <Card.Section>
         <Table horizontalSpacing="md">
           <Table.Tbody>
-            <NutritionRows items={model.nutrition?.ingredients} />
+            <NutritionRows items={ingredients} excluded={excluded} onToggle={toggle} />
           </Table.Tbody>
         </Table>
       </Card.Section>
