@@ -1,7 +1,16 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
-import { describe, expect, it } from 'vitest'
+import { AxiosError } from 'axios'
+import { describe, expect, it, vi } from 'vitest'
+import { fetchRecipeDetails } from 'src/services/apiService'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
+
+// The gateway is the boundary: everything up to the fetchRecipeDetails call is real.
+vi.mock('src/services/apiService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchRecipeDetails: vi.fn(),
+}))
 
 // A recipe as the api returns it, with ingredients and nutrients out of order and no cooking time.
 const recipe = {
@@ -36,6 +45,21 @@ const renderDetails = (model = recipe) =>
 // Every table row, as the text of its cells.
 const rows = () =>
   screen.getAllByRole('row').map((row) => [...row.cells].map((cell) => cell.textContent))
+
+const calculatedRow = () => rows().find(([header]) => header === 'Calculated')
+const excludeBox = (name) => screen.getByRole('checkbox', { name: `Exclude ${name}` })
+const recalculateButton = () => screen.getByRole('button', { name: 'Recalculate' })
+
+// A failed answer as axios rejects it: the status and headers come on the error's response, the headers' names in
+// lower case.
+const failedWith = (status, headers = {}) =>
+  new AxiosError(
+    `Request failed with status code ${status}`,
+    AxiosError.ERR_BAD_RESPONSE,
+    undefined,
+    undefined,
+    { status, headers, data: { status } },
+  )
 
 describe('RecipeDetails', () => {
   it('shows the recipe, then its ingredients and nutrients sorted by name', () => {
@@ -130,5 +154,136 @@ describe('RecipeDetails', () => {
       ['Calories', '428', 'kcal'],
       ['Sugar', '31', 'g'],
     ])
+  })
+})
+
+describe('RecipeDetails excluding ingredients', () => {
+  it('asks the api only on Recalculate, once, for the ticked names, and shows its calculated calories', async () => {
+    const user = userEvent.setup()
+    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
+    renderDetails()
+
+    await user.click(excludeBox('honey'))
+
+    expect(fetchRecipeDetails).not.toHaveBeenCalled()
+    expect(calculatedRow()).toEqual(['Calculated', 'Press Recalculate'])
+    expect(excludeBox('honey').closest('tr')).toHaveStyle({ textDecoration: 'line-through' })
+    expect(excludeBox('oats').closest('tr')).not.toHaveStyle({ textDecoration: 'line-through' })
+
+    await user.click(recalculateButton())
+
+    await waitFor(() => expect(calculatedRow()).toEqual(['Calculated', '300', 'kcal']))
+    expect(fetchRecipeDetails).toHaveBeenCalledExactlyOnceWith(7, ['honey'])
+    expect(recalculateButton()).toBeDisabled()
+  })
+
+  // The api excludes by name, ignoring case, as Spoonacular can list one ingredient twice.
+  it('ticks ingredients named alike but for case together, and sends the name once', async () => {
+    const user = userEvent.setup()
+    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
+    const honeyTwice = [...recipe.nutrition.ingredients, { name: 'Honey', amount: 1, unit: 'tsp' }]
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: honeyTwice } })
+
+    await user.click(excludeBox('Honey'))
+
+    expect(excludeBox('honey')).toBeChecked()
+    expect(excludeBox('Honey')).toBeChecked()
+    expect(excludeBox('oats')).not.toBeChecked()
+    await user.click(recalculateButton())
+    expect(fetchRecipeDetails).toHaveBeenCalledExactlyOnceWith(7, ['honey'])
+  })
+
+  it('shows the search result’s own value again, without asking, once nothing is ticked', async () => {
+    const user = userEvent.setup()
+    renderDetails()
+
+    await user.click(excludeBox('honey'))
+    await user.click(excludeBox('honey'))
+
+    expect(calculatedRow()).toEqual(['Calculated', '416', 'kcal'])
+    expect(recalculateButton()).toBeDisabled()
+    expect(fetchRecipeDetails).not.toHaveBeenCalled()
+  })
+
+  it('shows a value the api gave before without asking again', async () => {
+    const user = userEvent.setup()
+    fetchRecipeDetails
+      .mockResolvedValueOnce({ ...recipe, calculatedCalories: 300 })
+      .mockResolvedValueOnce({ ...recipe, calculatedCalories: 0 })
+    renderDetails()
+    await user.click(excludeBox('honey'))
+    await user.click(recalculateButton())
+    await waitFor(() => expect(calculatedRow()).toEqual(['Calculated', '300', 'kcal']))
+    await user.click(excludeBox('oats'))
+    await user.click(recalculateButton())
+    await waitFor(() => expect(calculatedRow()).toEqual(['Calculated', '0', 'kcal']))
+
+    await user.click(excludeBox('oats'))
+
+    expect(calculatedRow()).toEqual(['Calculated', '300', 'kcal'])
+    expect(recalculateButton()).toBeDisabled()
+    expect(fetchRecipeDetails).toHaveBeenCalledTimes(2)
+    expect(fetchRecipeDetails).toHaveBeenLastCalledWith(7, ['honey', 'oats'])
+  })
+
+  it('keeps an answer for the names it was asked for, though the ticks changed while it came', async () => {
+    const user = userEvent.setup()
+    let answer
+    fetchRecipeDetails.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    renderDetails()
+    await user.click(excludeBox('honey'))
+    await user.click(recalculateButton())
+    await user.click(excludeBox('oats'))
+
+    await act(async () => answer({ ...recipe, calculatedCalories: 300 }))
+
+    expect(calculatedRow()).toEqual(['Calculated', 'Press Recalculate'])
+    expect(recalculateButton()).toBeEnabled()
+    await user.click(excludeBox('oats'))
+    expect(calculatedRow()).toEqual(['Calculated', '300', 'kcal'])
+    expect(fetchRecipeDetails).toHaveBeenCalledExactlyOnceWith(7, ['honey'])
+  })
+
+  it.each([
+    [
+      429,
+      { 'retry-after': '6' },
+      'Too many recipe requests for now. Recalculating works again in 6 seconds.',
+    ],
+    [
+      503,
+      {},
+      "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC.",
+    ],
+    [500, {}, 'The calories could not be recalculated. Please try again.'],
+  ])(
+    'says what a %i means, and lets Recalculate be pressed again',
+    async (status, headers, message) => {
+      const user = userEvent.setup()
+      fetchRecipeDetails.mockRejectedValue(failedWith(status, headers))
+      renderDetails()
+      await user.click(excludeBox('honey'))
+
+      await user.click(recalculateButton())
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(calculatedRow()).toEqual(['Calculated', 'Press Recalculate'])
+      expect(recalculateButton()).toBeEnabled()
+    },
+  )
+
+  it('can’t exclude an ingredient without a name', () => {
+    const withNameless = [...recipe.nutrition.ingredients, { amount: 1, unit: 'pinch' }]
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: withNameless } })
+
+    expect(screen.getByRole('checkbox', { name: 'Unnamed' })).toBeDisabled()
+    expect(excludeBox('honey')).toBeEnabled()
+  })
+
+  it('offers nothing to exclude for a recipe without an ingredient list', () => {
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: null } })
+
+    expect(screen.queryByRole('button', { name: 'Recalculate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 })

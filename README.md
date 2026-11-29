@@ -15,7 +15,7 @@
 
 - **Search recipes** by name or ingredient, with a calorie range, a meal type and a sort order, one page at a time.
 - **Open a recipe** to see its ingredients, its nutrients, and its calories next to the calories we calculate from its ingredients.
-- **Leave out ingredients** through the API, and get the calculated calories of the recipe without them.
+- **Leave out ingredients** in a recipe's details, and get the calculated calories of the recipe without them.
 - **Switch between light and dark**, on a phone as well as on a desktop.
 
 | Recipe details | Dark mode |
@@ -51,7 +51,7 @@ flowchart LR
 
 ## Run it
 
-You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it. To save it, the api asks for only so many jokes and pieces of trivia in a set period, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets how many and how long. The api also stops asking while Spoonacular says fewer points are left for the day than `api.quota.reserve`, so searches keep them. `api.pool.enabled` there makes it show one it fetched in the last hour instead, but leave it off unless Spoonacular has given you written permission to cache: its terms allow caching only with that. The gateway lets each client, by IP address, make 10 recipe searches and recipe details a minute and 30 a day, set on the recipes route in [`gateway/src/main/resources/application.yaml`](gateway/src/main/resources/application.yaml); past that, it answers 429 and says when to try again.
+You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, recalculation, joke and piece of trivia spends some of it. To save it, the api asks for only so many jokes and pieces of trivia in a set period, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets how many and how long. The api also stops asking while Spoonacular says fewer points are left for the day than `api.quota.reserve`, so searches keep them. `api.pool.enabled` there makes it show one it fetched in the last hour instead, but leave it off unless Spoonacular has given you written permission to cache: its terms allow caching only with that. The gateway lets each client, by IP address, make 10 recipe searches and recipe details a minute and 30 a day, set on the recipes route in [`gateway/src/main/resources/application.yaml`](gateway/src/main/resources/application.yaml); past that, it answers 429 and says when to try again.
 
 ### With Docker
 

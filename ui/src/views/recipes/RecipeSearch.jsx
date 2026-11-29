@@ -19,6 +19,7 @@ import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
+import { retryTime } from 'src/views/recipes/retryTime'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const sortOptions = [
@@ -50,24 +51,6 @@ const kcalSection = (
     <IconChevronDown size={14} />
   </Group>
 )
-
-const relativeTime = new Intl.RelativeTimeFormat('en')
-
-// When a 429 says searching works again, as "in 6 seconds" or "in 48 minutes". The gateway's limit per client sends
-// Retry-After in seconds; Spoonacular's own limit, which the api passes on as a 429 too, counts a minute's requests and
-// sends none.
-const retryTime = (response) => {
-  const seconds = Number(response.headers?.['retry-after'])
-  if (!(seconds > 0)) {
-    return 'in about a minute'
-  }
-  if (seconds < 60) {
-    return relativeTime.format(seconds, 'second')
-  }
-  return seconds < 3600
-    ? relativeTime.format(Math.ceil(seconds / 60), 'minute')
-    : relativeTime.format(Math.ceil(seconds / 3600), 'hour')
-}
 
 // What a failed search says. The api answers 503 only when Spoonacular's daily quota is used up, and a down api or
 // gateway answers 500 or 502, so a 503 means nothing else. A 429 means too many searches in too short a time, so trying
