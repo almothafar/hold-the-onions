@@ -1,8 +1,9 @@
 services:
   gateway:
     build: gateway
+    # Only this machine reaches the gateway directly. It limits recipe requests per client and takes a client's address from X-Forwarded-For, which the UI's nginx sets; anyone else reaching it could send any address there.
     ports:
-      - 9000:9000
+      - 127.0.0.1:9000:9000
     restart: always
     environment:
       API_URI: http://backend:8080

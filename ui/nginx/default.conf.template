@@ -13,7 +13,10 @@ server {
     set $gateway ${GATEWAY_API_URL};
 
     # A proxy_pass without a path passes each request on with its path and query exactly as the browser sent them, so GATEWAY_API_URL has no path, not even a final /.
+    # The gateway limits recipe requests per client, and tells clients apart by the address in X-Forwarded-For, or in Forwarded, which it reads first. Both come from whoever sends the request, so the browser's own values go: X-Forwarded-For holds only the address of its connection, and Forwarded is left out.
     location /api/ {
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Forwarded "";
         proxy_pass $gateway;
     }
 

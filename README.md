@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 - **[`ui/`](ui)** is the React app. In Docker, nginx serves its build and passes every `/api` call on to the gateway; without Docker, Vite's server does both.
-- **[`gateway/`](gateway)** decides which routes need a bearer token: recipes do, while the joke, the trivia and the API docs don't. Its routes live in `application.yaml`, with almost no Java. It doesn't validate tokens yet, so any token works; real authentication is [#23](https://github.com/almothafar/yum-controller/issues/23).
+- **[`gateway/`](gateway)** decides which routes need a bearer token: recipes do, while the joke, the trivia and the API docs don't. It also limits how many recipe searches and recipe details each client may ask for. Its routes and that limit live in `application.yaml`; the limit's filter is its only Java. It doesn't validate tokens yet, so any token works; real authentication is [#23](https://github.com/almothafar/yum-controller/issues/23).
 - **[`api/`](api)** calls Spoonacular with the key from `SPOONACULAR_API_KEY`, which never leaves it. It turns Spoonacular's answers into ours, its failures into clear statuses, and translates our 1-based page numbers into Spoonacular's offsets.
 
 | Part | Built with |
@@ -51,7 +51,7 @@ flowchart LR
 
 ## Run it
 
-You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it. To save it, the api asks for only so many jokes and pieces of trivia in a set period, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets how many and how long. The api also stops asking while Spoonacular says fewer points are left for the day than `api.quota.reserve`, so searches keep them. `api.pool.enabled` there makes it show one it fetched in the last hour instead, but leave it off unless Spoonacular has given you written permission to cache: its terms allow caching only with that.
+You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, joke and piece of trivia spends some of it. To save it, the api asks for only so many jokes and pieces of trivia in a set period, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets how many and how long. The api also stops asking while Spoonacular says fewer points are left for the day than `api.quota.reserve`, so searches keep them. `api.pool.enabled` there makes it show one it fetched in the last hour instead, but leave it off unless Spoonacular has given you written permission to cache: its terms allow caching only with that. The gateway lets each client, by IP address, make 10 recipe searches and recipe details a minute and 30 a day, set on the recipes route in [`gateway/src/main/resources/application.yaml`](gateway/src/main/resources/application.yaml); past that, it answers 429 and says when to try again.
 
 ### With Docker
 
@@ -65,7 +65,7 @@ In PowerShell:
 $env:SPOONACULAR_API_KEY = '<your key>'; docker compose up --build
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. The gateway's port, 9000, is open to this machine only: the gateway takes a client's address from a header the UI's nginx sets, and anyone else reaching it could send their own.
 
 ### Without Docker
 
@@ -97,7 +97,7 @@ curl 'http://localhost:9000/api/recipes/633711?excludeIngredients=garlic%20powde
   --header 'Authorization: Bearer any-text'
 ```
 
-Every error answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem-details body. When Spoonacular fails, the api says how: 502 for a rejected key or an upstream error, 503 for a used-up daily quota, 429 for too many requests a minute, and 504 for a timeout.
+Every error answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem-details body. When Spoonacular fails, the api says how: 502 for a rejected key or an upstream error, 503 for a used-up daily quota, 429 for too many requests a minute, and 504 for a timeout. The gateway answers 429 as well, with `Retry-After`, when one client asks for more recipes than the rate limit allows.
 
 ## Develop
 

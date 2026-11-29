@@ -51,12 +51,37 @@ const kcalSection = (
   </Group>
 )
 
+const relativeTime = new Intl.RelativeTimeFormat('en')
+
+// When a 429 says searching works again, as "in 6 seconds" or "in 48 minutes". The gateway's limit per client sends
+// Retry-After in seconds; Spoonacular's own limit, which the api passes on as a 429 too, counts a minute's requests and
+// sends none.
+const retryTime = (response) => {
+  const seconds = Number(response.headers?.['retry-after'])
+  if (!(seconds > 0)) {
+    return 'in about a minute'
+  }
+  if (seconds < 60) {
+    return relativeTime.format(seconds, 'second')
+  }
+  return seconds < 3600
+    ? relativeTime.format(Math.ceil(seconds / 60), 'minute')
+    : relativeTime.format(Math.ceil(seconds / 3600), 'hour')
+}
+
 // What a failed search says. The api answers 503 only when Spoonacular's daily quota is used up, and a down api or
-// gateway answers 500 or 502, so a 503 means nothing else.
-const failureMessage = (error) =>
-  error.response?.status === 503
-    ? 'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.'
-    : 'The recipes could not be loaded. Please try again.'
+// gateway answers 500 or 502, so a 503 means nothing else. A 429 means too many searches in too short a time, so trying
+// again at once would fail too.
+const failureMessage = (error) => {
+  switch (error.response?.status) {
+    case 503:
+      return 'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.'
+    case 429:
+      return `Too many searches for now. Searching works again ${retryTime(error.response)}.`
+    default:
+      return 'The recipes could not be loaded. Please try again.'
+  }
+}
 
 // Whether two searches ask for the same recipes: spaces around the query don't make another search.
 const sameSearch = (a, b) => {

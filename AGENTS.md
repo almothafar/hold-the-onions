@@ -9,7 +9,7 @@ A request travels **UI → gateway → api → Spoonacular**. In development the
 | Path | What it is |
 | --- | --- |
 | `api/` | Spring Boot 4.2, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (search, jokes and trivia in our terms), `client/` (Spoonacular calls), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
-| `gateway/` | Spring Cloud Gateway Server WebMVC, its own wrapper. Routing and the bearer-token predicate live in `application.yaml`; there is almost no Java. |
+| `gateway/` | Spring Cloud Gateway Server WebMVC, its own wrapper. Routing, the bearer-token predicate and the rate limit per client live in `application.yaml`; the only Java is the rate limit's filter. |
 | `ui/` | React 19, React Router 8, Vite 8, Mantine 9. API calls in `src/services/`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
 | `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY` in the environment. |
 | `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
