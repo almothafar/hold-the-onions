@@ -19,7 +19,7 @@ import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
-import { retryTime } from 'src/views/recipes/retryTime'
+import { failureMessage } from 'src/views/recipes/failureMessage'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const sortOptions = [
@@ -52,18 +52,12 @@ const kcalSection = (
   </Group>
 )
 
-// What a failed search says. The api answers 503 only when Spoonacular's daily quota is used up, and a down api or
-// gateway answers 500 or 502, so a 503 means nothing else. A 429 means too many searches in too short a time, so trying
-// again at once would fail too.
-const failureMessage = (error) => {
-  switch (error.response?.status) {
-    case 503:
-      return 'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.'
-    case 429:
-      return `Too many searches for now. Searching works again ${retryTime(error.response)}.`
-    default:
-      return 'The recipes could not be loaded. Please try again.'
-  }
+// What a failed search says.
+const searchFailures = {
+  quotaUsedUp:
+    'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.',
+  tooMany: (retryTime) => `Too many searches for now. Searching works again ${retryTime}.`,
+  otherwise: 'The recipes could not be loaded. Please try again.',
 }
 
 // Whether two searches ask for the same recipes: spaces around the query don't make another search.
@@ -181,7 +175,7 @@ const RecipeList = () => {
       setLastSearch(search)
     } catch (error) {
       // The results stay those of the last search that worked, and the form stays as it was, so it can be sent again.
-      setFailure(failureMessage(error))
+      setFailure(failureMessage(error, searchFailures))
     } finally {
       setSearching(false)
     }

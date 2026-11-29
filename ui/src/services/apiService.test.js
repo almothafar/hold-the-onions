@@ -3,13 +3,13 @@ import { fetchJoke, fetchRecipeDetails, fetchTrivia, searchRecipe } from 'src/se
 import { userLogin, userLogout } from 'src/services/authService'
 
 // The gateway, faked at axios' transport: every request apiService sends lands here and gets an empty 200.
-const gateway = vi.hoisted(() => ({ requests: [], uris: [] }))
+const gateway = vi.hoisted(() => ({ requests: [] }))
 
 vi.mock('axios', async (importOriginal) => {
   const { default: axios } = await importOriginal()
+  gateway.uriOf = (config) => axios.getUri(config)
   const adapter = async (config) => {
     gateway.requests.push(config)
-    gateway.uris.push(axios.getUri(config))
     return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
   }
   return { default: { ...axios, create: (config) => axios.create({ ...config, adapter }) } }
@@ -18,12 +18,11 @@ vi.mock('axios', async (importOriginal) => {
 const sentAuthorization = () => gateway.requests.at(-1).headers.get('Authorization')
 
 // The path and query as the browser sends them.
-const sentUri = () => gateway.uris.at(-1)
+const sentUri = () => gateway.uriOf(gateway.requests.at(-1))
 
 describe('apiService', () => {
   beforeEach(() => {
     gateway.requests = []
-    gateway.uris = []
   })
 
   it.each([

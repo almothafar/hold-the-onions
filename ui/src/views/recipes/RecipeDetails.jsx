@@ -5,7 +5,7 @@ import PropTypes from 'prop-types'
 import { fetchRecipeDetails } from 'src/services/apiService'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeModel from 'src/views/recipes/RecipeModel'
-import { retryTime } from 'src/views/recipes/retryTime'
+import { failureMessage } from 'src/views/recipes/failureMessage'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
@@ -20,17 +20,13 @@ const sortedByName = (items) => [...items].sort(compareNames)
 // toLowerCase, unlike toLocaleLowerCase, lowers case the same way in every language, as the api does.
 const nameKey = (name) => name.toLowerCase()
 
-// What a failed recalculation says, as the search page does for a failed search: a 503 means Spoonacular's daily quota
-// is used up, and a 429 too many requests in too short a time, so trying again at once would fail too.
-const failureMessage = (error) => {
-  switch (error.response?.status) {
-    case 503:
-      return "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC."
-    case 429:
-      return `Too many recipe requests for now. Recalculating works again ${retryTime(error.response)}.`
-    default:
-      return 'The calories could not be recalculated. Please try again.'
-  }
+// What a failed recalculation says.
+const recalculationFailures = {
+  quotaUsedUp:
+    "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC.",
+  tooMany: (retryTime) =>
+    `Too many recipe requests for now. Recalculating works again ${retryTime}.`,
+  otherwise: 'Calculated calories could not be updated. Please try again.',
 }
 
 // Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
@@ -87,14 +83,20 @@ const RecipeDetails = (props) => {
   // The last recalculation's failure, as the message the panel shows; null while nothing failed.
   const [failure, setFailure] = useState(null)
 
+  const hasIngredients = ingredients?.length > 0
   const excludedNames = [...excluded].sort()
-  const exclusion = excludedNames.join('\n')
+  // The ticked names as one string, the key of their answer in recalculated.
+  const exclusionKey = excludedNames.join('\n')
   // With nothing excluded, the search result's own value is the answer.
-  const known = excluded.size === 0 || recalculated.has(exclusion)
-  const calculatedCalories =
-    excluded.size === 0 ? model.calculatedCalories : recalculated.get(exclusion)
+  const nothingExcluded = excluded.size === 0
+  const calculatedCaloriesKnown = nothingExcluded || recalculated.has(exclusionKey)
+  const calculatedCalories = nothingExcluded
+    ? model.calculatedCalories
+    : recalculated.get(exclusionKey)
 
-  const toggle = (name) =>
+  // Another tick leaves the last failure behind: it was about other ticks, and its time to wait runs on.
+  const toggle = (name) => {
+    setFailure(null)
     setExcluded((previous) => {
       const next = new Set(previous)
       if (!next.delete(nameKey(name))) {
@@ -102,6 +104,7 @@ const RecipeDetails = (props) => {
       }
       return next
     })
+  }
 
   // The answer belongs to the names it was asked for, whatever is ticked by the time it comes.
   const recalculate = async () => {
@@ -109,9 +112,9 @@ const RecipeDetails = (props) => {
     setFailure(null)
     try {
       const details = await fetchRecipeDetails(model.id, excludedNames)
-      setRecalculated((previous) => new Map(previous).set(exclusion, details.calculatedCalories))
+      setRecalculated((previous) => new Map(previous).set(exclusionKey, details.calculatedCalories))
     } catch (error) {
-      setFailure(failureMessage(error))
+      setFailure(failureMessage(error, recalculationFailures))
     } finally {
       setRecalculating(false)
     }
@@ -143,9 +146,10 @@ const RecipeDetails = (props) => {
               <Table.Th scope="row">
                 <CalculatedCaloriesLabel />
               </Table.Th>
-              {known ? (
+              {calculatedCaloriesKnown ? (
                 <>
-                  <Table.Td>{calculatedCalories}</Table.Td>
+                  {/* - for unknown, as the cards show it: the api can't add up calories an ingredient lacks. */}
+                  <Table.Td>{calculatedCalories ?? '-'}</Table.Td>
                   <Table.Td>kcal</Table.Td>
                 </>
               ) : (
@@ -202,10 +206,10 @@ const RecipeDetails = (props) => {
           <Title order={6} fz="md" fw={500}>
             Ingredients
           </Title>
-          {ingredients?.length > 0 && (
+          {hasIngredients && (
             <Button
               size="compact-sm"
-              disabled={known}
+              disabled={calculatedCaloriesKnown}
               loading={recalculating}
               onClick={recalculate}
             >
@@ -214,7 +218,7 @@ const RecipeDetails = (props) => {
           )}
         </Group>
       </Card.Section>
-      {ingredients?.length > 0 && (
+      {hasIngredients && (
         <Card.Section inheritPadding pt="xs">
           <Text size="sm" c="dimmed">
             Tick ingredients to leave them out of calculated calories, then press Recalculate.

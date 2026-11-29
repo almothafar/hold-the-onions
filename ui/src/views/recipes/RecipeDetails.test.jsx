@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
-import { AxiosError } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { fetchRecipeDetails } from 'src/services/apiService'
+import { failedWith } from 'src/test/failedWith'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
 
 // The gateway is the boundary: everything up to the fetchRecipeDetails call is real.
@@ -49,17 +49,8 @@ const rows = () =>
 const calculatedRow = () => rows().find(([header]) => header === 'Calculated')
 const excludeBox = (name) => screen.getByRole('checkbox', { name: `Exclude ${name}` })
 const recalculateButton = () => screen.getByRole('button', { name: 'Recalculate' })
-
-// A failed answer as axios rejects it: the status and headers come on the error's response, the headers' names in
-// lower case.
-const failedWith = (status, headers = {}) =>
-  new AxiosError(
-    `Request failed with status code ${status}`,
-    AxiosError.ERR_BAD_RESPONSE,
-    undefined,
-    undefined,
-    { status, headers, data: { status } },
-  )
+// The row an ingredient's checkbox sits in: rows have no name of their own.
+const ingredientRow = (name) => excludeBox(name).closest('tr')
 
 describe('RecipeDetails', () => {
   it('shows the recipe, then its ingredients and nutrients sorted by name', () => {
@@ -167,8 +158,8 @@ describe('RecipeDetails excluding ingredients', () => {
 
     expect(fetchRecipeDetails).not.toHaveBeenCalled()
     expect(calculatedRow()).toEqual(['Calculated', 'Press Recalculate'])
-    expect(excludeBox('honey').closest('tr')).toHaveStyle({ textDecoration: 'line-through' })
-    expect(excludeBox('oats').closest('tr')).not.toHaveStyle({ textDecoration: 'line-through' })
+    expect(ingredientRow('honey')).toHaveStyle({ textDecoration: 'line-through' })
+    expect(ingredientRow('oats')).not.toHaveStyle({ textDecoration: 'line-through' })
 
     await user.click(recalculateButton())
 
@@ -195,14 +186,28 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('shows the search result’s own value again, without asking, once nothing is ticked', async () => {
     const user = userEvent.setup()
+    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
     renderDetails()
-
     await user.click(excludeBox('honey'))
+    await user.click(recalculateButton())
+    await waitFor(() => expect(calculatedRow()).toEqual(['Calculated', '300', 'kcal']))
+
     await user.click(excludeBox('honey'))
 
     expect(calculatedRow()).toEqual(['Calculated', '416', 'kcal'])
     expect(recalculateButton()).toBeDisabled()
-    expect(fetchRecipeDetails).not.toHaveBeenCalled()
+    expect(fetchRecipeDetails).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows - when the api can’t add calculated calories up', async () => {
+    const user = userEvent.setup()
+    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: null })
+    renderDetails()
+    await user.click(excludeBox('honey'))
+
+    await user.click(recalculateButton())
+
+    await waitFor(() => expect(calculatedRow()).toEqual(['Calculated', '-', 'kcal']))
   })
 
   it('shows a value the api gave before without asking again', async () => {
@@ -255,7 +260,7 @@ describe('RecipeDetails excluding ingredients', () => {
       {},
       "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC.",
     ],
-    [500, {}, 'The calories could not be recalculated. Please try again.'],
+    [500, {}, 'Calculated calories could not be updated. Please try again.'],
   ])(
     'says what a %i means, and lets Recalculate be pressed again',
     async (status, headers, message) => {
@@ -271,6 +276,20 @@ describe('RecipeDetails excluding ingredients', () => {
       expect(recalculateButton()).toBeEnabled()
     },
   )
+
+  it('drops a failure’s message once the ticks change', async () => {
+    const user = userEvent.setup()
+    fetchRecipeDetails.mockRejectedValue(failedWith(429, { 'retry-after': '6' }))
+    renderDetails()
+    await user.click(excludeBox('honey'))
+    await user.click(recalculateButton())
+    await screen.findByRole('alert')
+
+    await user.click(excludeBox('honey'))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(calculatedRow()).toEqual(['Calculated', '416', 'kcal'])
+  })
 
   it('can’t exclude an ingredient without a name', () => {
     const withNameless = [...recipe.nutrition.ingredients, { amount: 1, unit: 'pinch' }]
