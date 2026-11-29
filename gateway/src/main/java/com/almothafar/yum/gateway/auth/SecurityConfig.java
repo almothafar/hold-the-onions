@@ -1,0 +1,78 @@
+package com.almothafar.yum.gateway.auth;
+
+import jakarta.servlet.DispatcherType;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
+
+import static org.springframework.security.config.Customizer.withDefaults;
+
+// Which requests need a login, and how the gateway signs and checks access tokens. Every path needs a valid access token except
+// gateway.auth.public-paths, so a route added to application.yaml is closed until it is opened there.
+@Configuration(proxyBeanMethods = false)
+class SecurityConfig {
+
+    // Made at every start and kept only in memory: nothing outside the gateway checks its tokens, so no key needs configuring. A restart ends every
+    // login, and the gateway runs as one instance.
+    private final KeyPair keys = newRsaKeyPair();
+
+    private static KeyPair newRsaKeyPair() {
+        try {
+            final KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            return generator.generateKeyPair();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("Every Java runtime has RSA", ex);
+        }
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder() {
+        return NimbusJwtEncoder.withKeyPair((RSAPublicKey) keys.getPublic(), (RSAPrivateKey) keys.getPrivate()).build();
+    }
+
+    // Accepts only RS256 signed with the key above, and checks the expiry.
+    @Bean
+    JwtDecoder jwtDecoder() {
+        return NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build();
+    }
+
+    // The token travels in the Authorization header, never in a cookie, so there is nothing for CSRF to forge, and no session to keep. An error
+    // page is open, so that a public path that fails shows its error rather than a 401.
+    // Spring Security describes the gateway at /.well-known/oauth-protected-resource (RFC 9728), which a 401's challenge points to. By default it
+    // says tokens are bound to a client certificate, and these aren't.
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, JsonMapper mapper) {
+        final ProblemDetailsEntryPoint entryPoint = new ProblemDetailsEntryPoint(mapper);
+        return http.authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers(auth.publicPaths().toArray(String[]::new))
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
+                .oauth2ResourceServer(server -> server.jwt(withDefaults())
+                        .authenticationEntryPoint(entryPoint)
+                        .protectedResourceMetadata(metadata -> metadata
+                                .protectedResourceMetadataCustomizer(about -> about.tlsClientCertificateBoundAccessTokens(false))))
+                .exceptionHandling(handling -> handling.authenticationEntryPoint(entryPoint))
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .build();
+    }
+}

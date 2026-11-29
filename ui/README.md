@@ -45,7 +45,7 @@ ui
 │   ├── assets/        # images bundled by Vite
 │   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards
 │   ├── layout/        # DefaultLayout, the shell around every page after login
-│   ├── services/      # apiService (the axios instance, every call to the gateway) and authService (the mock login)
+│   ├── services/      # apiService (the axios instance, every call to the gateway) and authService (logging in, and the access token)
 │   ├── test/          # Vitest setup: stubs for the browser APIs Mantine needs
 │   ├── views/         # pages: login, recipes, 404
 │   ├── _nav.jsx       # the sidebar's links

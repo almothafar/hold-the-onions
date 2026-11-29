@@ -3,18 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { fetchJoke, fetchTrivia } from 'src/services/apiService'
+import { fetchJoke, fetchTrivia, login } from 'src/services/apiService'
 import { isLoggedIn } from 'src/services/authService'
+import { failedWith } from 'src/test/failedWith'
 import Login from 'src/views/login/Login'
 
-// The gateway is the boundary; the trivia and the joke are third-party text from Spoonacular. Login is still a mock
-// that accepts anyone.
+// The gateway is the boundary; the trivia and the joke are third-party text from Spoonacular. Logging in answers an
+// access token unless a test says otherwise.
 vi.mock('src/services/apiService', () => ({
   fetchJoke: vi.fn(async () => 'A joke'),
   fetchTrivia: vi.fn(async () => 'A food fact'),
-  login: vi.fn(async (username, password) => ({
-    data: { username, password, token: 'this-is-mock' },
-  })),
+  login: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
 }))
 
 const renderLoginPage = () =>
@@ -129,21 +128,27 @@ describe('Login', () => {
     expect(screen.getByText('Jars from ancient tombs were still edible.').tagName).toBe('P')
   })
 
-  it('keeps Login disabled until the username and the password have six characters each', async () => {
+  it('keeps Login disabled until a username and a password are filled in', async () => {
     const user = userEvent.setup()
     renderLoginPage()
-
-    await user.type(usernameField(), 'tester')
-    await user.type(passwordField(), 'short')
     expect(loginButton()).toBeDisabled()
 
-    await user.type(passwordField(), '1')
+    await user.type(usernameField(), '   ')
+    await user.type(passwordField(), 'p')
+    expect(loginButton()).toBeDisabled()
+
+    await user.type(usernameField(), 'a')
     expect(loginButton()).toBeEnabled()
 
-    await user.clear(usernameField())
-    await user.type(usernameField(), 'teste')
+    await user.clear(passwordField())
     expect(loginButton()).toBeDisabled()
   })
+
+  const fillInAndLogIn = async (user) => {
+    await user.type(usernameField(), 'tester')
+    await user.type(passwordField(), 'secret1')
+    await user.click(loginButton())
+  }
 
   // Whether each submit event was cancelled, as seen once React has handled it: a submit nobody cancels makes the
   // browser send the form, and that reloads the page.
@@ -171,30 +176,61 @@ describe('Login', () => {
     expect(submits.cancelled).toEqual([true])
   })
 
-  it('logs you in and opens the recipe list', async () => {
+  it('logs you in with what you typed and opens the recipe list', async () => {
     const user = userEvent.setup()
     renderLoginPage()
 
-    await user.type(usernameField(), 'tester')
-    await user.type(passwordField(), 'secret1')
-    await user.click(loginButton())
+    await fillInAndLogIn(user)
 
     expect(await screen.findByText('The recipe list')).toBeInTheDocument()
+    expect(login).toHaveBeenCalledExactlyOnceWith('tester', 'secret1')
     expect(await isLoggedIn()).toBe(true)
   })
 
-  it('explains a username that is too short once you leave the field', async () => {
+  it('says the username or password is wrong when the gateway refuses them, and stays', async () => {
     const user = userEvent.setup()
+    login.mockRejectedValueOnce(failedWith(401))
     renderLoginPage()
 
-    await user.type(usernameField(), 'abc')
-    expect(usernameField()).not.toBeInvalid()
+    await fillInAndLogIn(user)
 
-    await user.tab()
-    expect(usernameField()).toBeInvalid()
-    expect(usernameField()).toHaveAccessibleDescription(/at least 6 characters long/)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password.')
+    expect(screen.queryByText('The recipe list')).not.toBeInTheDocument()
+    expect(await isLoggedIn()).toBe(false)
+    expect(loginButton()).toBeEnabled()
+  })
 
-    await user.type(usernameField(), 'def')
-    expect(usernameField()).not.toBeInvalid()
+  it.each([
+    ['the gateway fails', () => failedWith(502)],
+    ['no answer comes', () => new Error('Network Error')],
+  ])('asks to try again when %s', async (_, failure) => {
+    const user = userEvent.setup()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    login.mockRejectedValueOnce(failure())
+    renderLoginPage()
+
+    await fillInAndLogIn(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You could not be logged in. Please try again.',
+    )
+    expect(consoleError).toHaveBeenCalled()
+    expect(await isLoggedIn()).toBe(false)
+  })
+
+  it('takes the failure away when you log in again', async () => {
+    const user = userEvent.setup()
+    let answer
+    login.mockRejectedValueOnce(failedWith(401))
+    login.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    renderLoginPage()
+    await fillInAndLogIn(user)
+    await screen.findByRole('alert')
+
+    await user.click(loginButton())
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    answer({ accessToken: 'token-from-gateway', expiresIn: 900 })
+    expect(await screen.findByText('The recipe list')).toBeInTheDocument()
   })
 })

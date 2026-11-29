@@ -45,7 +45,14 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 @RequestMapping("/recipes")
 @Slf4j
 @Validated
-@SecurityScheme(name = "BearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT", in = SecuritySchemeIn.HEADER)
+@SecurityScheme(
+        name = "BearerAuth",
+        type = SecuritySchemeType.HTTP,
+        scheme = "bearer",
+        bearerFormat = "JWT",
+        in = SecuritySchemeIn.HEADER,
+        description = "An access token from the gateway: POST /api/auth/login with a username and a password as JSON answers one. "
+                + "The api on its own, on :8080, doesn't check it.")
 @SecurityRequirement(name = "BearerAuth")
 // Declaring any response here stops springdoc inferring the 200 from each method, so it is declared too.
 @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)

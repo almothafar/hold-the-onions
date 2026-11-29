@@ -4,7 +4,6 @@ import { MantineProvider } from '@mantine/core'
 import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchRecipe } from 'src/services/apiService'
-import { userLogin } from 'src/services/authService'
 import { failedWith } from 'src/test/failedWith'
 import RecipeSearch from 'src/views/recipes/RecipeSearch'
 
@@ -94,8 +93,10 @@ const search = async (user, query) => {
 }
 
 describe('RecipeSearch', () => {
-  beforeEach(async () => {
-    await userLogin('tester', 'secret1')
+  beforeEach(() => {
+    // Logged in, as a login leaves the browser: logging in itself would call the gateway, which this mock doesn't
+    // replace for authService (the import cycle between the two services).
+    localStorage.setItem('token', 'token-from-gateway')
     searchFinds(0)
   })
 

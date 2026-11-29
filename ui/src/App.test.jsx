@@ -19,7 +19,7 @@ const html = document.documentElement
 // transitions and portals.
 const openApp = (path, { loggedIn = true } = {}) => {
   if (loggedIn) {
-    localStorage.setItem('token', 'this-is-mock')
+    localStorage.setItem('token', 'token-from-gateway')
   }
   window.history.pushState({}, '', path)
   render(

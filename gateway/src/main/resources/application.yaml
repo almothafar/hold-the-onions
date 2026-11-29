@@ -9,9 +9,21 @@ management:
       exposure:
         include: health
 
+# Logging in (POST /api/auth/login) gives an access token, which every path but these needs. Who may log in comes from the environment: GATEWAY_AUTH_USERS_0_USERNAME and GATEWAY_AUTH_USERS_0_PASSWORD, then _1_ and so on.
+gateway:
+  auth:
+    access-token-lifetime: 15m
+    # What the login page shows before anyone logs in, the api's documentation, logging in, and the container's health check.
+    public-paths: /api/jokes/**, /api/trivia/**, /api/swagger-ui/**, /api/v3/api-docs/**, /api/auth/**, /actuator/health/**
+
 spring:
   application:
     name: gateway
+
+  # The gateway's own errors (a refused login, an unknown path) answer with problem details, as the api's do.
+  mvc:
+    problemdetails:
+      enabled: true
 
   cloud:
     gateway:
@@ -22,14 +34,13 @@ spring:
               uri: ${API_URI:http://127.0.0.1:8080}
               predicates:
                 - Path=/api/recipes/**
-                - Header=Authorization, Bearer [0-9a-zA-Z-.]*
-              # Recipe search and recipe details spend Spoonacular's daily quota (a search about 1.7 points), so each client may make only so many. A request without a token doesn't match the route, so it isn't counted.
+              # Recipe search and recipe details spend Spoonacular's daily quota (a search about 1.7 points), so each client may make only so many. A request without a valid access token is refused before it reaches the route, so it isn't counted.
               filters:
                 - name: RateLimitPerClient
                   args:
                     perMinute: 10
                     perDay: 30
-            # What the login page shows before anyone logs in, so no bearer token.
+            # What the login page shows before anyone logs in, so it is in gateway.auth.public-paths, as Swagger's paths are.
             - id: misc-service
               uri: ${API_URI:http://127.0.0.1:8080}
               predicates:

@@ -7,6 +7,9 @@ services:
     restart: always
     environment:
       API_URI: http://backend:8080
+      # Who may log in: one user, from the environment compose runs in. Add _1_ and on for more.
+      GATEWAY_AUTH_USERS_0_USERNAME: $GATEWAY_AUTH_USERS_0_USERNAME
+      GATEWAY_AUTH_USERS_0_PASSWORD: $GATEWAY_AUTH_USERS_0_PASSWORD
     networks:
       - api-gateway
       - gateway-ui
