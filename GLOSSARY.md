@@ -66,7 +66,7 @@ _Avoid_: stars, likes.
 Spoonacular's price per serving (`pricePerServing`), passed through unchanged.
 
 **Gateway**:
-The entry point on `:9000`. It routes `/api/**` to the api and decides which routes need a bearer token. It does not validate tokens yet.
+The entry point on `:9000`. It routes `/api/**` to the api, decides which routes need a bearer token, and holds each client to the rate limit. It does not validate tokens yet.
 _Avoid_: proxy, API gateway service.
 
 **Spoonacular**:
@@ -84,10 +84,14 @@ A random food fact from Spoonacular (`GET /api/trivia/random`), what the login p
 
 **Fetch limit**:
 How often the api asks Spoonacular for jokes, or for trivia, for all callers together: at most a number of calls in any period of a set length (`api.jokes.fetch-limit`, `api.trivia.fetch-limit`). It counts calls, not points, and doesn't see what searches spend: the quota reserve does. Past it, the api answers without asking: from the pool when that is switched on, otherwise the fallback text. A call Spoonacular answers with an error doesn't count, since it charges nothing for one; a call that gets no answer, such as a timeout, does.
-_Avoid_: rate limit (a limit per client, which #24 plans at the gateway), quota (Spoonacular's points per key and day).
+_Avoid_: rate limit (the gateway's limit per client on recipe requests), quota (Spoonacular's points per key and day).
 
 **Pool**:
 The jokes, and the trivia, the api fetched from Spoonacular in the last hour. When it has no new text to answer, past the fetch limit for one or below the quota reserve, it answers one of them instead of the fallback text. A joke skipped as about religion never joins it. Switched off by default (`api.pool.enabled`), and it stays off until Spoonacular gives written permission: its terms allow caching only with that, for at most an hour. Switched off, the api keeps nothing and browsers keep a text for 30 seconds; switched on, browsers keep nothing, so every click asks the api again.
 
 **Quota reserve**:
 The points of Spoonacular's daily quota the api keeps for searches (`api.quota.reserve`). Every answer Spoonacular charges for says how many points are left (`X-API-Quota-Left`). While the latest one, a search's included, says fewer than the reserve, the api asks for no jokes or trivia and answers as past the fetch limit. It asks again once a later answer shows the reserve left, or at midnight UTC, when the quota resets. Before the day's first charged answer it asks as usual. Searches are never stopped.
+
+**Rate limit**:
+How many recipe searches and recipe details, counted together, each client may ask the gateway for: 10 a minute and 30 a day, set by `RateLimitPerClient` on the recipes route in the gateway's `application.yaml`. A client is an IP address, which the UI's nginx passes on in `X-Forwarded-For`. Past the limit, the gateway answers 429 with `Retry-After` and passes nothing on. The counts live in the gateway's memory, so a restart starts them again. It holds back one client, not all of them together: many clients can still use up the quota.
+_Avoid_: fetch limit (the api's, on jokes and trivia, for all callers together), throttling.

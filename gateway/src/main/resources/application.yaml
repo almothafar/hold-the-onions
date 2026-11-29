@@ -23,6 +23,13 @@ spring:
               predicates:
                 - Path=/api/recipes/**
                 - Header=Authorization, Bearer [0-9a-zA-Z-.]*
+              # Recipe search and recipe details spend Spoonacular's daily quota (a search about 1.7 points), so each client may make only so many.
+              # A request without a token doesn't match the route, so it isn't counted.
+              filters:
+                - name: RateLimitPerClient
+                  args:
+                    perMinute: 10
+                    perDay: 30
             # What the login page shows before anyone logs in, so no bearer token.
             - id: misc-service
               uri: ${API_URI:http://127.0.0.1:8080}

@@ -81,7 +81,7 @@ jobs:
       - name: Build Docker image
         run: docker build --tag yum-ui:ci .
 
-      # Starts the image with no gateway, then a stand-in gateway (a plain nginx that logs the token, path and query of what it gets), and checks what the image serves, what it passes on, and that it doesn't run as root. It reports every check that fails before failing.
+      # Starts the image with no gateway, then a stand-in gateway (a plain nginx that logs the token, path, query and forwarded address of what it gets), and checks what the image serves, what it passes on, and that it doesn't run as root. It reports every check that fails before failing.
       - name: Start the image
         run: |
           failed=0
@@ -118,7 +118,7 @@ jobs:
           code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:3000$search" || true)
           [ "$code" = 502 ] || fail "With no gateway, a search answers $code"
           cat > "$RUNNER_TEMP/gateway.conf" <<'EOF'
-          log_format seen '$http_authorization $request_uri';
+          log_format seen '$http_authorization $request_uri $http_x_forwarded_for $http_forwarded';
           server {
               listen 80;
               access_log /dev/stdout seen;
@@ -130,12 +130,27 @@ jobs:
           for _ in $(seq 30); do
             code=$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Authorization: Bearer this-is-mock' "http://localhost:3000$search" || true)
             seen=$(docker logs gateway 2> /dev/null || true)
-            grep -qxF "Bearer this-is-mock $search" <<< "$seen" && break
+            grep -qF "Bearer this-is-mock $search " <<< "$seen" && break
             sleep 1
           done
           echo "The stand-in gateway got:"
           grep -F ' /api/' <<< "$seen" || true
-          grep -qxF "Bearer this-is-mock $search" <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
+          grep -qF "Bearer this-is-mock $search " <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
+
+          # The gateway limits recipe requests per client, so a browser mustn't pass for another: whatever it sends in X-Forwarded-For and Forwarded, the
+          # gateway gets the address the image saw it at (the first field of the image's access log) in X-Forwarded-For, and no Forwarded.
+          curl --silent --output /dev/null --header 'Authorization: Bearer this-is-mock' --header 'X-Forwarded-For: 192.0.2.1' --header 'Forwarded: for=192.0.2.1' \
+            http://localhost:3000/api/recipes/716429 || true
+          for _ in $(seq 10); do
+            got=$(docker logs gateway 2> /dev/null | grep -F ' /api/recipes/716429 ' || true)
+            browser=$(docker logs ui 2> /dev/null | grep -F '"GET /api/recipes/716429 ' | cut -d ' ' -f 1 || true)
+            [ -n "$got" ] && [ -n "$browser" ] && break
+            sleep 1
+          done
+          echo "The image saw the browser at ${browser:-nothing}; the stand-in gateway got: ${got:-nothing}"
+          read -r _ _ _ address forwarded <<< "$got"
+          [ -n "$browser" ] && [ "$address" = "$browser" ] && [ "$forwarded" = - ] \
+            || fail "The gateway didn't get the browser's address alone: X-Forwarded-For ${address:-none}, Forwarded ${forwarded:-none}"
 
           docker logs ui
           exit "$failed"

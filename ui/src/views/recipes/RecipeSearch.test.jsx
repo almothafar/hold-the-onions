@@ -58,14 +58,15 @@ const searchWaits = () => {
   return respond
 }
 
-// A failed answer as axios rejects it: the status comes on the error's response.
-const failedWith = (status) =>
+// A failed answer as axios rejects it: the status and headers come on the error's response, the headers' names in
+// lower case.
+const failedWith = (status, headers = {}) =>
   new AxiosError(
     `Request failed with status code ${status}`,
     AxiosError.ERR_BAD_RESPONSE,
     undefined,
     undefined,
-    { status, data: { status } },
+    { status, headers, data: { status } },
   )
 
 // Chrome takes focus off a control once it is disabled and leaves it on the page; jsdom keeps it where it was. The
@@ -354,7 +355,39 @@ describe('RecipeSearch', () => {
     })
 
     it.each([
-      ['429, the rate limit', failedWith(429)],
+      ['1', 'in 1 second'],
+      ['6', 'in 6 seconds'],
+      ['61', 'in 2 minutes'],
+      ['2700', 'in 45 minutes'],
+      ['3601', 'in 2 hours'],
+    ])(
+      'says when searching works again after a 429 with Retry-After: %s',
+      async (retryAfter, when) => {
+        searchRecipe.mockRejectedValue(failedWith(429, { 'retry-after': retryAfter }))
+        const user = await renderSearchPage()
+
+        await search(user, 'honey')
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent(`Too many searches for now. Searching works again ${when}.`)
+        expect(alert).not.toHaveTextContent('Please try again')
+      },
+    )
+
+    // Spoonacular's own limit, which the api passes on, counts a minute's requests.
+    it('says to wait about a minute after a 429 without Retry-After', async () => {
+      searchRecipe.mockRejectedValue(failedWith(429))
+      const user = await renderSearchPage()
+
+      await search(user, 'honey')
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(
+        'Too many searches for now. Searching works again in about a minute.',
+      )
+    })
+
+    it.each([
       ['502, a rejected key or a broken Spoonacular', failedWith(502)],
       ['504, a timeout', failedWith(504)],
       ['no answer at all', new AxiosError('Network Error', AxiosError.ERR_NETWORK)],
