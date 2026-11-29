@@ -23,8 +23,7 @@ spring:
               predicates:
                 - Path=/api/recipes/**
                 - Header=Authorization, Bearer [0-9a-zA-Z-.]*
-              # Recipe search and recipe details spend Spoonacular's daily quota (a search about 1.7 points), so each client may make only so many.
-              # A request without a token doesn't match the route, so it isn't counted.
+              # Recipe search and recipe details spend Spoonacular's daily quota (a search about 1.7 points), so each client may make only so many. A request without a token doesn't match the route, so it isn't counted.
               filters:
                 - name: RateLimitPerClient
                   args:

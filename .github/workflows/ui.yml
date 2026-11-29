@@ -137,8 +137,7 @@ jobs:
           grep -F ' /api/' <<< "$seen" || true
           grep -qF "Bearer this-is-mock $search " <<< "$seen" || fail "The search didn't reach the gateway as sent; the last answer was $code"
 
-          # The gateway limits recipe requests per client, so a browser mustn't pass for another: whatever it sends in X-Forwarded-For and Forwarded, the
-          # gateway gets the address the image saw it at (the first field of the image's access log) in X-Forwarded-For, and no Forwarded.
+          # The gateway limits recipe requests per client, so a browser mustn't pass for another: whatever it sends in X-Forwarded-For and Forwarded, the gateway gets the address the image saw it at (the first field of the image's access log) in X-Forwarded-For, and no Forwarded.
           curl --silent --output /dev/null --header 'Authorization: Bearer this-is-mock' --header 'X-Forwarded-For: 192.0.2.1' --header 'Forwarded: for=192.0.2.1' \
             http://localhost:3000/api/recipes/716429 || true
           for _ in $(seq 10); do

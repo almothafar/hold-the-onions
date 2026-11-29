@@ -124,7 +124,7 @@ class RateLimitIntegrationTest {
     void doesNotLimitOtherRoutes() {
         useUpTheMinute("203.0.113.4");
 
-        for (final String path : List.of("/api/jokes/random", "/api/trivia/random", "/api/v3/api-docs")) {
+        for (final String path : List.of("/api/jokes/random", "/api/trivia/random", "/api/v3/api-docs", "/api/swagger-ui/index.html")) {
             for (int request = 0; request < 15; request++) {
                 client.get().uri(path).header(X_FORWARDED_FOR, "203.0.113.4").exchange().expectStatus().isOk();
             }
