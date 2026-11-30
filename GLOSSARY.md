@@ -66,21 +66,29 @@ _Avoid_: stars, likes.
 Spoonacular's price per serving (`pricePerServing`), passed through unchanged.
 
 **Gateway**:
-The entry point on `:9000`. It routes `/api/**` to the api, decides which routes need a bearer token, and holds each client to the rate limit. It does not validate tokens yet.
+The entry point on `:9000`. It answers logins, lets a request through to a path that isn't public only with a valid access token, routes `/api/**` to the api, and holds each client to the rate limit.
 _Avoid_: proxy, API gateway service.
 
 **Spoonacular**:
 The third-party food API behind every recipe. Quota-limited per key; the key comes from `SPOONACULAR_API_KEY` and never leaves the api.
 
-**Mock login**:
-The UI's login page. It checks nothing on a server: any username and password of six or more characters is accepted, and only the mock token it returns is kept in `localStorage`, then sent as `Authorization: Bearer <token>`.
-_Avoid_: authentication, sign-in (until there is real authentication).
+**Login**:
+Proving to the gateway, with a username and a password, that you are one of its users (`POST /api/auth/login`). It answers with an access token. The users come from the gateway's configuration: there is no sign-up and no password reset.
+_Avoid_: sign-in, mock login.
+
+**Access token**:
+What a login answers with: a JWT the gateway signs, naming the user and accepted for 15 minutes, sent as `Authorization: Bearer <token>` to every path that isn't public. A gateway restart makes every one invalid.
+_Avoid_: session, bearer token (Bearer is how it is sent, not what it is).
+
+**Public path**:
+A path anyone may call without a login: the joke, the trivia, the API docs, the login itself and the health check (`gateway.auth.public-paths`). Every other path needs an access token, so a new route starts closed.
+_Avoid_: open route, unprotected route.
 
 **Joke**:
-A random food joke from Spoonacular (`GET /api/jokes/random`), which Spoonacular marks as for adults. The login page shows one in place of the trivia only when you ask for one, and goes back to the same trivia without another call. Not behind the bearer-token route. A joke about religion is skipped: the api recognises it by the phrases in `api.jokes.blocked-phrases` and asks for another, up to three tries, then answers one from the pool or a fallback joke. Every try counts against the jokes' fetch limit.
+A random food joke from Spoonacular (`GET /api/jokes/random`), which Spoonacular marks as for adults. The login page shows one in place of the trivia only when you ask for one, and goes back to the same trivia without another call. A public path. A joke about religion is skipped: the api recognises it by the phrases in `api.jokes.blocked-phrases` and asks for another, up to three tries, then answers one from the pool or a fallback joke. Every try counts against the jokes' fetch limit.
 
 **Trivia**:
-A random food fact from Spoonacular (`GET /api/trivia/random`), what the login page shows first on every visit. Not behind the bearer-token route, and not filtered: it states facts. Asked for under a fetch limit of its own.
+A random food fact from Spoonacular (`GET /api/trivia/random`), what the login page shows first on every visit. A public path, and not filtered: it states facts. Asked for under a fetch limit of its own.
 
 **Fetch limit**:
 How often the api asks Spoonacular for jokes, or for trivia, for all callers together: at most a number of calls in any period of a set length (`api.jokes.fetch-limit`, `api.trivia.fetch-limit`). It counts calls, not points, and doesn't see what searches spend: the quota reserve does. Past it, the api answers without asking: from the pool when that is switched on, otherwise the fallback text. A call Spoonacular answers with an error doesn't count, since it charges nothing for one; a call that gets no answer, such as a timeout, does.

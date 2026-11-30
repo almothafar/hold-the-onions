@@ -1,14 +1,15 @@
 import { login } from 'src/services/apiService'
 
-// Only the token is kept: the password never reaches localStorage.
+// Only the access token is kept: the password never reaches localStorage.
 const TOKEN_KEY = 'token'
 
 // Earlier versions kept the whole login response under 'user', password included. Runs once, when the app loads.
 localStorage.removeItem('user')
 
+// Fails as the gateway's answer does: a 401 for a wrong username or password.
 export const userLogin = async (username, password) => {
-  const response = await login(username, password)
-  localStorage.setItem(TOKEN_KEY, response.data.token)
+  const { accessToken } = await login(username, password)
+  localStorage.setItem(TOKEN_KEY, accessToken)
 }
 
 export const userLogout = async () => {

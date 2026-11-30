@@ -87,12 +87,12 @@ jobs:
       - name: Build Docker image
         run: docker build --tag yum-${{ matrix.service }}:ci .
 
-      # Starts the image and waits for its health check, then checks it doesn't run as root. A placeholder key is enough: health never calls Spoonacular.
+      # Starts the image and waits for its health check, then checks it doesn't run as root. A placeholder key is enough, since health never calls Spoonacular; the gateway needs a user to start.
       - name: Start the image
         env:
           CONTAINER: yum-${{ matrix.service }}
         run: |
-          docker run --detach --name "$CONTAINER" --env SPOONACULAR_API_KEY=placeholder "$CONTAINER:ci"
+          docker run --detach --name "$CONTAINER" --env SPOONACULAR_API_KEY=placeholder --env GATEWAY_AUTH_USERS_0_USERNAME=ci --env GATEWAY_AUTH_USERS_0_PASSWORD=placeholder "$CONTAINER:ci"
           for _ in $(seq 60); do
             status=$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER")
             [ "$status" = starting ] || break

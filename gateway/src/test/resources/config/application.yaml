@@ -1,0 +1,6 @@
+# The user every test logs in as. Boot reads config/application.yaml on top of application.yaml, so the shipped configuration still applies.
+gateway:
+  auth:
+    users:
+      - username: reader
+        password: test-password

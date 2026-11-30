@@ -7,6 +7,7 @@ const RANDOM_JOKE_URL = '/jokes/random'
 const RANDOM_TRIVIA_URL = '/trivia/random'
 const SEARCH_RECIPE_URL = '/recipes'
 const RECIPE_DETAILS_URL = (id) => `/recipes/${id}`
+const LOGIN_URL = '/auth/login'
 
 const apiService = axios.create({
   baseURL: API_BASE_URL,
@@ -43,7 +44,8 @@ export const fetchRecipeDetails = async (id, excludeIngredients) => {
   return response.data
 }
 
+// The gateway checks the username and password itself and answers with an access token: { accessToken, expiresIn }.
 export const login = async (username, password) => {
-  // This is just mock the login
-  return Promise.resolve({ data: { username, password, token: 'this-is-mock' } })
+  const response = await apiService.post(LOGIN_URL, { username, password })
+  return response.data
 }

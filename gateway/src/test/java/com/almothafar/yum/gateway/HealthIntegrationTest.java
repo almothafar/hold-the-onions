@@ -9,7 +9,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import static com.almothafar.yum.gateway.common.TestLogin.authorization;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
 // What the image's health check asks for, and that nothing else of Actuator is open. No api runs here: the gateway is healthy without one.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -47,9 +49,11 @@ class HealthIntegrationTest {
                 .doesNotExist();
     }
 
+    // Not even after a login: they need one, like any path not in gateway.auth.public-paths, and with one they aren't there.
     @ParameterizedTest
     @ValueSource(strings = {"/actuator/env", "/actuator/configprops", "/actuator/beans", "/actuator/mappings", "/actuator/loggers"})
     void noOtherActuatorEndpointIsOpen(String path) {
-        client.get().uri(path).exchange().expectStatus().isNotFound();
+        client.get().uri(path).exchange().expectStatus().isUnauthorized();
+        client.get().uri(path).header(AUTHORIZATION, authorization(client)).exchange().expectStatus().isNotFound();
     }
 }

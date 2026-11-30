@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import {
+  Alert,
   Anchor,
   Box,
   Button,
@@ -17,18 +18,20 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconLock, IconUser } from '@tabler/icons-react'
+import { IconAlertTriangle, IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
 import classes from './Login.module.css'
 
-const MIN_LENGTH = 6
+// The gateway answers a wrong username or password with a 401, and says no more, so neither does the page.
+const WRONG_CREDENTIALS = 'Wrong username or password.'
+const NOT_LOGGED_IN = 'You could not be logged in. Please try again.'
 
 const Login = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  // A field's hint waits until you leave it, so it doesn't interrupt typing.
-  const [leftField, setLeftField] = useState({ username: false, password: false })
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [failure, setFailure] = useState(null)
   const [trivia, setTrivia] = useState('')
   // The joke shown in place of the trivia, or null while the trivia shows. Spoonacular's jokes are for adults, so the
   // page starts on the trivia and only asks for a joke when you do. Nothing is kept: every visit starts on the trivia.
@@ -40,14 +43,25 @@ const Login = () => {
   // Third-party text, so it is rendered as text: one paragraph per line, never as markup.
   const lines = (showingJoke ? joke : trivia).split('\n').filter((line) => line.trim())
 
-  const validUsername = username.length >= MIN_LENGTH
-  const validPassword = password.length >= MIN_LENGTH
+  // The gateway decides whether they are right; it only needs both.
+  const filledIn = username.trim() !== '' && password !== ''
 
   // The page logs you in itself: left to the browser, the form would also be sent, and that reloads the page.
   const login = async (event) => {
     event.preventDefault()
-    await userLogin(username, password)
-    navigate('/recipes', { replace: true })
+    setFailure(null)
+    setLoggingIn(true)
+    try {
+      await userLogin(username, password)
+      navigate('/recipes', { replace: true })
+    } catch (error) {
+      const wrongCredentials = error.response?.status === 401
+      if (!wrongCredentials) {
+        console.error('Error logging in:', error)
+      }
+      setFailure(wrongCredentials ? WRONG_CREDENTIALS : NOT_LOGGED_IN)
+      setLoggingIn(false)
+    }
   }
 
   useEffect(() => {
@@ -76,42 +90,33 @@ const Login = () => {
               <form onSubmit={login}>
                 <Title order={1}>Login</Title>
                 <Text c="dimmed" mb="lg">
-                  Sign In to your account
+                  Log in to search for recipes
                 </Text>
                 <Stack gap="md">
                   <TextInput
                     value={username}
                     onChange={(event) => setUsername(event.currentTarget.value)}
-                    onBlur={() => setLeftField((left) => ({ ...left, username: true }))}
                     placeholder="Username"
                     autoComplete="username"
                     leftSection={<IconUser size={16} />}
-                    minLength={MIN_LENGTH}
-                    error={
-                      leftField.username &&
-                      !validUsername &&
-                      'Please provide a valid username (demo hint: it should be at least 6 characters long).'
-                    }
                     required
                   />
                   <PasswordInput
                     value={password}
                     onChange={(event) => setPassword(event.currentTarget.value)}
-                    onBlur={() => setLeftField((left) => ({ ...left, password: true }))}
                     placeholder="Password"
                     autoComplete="current-password"
                     leftSection={<IconLock size={16} />}
-                    minLength={MIN_LENGTH}
-                    error={
-                      leftField.password &&
-                      !validPassword &&
-                      'Please provide a valid password (demo hint: it should be at least 6 characters long).'
-                    }
                     required
                   />
                 </Stack>
+                {failure && (
+                  <Alert color="red" icon={<IconAlertTriangle />} title="Login failed" mt="md">
+                    {failure}
+                  </Alert>
+                )}
                 <Group justify="space-between" mt="xl">
-                  <Button type="submit" disabled={!(validUsername && validPassword)} px="xl">
+                  <Button type="submit" disabled={!filledIn} loading={loggingIn} px="xl">
                     Login
                   </Button>
                   <HoverCard position="top" withArrow>
@@ -121,10 +126,10 @@ const Login = () => {
                       </Anchor>
                     </HoverCard.Target>
                     <HoverCard.Dropdown maw={280}>
-                      <Text fw={700}>Guess what!</Text>
+                      <Text fw={700}>No reset here</Text>
                       <Text size="sm">
-                        There is no need to provide any username/password, this is just a mock, just
-                        type anything :)
+                        Users come from the gateway&apos;s configuration, so ask whoever runs this
+                        app.
                       </Text>
                     </HoverCard.Dropdown>
                   </HoverCard>

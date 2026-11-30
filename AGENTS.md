@@ -2,16 +2,16 @@
 
 Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api/docs) API, built as a full-stack assignment: a Spring Boot API behind a Spring Cloud gateway, with a React UI. This file is the rulebook for anyone changing the repo, human or agent. Nothing in it is tool-specific.
 
-A request travels **UI → gateway → api → Spoonacular**. In development the Vite server proxies `/api` to the gateway on `:9000`. The gateway decides which routes need a bearer token and forwards to the api on `:8080` (servlet context `/api`), which calls Spoonacular with the key from `SPOONACULAR_API_KEY`.
+A request travels **UI → gateway → api → Spoonacular**. In development the Vite server proxies `/api` to the gateway on `:9000`. The gateway answers logins, lets a request through to a path that isn't public only with a valid access token, and forwards to the api on `:8080` (servlet context `/api`), which calls Spoonacular with the key from `SPOONACULAR_API_KEY`.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `api/` | Spring Boot 4.2, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (search, jokes and trivia in our terms), `client/` (Spoonacular calls), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
-| `gateway/` | Spring Cloud Gateway Server WebMVC, its own wrapper. Routing, the bearer-token predicate and the rate limit per client live in `application.yaml`; the only Java is the rate limit's filter. |
+| `gateway/` | Spring Cloud Gateway Server WebMVC and Spring Security, its own wrapper. Routing, the public paths and the rate limit per client live in `application.yaml`. `auth/` has the login and the access-token checks; the rest of the Java is the rate limit's filter. |
 | `ui/` | React 19, React Router 8, Vite 8, Mantine 9. API calls in `src/services/`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
-| `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY` in the environment. |
+| `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY`, `GATEWAY_AUTH_USERS_0_USERNAME` and `GATEWAY_AUTH_USERS_0_PASSWORD` in the environment. |
 | `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
 
 The two Gradle builds are independent: run Gradle from inside `api/` or `gateway/`, never from the root.
@@ -21,7 +21,7 @@ The two Gradle builds are independent: run Gradle from inside `api/` or `gateway
 ```bash
 # api/ or gateway/
 ./gradlew build                  # compile + tests
-./gradlew bootRun                # api on :8080 (needs SPOONACULAR_API_KEY to start), gateway on :9000; SPRING_PROFILES_ACTIVE=dev adds DEBUG logs
+./gradlew bootRun                # api on :8080 (needs SPOONACULAR_API_KEY to start), gateway on :9000 (needs a user: GATEWAY_AUTH_USERS_0_USERNAME, GATEWAY_AUTH_USERS_0_PASSWORD); SPRING_PROFILES_ACTIVE=dev adds DEBUG logs
 
 # ui/
 pnpm install --frozen-lockfile
@@ -31,10 +31,10 @@ pnpm run build
 pnpm start                       # dev server on :3000, proxies /api to GATEWAY_API_URL (default http://127.0.0.1:9000)
 
 # everything
-SPOONACULAR_API_KEY=<key> docker compose up --build    # UI on :3000, gateway on :9000
+SPOONACULAR_API_KEY=<key> GATEWAY_AUTH_USERS_0_USERNAME=<username> GATEWAY_AUTH_USERS_0_PASSWORD=<password> docker compose up --build    # UI on :3000, gateway on :9000
 ```
 
-Swagger UI: `http://localhost:8080/api/swagger-ui/index.html` (or `:9000` through the gateway). Protected routes need `Authorization: Bearer <anything>`, because authentication is still a mock.
+Swagger UI: `http://localhost:8080/api/swagger-ui/index.html` (or `:9000` through the gateway). Through the gateway, recipes need `Authorization: Bearer <access token>`, the `accessToken` that `POST /api/auth/login` answers with; the api on its own checks no token.
 
 ## Verification gate
 
@@ -75,6 +75,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 ## Tests
 
 - **api**: JUnit 5, Mockito and AssertJ. Unit test classes are named `*UnitTest`; a controller tested over HTTP is a `*WebMvcTest` (`@WebMvcTest`, `MockMvcTester`, the service as a `@MockitoBean`); what only a running server does, such as the error page, is an `*IntegrationTest` (`@SpringBootTest(webEnvironment = RANDOM_PORT)`, `RestTestClient`). Parameterized cases with several arguments use `@MethodSource` providers, as in `RecipeControllerUnitTest`; a list of single values may use `@ValueSource`, with `@NullAndEmptySource` when null and empty belong in it. Shared fixtures live in `common/RecipeTestData`.
+- **gateway**: test classes are named as in the api. Routes are tested against the running gateway and a stand-in api (a JDK `HttpServer`), as `GatewayRoutesIntegrationTest` does. Every test has a user, from `src/test/resources/config/application.yaml`, which Boot reads on top of the shipped one; a test that needs an access token logs in with `common/TestLogin`, and `common/TestTokens` makes the ones no login answers with: expired, or signed by someone else.
 - **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been.
 - **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
 - **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.js`, or `*.test.jsx` when it renders) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real; tests of `apiService` itself fake axios' transport instead and assert on the request, as `apiService.test.js` does. Render anything built with Mantine inside `<MantineProvider env="test">`, as `App.test.jsx` does; `src/test/setup.js` stubs the browser APIs Mantine needs. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.jsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.

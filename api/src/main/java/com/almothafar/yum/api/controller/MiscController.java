@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 
-// The texts the login page shows before anyone logs in: the gateway routes these paths without a bearer token.
+// The texts the login page shows before anyone logs in: the gateway routes these paths without an access token.
 @RestController
 @Slf4j
 @Validated

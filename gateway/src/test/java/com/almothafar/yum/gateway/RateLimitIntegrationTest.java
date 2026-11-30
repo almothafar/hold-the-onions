@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.almothafar.yum.gateway.common.TestLogin.authorization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -28,8 +29,6 @@ import static org.springframework.http.HttpHeaders.RETRY_AFTER;
 // of its own, named by the address in X-Forwarded-For, since the counts last as long as the gateway does.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class RateLimitIntegrationTest {
-
-    private static final String TOKEN = "Bearer this-is-mock";
 
     private static final String X_FORWARDED_FOR = "X-Forwarded-For";
 
@@ -41,6 +40,8 @@ class RateLimitIntegrationTest {
     private int port;
 
     private RestTestClient client;
+
+    private String authorization;
 
     private static HttpServer startApi() {
         try {
@@ -71,10 +72,11 @@ class RateLimitIntegrationTest {
     void setUp() {
         API_GOT.set(0);
         client = RestTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).build();
+        authorization = authorization(client);
     }
 
     private RestTestClient.ResponseSpec recipes(String path, String clientAddress) {
-        return client.get().uri(path).header(AUTHORIZATION, TOKEN).header(X_FORWARDED_FOR, clientAddress).exchange();
+        return client.get().uri(path).header(AUTHORIZATION, authorization).header(X_FORWARDED_FOR, clientAddress).exchange();
     }
 
     // Searches and details count together.
@@ -108,11 +110,11 @@ class RateLimitIntegrationTest {
         recipes("/api/recipes?query=pasta", "198.51.100.2").expectStatus().isOk();
     }
 
-    // A request without a token gets no further than the route's predicates, so it isn't counted.
+    // A request without a valid access token is refused before it reaches the route, so it isn't counted.
     @Test
     void doesNotCountARecipeRequestWithoutAToken() {
         for (int request = 0; request < 10; request++) {
-            client.get().uri("/api/recipes?query=pasta").header(X_FORWARDED_FOR, "203.0.113.3").exchange().expectStatus().isNotFound();
+            client.get().uri("/api/recipes?query=pasta").header(X_FORWARDED_FOR, "203.0.113.3").exchange().expectStatus().isUnauthorized();
         }
 
         useUpTheMinute("203.0.113.3");
