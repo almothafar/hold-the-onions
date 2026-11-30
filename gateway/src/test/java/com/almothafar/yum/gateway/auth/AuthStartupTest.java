@@ -26,9 +26,9 @@ class AuthStartupTest {
     @Test
     void doesNotPrintPasswordsWhenAUserIsWrong(CapturedOutput output) {
         assertThatException().isThrownBy(() -> SpringApplication.run(GatewayApplication.class, "--server.port=0",
-                "--gateway.auth.users[0].username=reader", "--gateway.auth.users[0].password=first-s3cret",
-                "--gateway.auth.users[1].username=reader", "--gateway.auth.users[1].password=second-s3cret"));
+                "--gateway.auth.users[0].username=reader", "--gateway.auth.users[0].password=test-password-one",
+                "--gateway.auth.users[1].username=reader", "--gateway.auth.users[1].password=test-password-two"));
 
-        assertThat(output).contains("User reader is set more than once").doesNotContain("first-s3cret").doesNotContain("second-s3cret");
+        assertThat(output).contains("User reader is set more than once").doesNotContain("test-password-one").doesNotContain("test-password-two");
     }
 }
