@@ -7,9 +7,11 @@ import { searchRecipe } from 'src/services/apiService'
 import { failedWith } from 'src/test/failedWith'
 import RecipeSearch from 'src/views/recipes/RecipeSearch'
 
-// The gateway is the boundary: everything up to the searchRecipe call is real.
+// The gateway is the boundary: everything up to the searchRecipe call is real. The refresh cookie holds a login, so the
+// page opens logged in, as after a reload.
 vi.mock('src/services/apiService', async (importOriginal) => ({
   ...(await importOriginal()),
+  refresh: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
   searchRecipe: vi.fn(),
 }))
 
@@ -94,9 +96,6 @@ const search = async (user, query) => {
 
 describe('RecipeSearch', () => {
   beforeEach(() => {
-    // Logged in, as a login leaves the browser: logging in itself would call the gateway, which this mock doesn't
-    // replace for authService (the import cycle between the two services).
-    localStorage.setItem('token', 'token-from-gateway')
     searchFinds(0)
   })
 

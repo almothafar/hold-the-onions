@@ -73,12 +73,16 @@ _Avoid_: proxy, API gateway service.
 The third-party food API behind every recipe. Quota-limited per key; the key comes from `SPOONACULAR_API_KEY` and never leaves the api.
 
 **Login**:
-Proving to the gateway, with a username and a password, that you are one of its users (`POST /api/auth/login`). It answers with an access token. The users come from the gateway's configuration: there is no sign-up and no password reset.
+Proving to the gateway, with a username and a password, that you are one of its users (`POST /api/auth/login`). It answers with an access token and a refresh token, and goes on until you log out or for 8 hours at most (`gateway.auth.login-lifetime`). The users come from the gateway's configuration: there is no sign-up and no password reset.
 _Avoid_: sign-in, mock login.
 
 **Access token**:
-What a login answers with: a JWT the gateway signs, naming the user and accepted for 15 minutes, sent as `Authorization: Bearer <token>` to every path that isn't public. A gateway restart makes every one invalid.
+What a login answers with: a JWT the gateway signs, naming the user and accepted for 15 minutes, sent as `Authorization: Bearer <token>` to every path that isn't public. The page keeps it in memory only, and gets a new one with the refresh token. A gateway restart makes every one invalid.
 _Avoid_: session, bearer token (Bearer is how it is sent, not what it is).
+
+**Refresh token**:
+What keeps a login going without the password: a random value in a cookie that scripts can't read and that only the gateway's `/api/auth` paths get. `POST /api/auth/refresh` swaps it for a new access token and the next refresh token. Each works once: one used a second time ends its login, and logging out ends it too. A gateway restart ends every login.
+_Avoid_: session cookie, remember-me token.
 
 **Public path**:
 A path anyone may call without a login: the joke, the trivia, the API docs, the login itself and the health check (`gateway.auth.public-paths`). Every other path needs an access token, so a new route starts closed.

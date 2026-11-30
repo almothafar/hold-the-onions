@@ -25,6 +25,7 @@ import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.InstantSource;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -55,6 +56,11 @@ class SecurityConfig {
     }
 
     @Bean
+    RefreshTokens refreshTokens(AuthProperties auth) {
+        return new RefreshTokens(auth.loginLifetime(), InstantSource.system());
+    }
+
+    @Bean
     JwtEncoder jwtEncoder() {
         return NimbusJwtEncoder.withKeyPair((RSAPublicKey) keys.getPublic(), (RSAPrivateKey) keys.getPrivate()).build();
     }
@@ -65,8 +71,9 @@ class SecurityConfig {
         return NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build();
     }
 
-    // The token travels in the Authorization header, never in a cookie, so there is nothing for CSRF to forge, and no session to keep. An error page is
-    // open, so that a public path that fails shows its error rather than a 401.
+    // CSRF has nothing to forge: the access token travels in the Authorization header, which another site can't set, and the refresh cookie is
+    // SameSite=Strict, so no request another site starts carries it. There is no session to keep either. An error page is open, so that a public path
+    // that fails shows its error rather than a 401.
     // Spring Security describes the gateway at /.well-known/oauth-protected-resource (RFC 9728), which a 401's challenge points to. By default it says
     // tokens are bound to a client certificate, and these aren't.
     @Bean
