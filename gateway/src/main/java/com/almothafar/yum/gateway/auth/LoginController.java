@@ -16,12 +16,12 @@ import static java.util.Objects.isNull;
 @RestController
 class LoginController {
 
-    private final Accounts accounts;
+    private final Users users;
 
     private final AccessTokens tokens;
 
-    LoginController(Accounts accounts, AccessTokens tokens) {
-        this.accounts = accounts;
+    LoginController(Users users, AccessTokens tokens) {
+        this.users = users;
         this.tokens = tokens;
     }
 
@@ -32,7 +32,7 @@ class LoginController {
         }
         // The same answer whether the username or the password is wrong, so that it tells nothing about which usernames exist. The username isn't
         // logged: it is whatever the client sent.
-        if (!accounts.accept(credentials.username(), credentials.password())) {
+        if (!users.accept(credentials)) {
             log.info("Refused a login with a wrong username or password");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong username or password");
         }
@@ -42,14 +42,5 @@ class LoginController {
 
     private static boolean isBlank(String text) {
         return isNull(text) || text.isBlank();
-    }
-
-    // toString leaves the password out, so that nothing that prints a request body prints it.
-    record Credentials(String username, String password) {
-
-        @Override
-        public String toString() {
-            return "Credentials[username=" + username + "]";
-        }
     }
 }

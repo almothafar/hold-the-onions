@@ -14,8 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 
-// What a request that needs a login gets without a valid access token: Spring Security's answer for a bearer token (401, and a WWW-Authenticate
-// challenge that names the token's error when it has one), with a problem-details body like the api's errors.
+// What a request that needs a login gets without a valid access token: Spring Security's answer (401, and a WWW-Authenticate: Bearer challenge that
+// names the token's error when it has one), with a problem-details body like the api's errors.
 final class ProblemDetailsEntryPoint implements AuthenticationEntryPoint {
 
     private static final String NO_TOKEN = "Log in first: this path needs an access token";

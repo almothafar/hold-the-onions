@@ -16,7 +16,7 @@ public final class TestLogin {
     }
 
     // The Authorization header a request to a closed path needs, with a fresh access token.
-    public static String bearerToken(RestTestClient client) {
+    public static String authorization(RestTestClient client) {
         return "Bearer " + login(client, USERNAME, PASSWORD).expectStatus().isOk().expectBody(Map.class).returnResult().getResponseBody().get("accessToken");
     }
 

@@ -9,7 +9,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import static com.almothafar.yum.gateway.common.TestLogin.bearerToken;
+import static com.almothafar.yum.gateway.common.TestLogin.authorization;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
@@ -54,6 +54,6 @@ class HealthIntegrationTest {
     @ValueSource(strings = {"/actuator/env", "/actuator/configprops", "/actuator/beans", "/actuator/mappings", "/actuator/loggers"})
     void noOtherActuatorEndpointIsOpen(String path) {
         client.get().uri(path).exchange().expectStatus().isUnauthorized();
-        client.get().uri(path).header(AUTHORIZATION, bearerToken(client)).exchange().expectStatus().isNotFound();
+        client.get().uri(path).header(AUTHORIZATION, authorization(client)).exchange().expectStatus().isNotFound();
     }
 }

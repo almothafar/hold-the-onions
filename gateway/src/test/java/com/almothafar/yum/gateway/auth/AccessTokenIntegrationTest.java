@@ -1,39 +1,34 @@
 package com.almothafar.yum.gateway.auth;
 
+import com.almothafar.yum.gateway.common.TestTokens;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.interfaces.RSAPublicKey;
-import java.time.Duration;
-import java.time.Instant;
+import java.util.Map;
+import java.util.stream.Stream;
 
+import static com.almothafar.yum.gateway.common.TestLogin.PASSWORD;
 import static com.almothafar.yum.gateway.common.TestLogin.USERNAME;
-import static com.almothafar.yum.gateway.common.TestLogin.bearerToken;
+import static com.almothafar.yum.gateway.common.TestLogin.authorization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
 
 // Which access tokens the gateway accepts, and what it answers without one. A closed path no route serves shows it without an api behind the gateway:
-// a request the gateway lets in gets the 404 of a path nobody serves, and one it refuses gets a 401.
+// a request the gateway lets in gets the 404 of a path nobody serves, and one it refuses gets a 401. GatewayRoutesIntegrationTest has that a refused
+// request never reaches the api.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class AccessTokenIntegrationTest {
 
@@ -64,20 +59,15 @@ class AccessTokenIntegrationTest {
         return client.get().uri(CLOSED_PATH).header(AUTHORIZATION, authorization).exchange();
     }
 
-    private static String sign(JwtEncoder encoder, Instant issuedAt, Duration lifetime) {
-        final JwtClaimsSet claims = JwtClaimsSet.builder().subject(USERNAME).issuedAt(issuedAt).expiresAt(issuedAt.plus(lifetime)).build();
-        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims)).getTokenValue();
-    }
-
     @Test
     void letsInAnAccessTokenFromALogin() {
-        closedPath(bearerToken(client)).expectStatus().isNotFound();
+        closedPath(authorization(client)).expectStatus().isNotFound();
     }
 
     // RFC 7235: the scheme's name is case-insensitive.
     @Test
     void letsInTheTokenWhateverTheCaseOfTheScheme() {
-        closedPath(bearerToken(client).replace("Bearer ", "bearer ")).expectStatus().isNotFound();
+        closedPath(authorization(client).replace("Bearer ", "bearer ")).expectStatus().isNotFound();
     }
 
     // The challenge points to where the gateway describes itself (RFC 9728).
@@ -111,36 +101,52 @@ class AccessTokenIntegrationTest {
         closedPath(authorization).expectStatus().isUnauthorized().expectBody().json(NO_TOKEN, JsonCompareMode.STRICT);
     }
 
-    // The mock login's token, a JWT nobody signed, and a token that isn't one.
+    // The mock login's token, #23's token with a _, a JWT nobody signed, and a token that isn't one.
     @ParameterizedTest
-    @ValueSource(strings = {"Bearer this-is-mock", "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJyZWFkZXIifQ.", "Bearer a b"})
+    @ValueSource(strings = {"Bearer this-is-mock", "Bearer abc_def", "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJyZWFkZXIifQ.", "Bearer a b"})
     void refusesATokenTheGatewayDidNotSign(String authorization) {
         closedPath(authorization).expectStatus().isUnauthorized().expectBody().json(BAD_TOKEN, JsonCompareMode.STRICT);
     }
 
-    @Test
-    void refusesATokenSignedWithAnotherKey() throws NoSuchAlgorithmException {
-        final KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-        generator.initialize(2048);
-        final KeyPair otherKeys = generator.generateKeyPair();
-        final JwtEncoder otherEncoder = NimbusJwtEncoder.withKeyPair((RSAPublicKey) otherKeys.getPublic(), (RSAPrivateKey) otherKeys.getPrivate()).build();
-
-        final String foreign = sign(otherEncoder, Instant.now(), Duration.ofMinutes(15));
-
-        closedPath("Bearer " + foreign).expectStatus().isUnauthorized().expectBody().json(BAD_TOKEN, JsonCompareMode.STRICT);
+    // The gateway accepts RS256 with its own key only.
+    static Stream<String> tokensSignedBySomeoneElse() {
+        return Stream.of(TestTokens.signedWithAnotherKey(), TestTokens.signedWithASharedSecret());
     }
 
-    // Spring Security allows a minute of clock skew, so this one expired two minutes ago.
+    @ParameterizedTest
+    @MethodSource("tokensSignedBySomeoneElse")
+    void refusesATokenSignedBySomeoneElse(String token) {
+        closedPath("Bearer " + token).expectStatus().isUnauthorized().expectBody().json(BAD_TOKEN, JsonCompareMode.STRICT);
+    }
+
     @Test
     void refusesAnExpiredTokenAndSaysWhyInTheChallenge() {
-        final String expired = sign(gatewayEncoder, Instant.now().minus(Duration.ofMinutes(17)), Duration.ofMinutes(15));
-
-        closedPath("Bearer " + expired)
+        closedPath("Bearer " + TestTokens.expired(gatewayEncoder))
                 .expectStatus()
                 .isUnauthorized()
                 .expectHeader()
                 .value(WWW_AUTHENTICATE, challenge -> assertThat(challenge).startsWith("Bearer error=\"invalid_token\"").contains("expired"))
                 .expectBody()
                 .json(BAD_TOKEN, JsonCompareMode.STRICT);
+    }
+
+    // A browser may still send a token that has expired: a public path doesn't read it, so it doesn't stop a new login.
+    @Test
+    void logsInWhileStillSendingAnExpiredToken() {
+        client.post()
+                .uri("/api/auth/login")
+                .header(AUTHORIZATION, "Bearer " + TestTokens.expired(gatewayEncoder))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("username", USERNAME, "password", PASSWORD))
+                .exchange()
+                .expectStatus()
+                .isOk();
+    }
+
+    // Nor the health check, whatever the header holds.
+    @ParameterizedTest
+    @ValueSource(strings = {"Bearer this-is-mock", "Bearer a b"})
+    void answersTheHealthCheckWhateverTokenItCarries(String authorization) {
+        client.get().uri("/actuator/health").header(AUTHORIZATION, authorization).exchange().expectStatus().isOk();
     }
 }

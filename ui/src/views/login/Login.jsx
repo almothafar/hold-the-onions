@@ -90,7 +90,7 @@ const Login = () => {
               <form onSubmit={login}>
                 <Title order={1}>Login</Title>
                 <Text c="dimmed" mb="lg">
-                  Log in to your account
+                  Log in to search for recipes
                 </Text>
                 <Stack gap="md">
                   <TextInput

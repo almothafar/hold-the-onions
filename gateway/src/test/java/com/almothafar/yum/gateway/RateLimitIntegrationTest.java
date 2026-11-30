@@ -19,7 +19,7 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.almothafar.yum.gateway.common.TestLogin.bearerToken;
+import static com.almothafar.yum.gateway.common.TestLogin.authorization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -41,7 +41,7 @@ class RateLimitIntegrationTest {
 
     private RestTestClient client;
 
-    private String token;
+    private String authorization;
 
     private static HttpServer startApi() {
         try {
@@ -72,11 +72,11 @@ class RateLimitIntegrationTest {
     void setUp() {
         API_GOT.set(0);
         client = RestTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).build();
-        token = bearerToken(client);
+        authorization = authorization(client);
     }
 
     private RestTestClient.ResponseSpec recipes(String path, String clientAddress) {
-        return client.get().uri(path).header(AUTHORIZATION, token).header(X_FORWARDED_FOR, clientAddress).exchange();
+        return client.get().uri(path).header(AUTHORIZATION, authorization).header(X_FORWARDED_FOR, clientAddress).exchange();
     }
 
     // Searches and details count together.
