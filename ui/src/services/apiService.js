@@ -29,13 +29,15 @@ const authorization = () => {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-// An access token lasts minutes, so a call it no longer opens gets one new token and one more try. A second 401, or a
-// refresh the gateway refuses, is the caller's to handle.
+// An access token lasts minutes, so a call it no longer opens gets one new token and one more try. A call sent without
+// one was sent logged out, and gets no refresh: that would log you back in. A second 401, or a refresh that fails, is
+// the caller's to handle.
 const withLogin = async (call) => {
+  const headers = authorization()
   try {
-    return await call(authorization())
+    return await call(headers)
   } catch (error) {
-    if (error.response?.status !== 401 || !(await currentLogin.renew())) {
+    if (error.response?.status !== 401 || !headers.Authorization || !(await currentLogin.renew())) {
       throw error
     }
     return call(authorization())

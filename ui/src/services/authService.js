@@ -10,6 +10,8 @@ let accessToken = null
 // Whether the login ended on its own, its refresh refused, so that the login page can say so.
 let loginEnded = false
 let refreshing = null
+// The logout on its way to the gateway, if there is one.
+let loggingOut = null
 // How many times the login has changed here, so that a refresh can tell whether it changed while the refresh was on its
 // way.
 let changes = 0
@@ -22,22 +24,55 @@ const changeLogin = (token, ended = false) => {
   listeners.forEach((listener) => listener())
 }
 
-// One refresh at a time, however many ask: the gateway ends a login whose refresh cookie is used twice. A logout, or a
-// login, while the refresh is on its way stands, and the refresh's answer is dropped, so that it can't log you back in.
-// Answers whether the gateway refused to refresh the login that is still here.
+// Logins, refreshes and logouts go to the gateway one at a time, across every tab of the app: each sets the refresh
+// cookie that the tabs share, the gateway ends a login whose cookie is used twice, and a tab's answer would otherwise
+// overwrite or clear what another tab's set meanwhile. Where the browser has no Web Locks (outside HTTPS and localhost),
+// they go one at a time within the tab.
+const TURNS = 'yum-controller-login'
+let lastInTab = Promise.resolve()
+
+const inTurn = (call) => {
+  if (navigator.locks) {
+    return navigator.locks.request(TURNS, () => call())
+  }
+  const turn = lastInTab.then(() => call())
+  lastInTab = turn.catch(() => {})
+  return turn
+}
+
+// The access token in the gateway's answer. Anything else, such as a page that a proxy answered in its place, fails.
+const tokenIn = (answer) => {
+  if (typeof answer?.accessToken !== 'string') {
+    throw new Error('The answer carries no access token')
+  }
+  return answer.accessToken
+}
+
+// One refresh at a time, however many ask. Answers whether the gateway refused to refresh the login that is still here,
+// and fails as the refresh did when it failed some other way, such as a timeout, a 502 or a 429, which says nothing about
+// the login. A logout, or a login, while the refresh is on its way stands, and the refresh's answer is dropped, so that it
+// can't log you back in; while a logout is on its way, nothing is refreshed at all.
 const refreshLogin = () => {
+  if (loggingOut) {
+    return Promise.resolve(false)
+  }
   if (!refreshing) {
     const changesBefore = changes
     const unchanged = () => changes === changesBefore
-    refreshing = refresh()
+    refreshing = inTurn(refresh)
       .then(
-        ({ accessToken: token }) => {
+        (answer) => {
           if (unchanged()) {
-            changeLogin(token)
+            changeLogin(tokenIn(answer))
           }
           return false
         },
-        () => unchanged(),
+        (error) => {
+          if (error.response?.status !== 401) {
+            throw error
+          }
+          return unchanged()
+        },
       )
       .finally(() => {
         refreshing = null
@@ -46,7 +81,8 @@ const refreshLogin = () => {
   return refreshing
 }
 
-// A new access token for one the gateway refused. A refused refresh ends the login.
+// A new access token for one the gateway refused. A refused refresh ends the login; one that fails otherwise fails the
+// same way here, for the caller to show.
 const renewLogin = async () => {
   const refused = await refreshLogin()
   if (refused) {
@@ -59,25 +95,35 @@ connectLogin({ accessToken: () => accessToken, renew: renewLogin })
 
 // Fails as the gateway's answer does: a 401 for a wrong username or password.
 export const userLogin = async (username, password) => {
-  const { accessToken: token } = await login(username, password)
-  changeLogin(token)
+  const answer = await inTurn(() => login(username, password))
+  changeLogin(tokenIn(answer))
 }
 
-// Logged out here whatever the gateway answers. Without its answer, the refresh cookie keeps working until its login runs
-// out.
-export const userLogout = async () => {
+// Logged out here at once, whatever the gateway answers and however long it takes to, so nothing needs to wait for it.
+// Without its answer, the refresh cookie keeps working until its login runs out. Settles once the gateway has answered.
+export const userLogout = () => {
   changeLogin(null)
-  try {
-    await logout()
-  } catch (error) {
-    console.error('Error logging out:', error)
+  if (!loggingOut) {
+    loggingOut = inTurn(logout)
+      .catch((error) => {
+        console.error('Error logging out:', error)
+      })
+      .finally(() => {
+        loggingOut = null
+      })
   }
+  return loggingOut
 }
 
-// With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login.
+// With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login. A
+// refresh that fails, whatever the reason, leaves you logged out.
 export const isLoggedIn = async () => {
   if (accessToken === null) {
-    await refreshLogin()
+    try {
+      await refreshLogin()
+    } catch (error) {
+      console.error('Error restoring the login:', error)
+    }
   }
   return accessToken !== null
 }

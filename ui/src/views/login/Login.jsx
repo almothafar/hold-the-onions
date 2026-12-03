@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useNavigate } from 'react-router'
 import {
   Alert,
   Anchor,
@@ -20,7 +20,7 @@ import {
 } from '@mantine/core'
 import { IconAlertTriangle, IconClock, IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
-import { userLogin } from 'src/services/authService'
+import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
 import classes from './Login.module.css'
 
 // The gateway answers a wrong username or password with a 401, and says no more, so neither does the page.
@@ -40,7 +40,8 @@ const Login = () => {
   const [joke, setJoke] = useState(null)
   const [askingForJoke, setAskingForJoke] = useState(false)
   const navigate = useNavigate()
-  const loginEnded = useLocation().state?.loginEnded === true
+  // Read from memory, not from the page's address, whose state a reload keeps: after one, nothing has just ended.
+  const loginEnded = useSyncExternalStore(subscribe, hasLoginEnded)
 
   const showingJoke = joke !== null
   // Third-party text, so it is rendered as text: one paragraph per line, never as markup.

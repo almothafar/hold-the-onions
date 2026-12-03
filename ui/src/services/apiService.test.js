@@ -169,6 +169,29 @@ describe('apiService', () => {
     )
   })
 
+  // A timeout or a 429 on the refresh says nothing about the login: the call fails as the refresh did, for the page to
+  // show.
+  it('fails as the refresh did, and keeps the login, when the refresh fails otherwise than refused', async () => {
+    await userLogin('tester', 'secret1')
+    gateway.requests = []
+    gateway.refusals = [401, 429]
+
+    await expect(searchRecipe('honey')).rejects.toMatchObject({ response: { status: 429 } })
+
+    expect(sent()).toEqual(['GET /recipes Bearer token-from-login', 'POST /auth/refresh'])
+    expect(hasLoginEnded()).toBe(false)
+  })
+
+  // Sent after a logout, a refused call refreshing would log you back in.
+  it('asks for no refresh when a call sent logged out is refused', async () => {
+    gateway.refusals = [401]
+
+    await expect(searchRecipe('honey')).rejects.toMatchObject({ response: { status: 401 } })
+
+    expect(sent()).toEqual(['GET /recipes'])
+    expect(hasLoginEnded()).toBe(false)
+  })
+
   it.each([
     ['another failure', 502],
     ['a refused login', 401],

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchJoke, fetchTrivia, login } from 'src/services/apiService'
+import { connectLogin, fetchJoke, fetchTrivia, login } from 'src/services/apiService'
 import { isLoggedIn, userLogout } from 'src/services/authService'
 import { failedWith } from 'src/test/failedWith'
 import Login from 'src/views/login/Login'
@@ -22,6 +22,10 @@ vi.mock('src/services/apiService', () => ({
     })
   }),
 }))
+
+// What authService handed apiService when it loaded: a refresh after a 401, which the gateway refuses here, so that the
+// login ends. Taken now, because mockReset forgets the call before each test.
+const apiServiceAsks = connectLogin.mock.lastCall[0]
 
 // At /login, or at the entry a page sent you to it with.
 const renderLoginPage = (entry = '/login') =>
@@ -49,12 +53,23 @@ describe('Login', () => {
   })
 
   // A page sends you here when the gateway refuses to refresh your login.
-  it('says your login has ended when a page sent you here for that', async () => {
-    renderLoginPage({ pathname: '/login', state: { loginEnded: true } })
+  it('says your login has ended when the gateway refused to refresh it', async () => {
+    await apiServiceAsks.renew()
+
+    renderLoginPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Your login has ended. Please log in again.',
     )
+  })
+
+  // A reload keeps the state of the page's address, here from an earlier version that said so there, but starts the
+  // login afresh.
+  it('says nothing has ended once the page reloads', async () => {
+    renderLoginPage({ pathname: '/login', state: { loginEnded: true } })
+
+    await screen.findByText('A food fact')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('says nothing has ended when you open it yourself', async () => {
@@ -67,7 +82,8 @@ describe('Login', () => {
   it('says why a new login failed, in place of the login that ended', async () => {
     const user = userEvent.setup()
     login.mockRejectedValueOnce(failedWith(401))
-    renderLoginPage({ pathname: '/login', state: { loginEnded: true } })
+    await apiServiceAsks.renew()
+    renderLoginPage()
 
     await fillInAndLogIn(user)
 
