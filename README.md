@@ -22,7 +22,7 @@
 | --- | --- |
 | ![The details drawer of a baked penne recipe: calories, calculated calories, rating, times and ingredients](assets/screenshots/details.webp) | ![The same search results in the dark colour scheme](assets/screenshots/search-dark.webp) |
 
-The login page opens on a piece of food trivia, and tells a joke only when you ask for one. You log in as one of the users the gateway is given when it starts (see [Run it](#run-it)). The gateway checks the password and answers with an access token that lasts 15 minutes; after that, recipes stop loading until you log out and in again, which [#155](https://github.com/almothafar/yum-controller/issues/155) will spare you.
+The login page opens on a piece of food trivia, and tells a joke only when you ask for one. You log in as one of the users the gateway is given when it starts (see [Run it](#run-it)). The gateway checks the password and answers with an access token that lasts 15 minutes, and a refresh cookie that gets the page a new one whenever it runs out, reloads included. A login lasts until you log out, or 8 hours at most; when it ends on its own, the page goes back to the login page and says so.
 
 <p align="center"><img src="assets/screenshots/login.png" width="640" alt="The login page, with a food fact about honey next to the login form"></p>
 
@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 - **[`ui/`](ui)** is the React app. In Docker, nginx serves its build and passes every `/api` call on to the gateway; without Docker, Vite's server does both.
-- **[`gateway/`](gateway)** answers logins and checks access tokens: `POST /api/auth/login` takes a username and password and answers with a token it signs, which every path needs except the joke, the trivia, the API docs and the login itself. It also limits how many recipe searches and recipe details each client may ask for. Its routes, the paths that need no login and that limit live in `application.yaml`; Spring Security checks the tokens. Why the gateway issues them itself is in [ADR 0002](docs/adr/0002-gateway-issues-access-tokens.md).
+- **[`gateway/`](gateway)** answers logins and checks access tokens: `POST /api/auth/login` takes a username and password and answers with a token it signs, which every path needs except the joke, the trivia, the API docs and the login itself, and with a refresh cookie that `POST /api/auth/refresh` swaps for the next token until the login ends. It also limits how many recipe searches and recipe details each client may ask for. Its routes, the paths that need no login and that limit live in `application.yaml`; Spring Security checks the tokens. Why the gateway issues them itself is in [ADR 0002](docs/adr/0002-gateway-issues-access-tokens.md).
 - **[`api/`](api)** calls Spoonacular with the key from `SPOONACULAR_API_KEY`, which never leaves it. It turns Spoonacular's answers into ours, its failures into clear statuses, and translates our 1-based page numbers into Spoonacular's offsets.
 
 | Part | Built with |
@@ -53,7 +53,7 @@ flowchart LR
 
 You need a Spoonacular API key: [sign up](https://spoonacular.com/food-api/console#Dashboard), then copy the key from your [profile](https://spoonacular.com/food-api/console#Profile). The free plan has a small daily quota, and every search, recalculation, joke and piece of trivia spends some of it. To save it, the api asks for only so many jokes and pieces of trivia in a set period, for all visitors together, and past that shows a fallback text; `fetch-limit` in [`application.yaml`](api/src/main/resources/application.yaml) sets how many and how long. The api also stops asking while Spoonacular says fewer points are left for the day than `api.quota.reserve`, so searches keep them. `api.pool.enabled` there makes it show one it fetched in the last hour instead, but leave it off unless Spoonacular has given you written permission to cache: its terms allow caching only with that. The gateway lets each client, by IP address, make 10 recipe searches and recipe details a minute and 30 a day, set on the recipes route in [`gateway/src/main/resources/application.yaml`](gateway/src/main/resources/application.yaml); past that, it answers 429 and says when to try again.
 
-You also pick who may log in. The gateway takes its users from its environment, `GATEWAY_AUTH_USERS_0_USERNAME` and `GATEWAY_AUTH_USERS_0_PASSWORD`, then `_1_` and so on for more, and doesn't start without one. A password may have up to 72 bytes. The examples below give it one user.
+You also pick who may log in. The gateway takes its users from its environment, `GATEWAY_AUTH_USERS_0_USERNAME` and `GATEWAY_AUTH_USERS_0_PASSWORD`, then `_1_` and so on for more, and doesn't start without one. A password may have up to 72 bytes. The examples below give it one user. The refresh cookie is `Secure`, which browsers keep only over HTTPS or on `localhost`: served anywhere else over plain HTTP, a login lasts no longer than its first access token.
 
 ### With Docker
 
@@ -93,7 +93,14 @@ curl -X POST 'http://localhost:9000/api/auth/login' \
   --data '{"username": "<a username>", "password": "<a password>"}'
 ```
 
-It answers `{"accessToken": "…", "expiresIn": 900}`. Send that token with each recipe request below, until it runs out 15 minutes later.
+It answers `{"accessToken": "…", "expiresIn": 900}`. Send that token with each recipe request below, until it runs out 15 minutes later. The login also sets a `refresh_token` cookie (add `--include` to see it), which gets a new token without the password:
+
+```bash
+curl -X POST 'http://localhost:9000/api/auth/refresh' --include \
+  --cookie 'refresh_token=<the cookie the login set>'
+```
+
+It answers the same way and sets the next cookie. Each cookie works once: one sent a second time ends the login, and so does `POST /api/auth/logout` with the cookie.
 
 Search, with search options:
 
@@ -109,7 +116,7 @@ curl 'http://localhost:9000/api/recipes/633711?excludeIngredients=garlic%20powde
   --header 'Authorization: Bearer <access token>'
 ```
 
-Every error answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem-details body. When Spoonacular fails, the api says how: 502 for a rejected key or an upstream error, 503 for a used-up daily quota, 429 for too many requests a minute, and 504 for a timeout. The gateway answers 401 for a recipe request without a valid access token and for a wrong username or password, and 429, with `Retry-After`, when one client asks for more recipes than the rate limit allows.
+Every error answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem-details body. When Spoonacular fails, the api says how: 502 for a rejected key or an upstream error, 503 for a used-up daily quota, 429 for too many requests a minute, and 504 for a timeout. The gateway answers 401 for a recipe request without a valid access token, for a wrong username or password, and for a refresh once the login has ended, and 429, with `Retry-After`, when one client asks for more recipes than the rate limit allows.
 
 ## Develop
 

@@ -1,25 +1,45 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from 'src/App'
-import { isLoggedIn } from 'src/services/authService'
+import { connectLogin, logout, refresh } from 'src/services/apiService'
+import { isLoggedIn, userLogout } from 'src/services/authService'
+import { failedWith } from 'src/test/failedWith'
 
-// The gateway is the boundary. The login page asks it for trivia as soon as it shows.
-vi.mock('src/services/apiService', () => ({
-  fetchJoke: vi.fn(async () => 'A joke'),
-  fetchTrivia: vi.fn(async () => 'A food fact'),
-  login: vi.fn(),
-  searchRecipe: vi.fn(),
-}))
+// The gateway is the boundary. The login page asks it for trivia as soon as it shows. Once you log out, it refuses every
+// refresh, as it does once it has cleared the refresh cookie.
+vi.mock('src/services/apiService', () => {
+  const refresh = vi.fn()
+  const cookieCleared = Object.assign(new Error('Request failed with status code 401'), {
+    response: { status: 401 },
+  })
+  return {
+    connectLogin: vi.fn(),
+    fetchJoke: vi.fn(async () => 'A joke'),
+    fetchTrivia: vi.fn(async () => 'A food fact'),
+    login: vi.fn(),
+    logout: vi.fn(async () => {
+      refresh.mockRejectedValue(cookieCleared)
+    }),
+    refresh,
+    searchRecipe: vi.fn(),
+  }
+})
+
+// What authService handed apiService when it loaded; a call that needs a login asks for a new token through it after a
+// 401. Taken now, because mockReset forgets the call before each test.
+const apiServiceAsks = connectLogin.mock.lastCall[0]
 
 const html = document.documentElement
 
-// The whole app opened at the given path, logged in unless the test says otherwise. env="test" turns off Mantine's
-// transitions and portals.
+// The whole app opened at the given path, as after a reload: the access token is gone, and the refresh cookie holds a
+// login unless the test says otherwise. env="test" turns off Mantine's transitions and portals.
 const openApp = (path, { loggedIn = true } = {}) => {
   if (loggedIn) {
-    localStorage.setItem('token', 'token-from-gateway')
+    refresh.mockResolvedValue({ accessToken: 'token-from-gateway', expiresIn: 900 })
+  } else {
+    refresh.mockRejectedValue(failedWith(401))
   }
   window.history.pushState({}, '', path)
   render(
@@ -47,6 +67,11 @@ const showsLogin = async () => {
   expect(await screen.findByRole('heading', { name: 'Login' }, lazyPage)).toBeInTheDocument()
   expect(window.location.pathname).toBe('/login')
 }
+
+// The login lives in memory, which a reload clears; logging out clears it between tests.
+afterEach(async () => {
+  await userLogout()
+})
 
 describe('a path that matches no page', () => {
   it.each(['/nope', '/recipes/nope'])('shows the 404 page at %s once logged in', async (path) => {
@@ -134,6 +159,28 @@ describe('the app shell', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Logout' }))
 
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledOnce()
     expect(await isLoggedIn()).toBe(false)
+  })
+})
+
+describe('a login', () => {
+  it('goes on after a reload, through the refresh cookie', async () => {
+    await renderAppAt('/recipes/list')
+
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  // As when a search gets a 401 and the gateway then refuses to refresh: apiService asks for a new token, and none comes.
+  it('goes back to the login page, which says so, when it ends while a page is open', async () => {
+    await renderAppAt('/recipes/list')
+    refresh.mockRejectedValue(failedWith(401))
+
+    await act(() => apiServiceAsks.renew())
+
+    await showsLogin()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Your login has ended. Please log in again.',
+    )
   })
 })

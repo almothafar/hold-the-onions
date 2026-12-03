@@ -2,24 +2,36 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import { fetchJoke, fetchTrivia, login } from 'src/services/apiService'
-import { isLoggedIn } from 'src/services/authService'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { connectLogin, fetchJoke, fetchTrivia, login } from 'src/services/apiService'
+import { isLoggedIn, userLogout } from 'src/services/authService'
 import { failedWith } from 'src/test/failedWith'
 import Login from 'src/views/login/Login'
 
 // The gateway is the boundary; the trivia and the joke are third-party text from Spoonacular. Logging in answers an
-// access token unless a test says otherwise.
+// access token unless a test says otherwise, and there is no refresh cookie for a refresh to swap.
 vi.mock('src/services/apiService', () => ({
+  connectLogin: vi.fn(),
   fetchJoke: vi.fn(async () => 'A joke'),
   fetchTrivia: vi.fn(async () => 'A food fact'),
   login: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
+  logout: vi.fn(async () => {}),
+  refresh: vi.fn(async () => {
+    throw Object.assign(new Error('Request failed with status code 401'), {
+      response: { status: 401 },
+    })
+  }),
 }))
 
-const renderLoginPage = () =>
+// What authService handed apiService when it loaded: a refresh after a 401, which the gateway refuses here, so that the
+// login ends. Taken now, because mockReset forgets the call before each test.
+const apiServiceAsks = connectLogin.mock.lastCall[0]
+
+// At /login, or at the entry a page sent you to it with.
+const renderLoginPage = (entry = '/login') =>
   render(
     <MantineProvider env="test">
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/recipes" element={<p>The recipe list</p>} />
@@ -35,6 +47,52 @@ const jokeButton = () => screen.getByRole('button', { name: 'Tell me a joke' })
 const backButton = () => screen.getByRole('button', { name: 'Back to the trivia' })
 
 describe('Login', () => {
+  // The login lives in memory, which a reload clears; logging out clears it between tests.
+  afterEach(async () => {
+    await userLogout()
+  })
+
+  // A page sends you here when the gateway refuses to refresh your login.
+  it('says your login has ended when the gateway refused to refresh it', async () => {
+    await apiServiceAsks.renew()
+
+    renderLoginPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your login has ended. Please log in again.',
+    )
+  })
+
+  // A reload keeps the state of the page's address, here from an earlier version that said so there, but starts the
+  // login afresh.
+  it('says nothing has ended once the page reloads', async () => {
+    renderLoginPage({ pathname: '/login', state: { loginEnded: true } })
+
+    await screen.findByText('A food fact')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says nothing has ended when you open it yourself', async () => {
+    renderLoginPage()
+
+    await screen.findByText('A food fact')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says why a new login failed, in place of the login that ended', async () => {
+    const user = userEvent.setup()
+    login.mockRejectedValueOnce(failedWith(401))
+    await apiServiceAsks.renew()
+    renderLoginPage()
+
+    await fillInAndLogIn(user)
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Wrong username or password.'),
+    )
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+
   it('shows trivia and asks for no joke when it opens', async () => {
     fetchTrivia.mockResolvedValue('Honey never spoils.')
 

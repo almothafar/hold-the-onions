@@ -9,10 +9,12 @@ management:
       exposure:
         include: health
 
-# Logging in (POST /api/auth/login) gives an access token, which every path but these needs. Who may log in comes from the environment: GATEWAY_AUTH_USERS_0_USERNAME and GATEWAY_AUTH_USERS_0_PASSWORD, then _1_ and so on.
+# Logging in (POST /api/auth/login) gives an access token, which every path but these needs, and a refresh cookie that POST /api/auth/refresh swaps for the next access token until the login ends. Who may log in comes from the environment: GATEWAY_AUTH_USERS_0_USERNAME and GATEWAY_AUTH_USERS_0_PASSWORD, then _1_ and so on.
 gateway:
   auth:
     access-token-lifetime: 15m
+    # However often its refresh cookie is swapped, a login ends this long after it started.
+    login-lifetime: 8h
     # What the login page shows before anyone logs in, the api's documentation, logging in, and the container's health check.
     public-paths: /api/jokes/**, /api/trivia/**, /api/swagger-ui/**, /api/v3/api-docs/**, /api/auth/**, /actuator/health/**
 

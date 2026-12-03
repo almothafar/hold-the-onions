@@ -25,8 +25,9 @@ const AppHeader = () => {
   const [logoutOpened, { open: openLogout, close: closeLogout }] = useDisclosure(false)
   const navigate = useNavigate()
 
-  const logout = async () => {
-    await userLogout()
+  // Logged out here at once, so the login page opens without waiting for the gateway to answer.
+  const logout = () => {
+    userLogout()
     closeLogout()
     navigate('/login', { replace: true })
   }

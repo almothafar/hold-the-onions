@@ -130,6 +130,12 @@ class AccessTokenIntegrationTest {
                 .json(BAD_TOKEN, JsonCompareMode.STRICT);
     }
 
+    // No clock skew: the gateway signs and checks by the same clock, and a login's last access token stops when the login does.
+    @Test
+    void refusesATokenSecondsAfterItExpired() {
+        closedPath("Bearer " + TestTokens.justExpired(gatewayEncoder)).expectStatus().isUnauthorized().expectBody().json(BAD_TOKEN, JsonCompareMode.STRICT);
+    }
+
     // A browser may still send a token that has expired: a public path doesn't read it, so it doesn't stop a new login.
     @Test
     void logsInWhileStillSendingAnExpiredToken() {

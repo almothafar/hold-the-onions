@@ -34,9 +34,14 @@ public final class TestTokens {
         return sign(gateway, SignatureAlgorithm.RS256, subject, Instant.now());
     }
 
-    // Issued 17 minutes ago, so it expired two minutes ago: past the minute of clock skew Spring Security allows.
+    // Issued 17 minutes ago, so it expired two minutes ago.
     public static String expired(JwtEncoder gateway) {
         return sign(gateway, SignatureAlgorithm.RS256, USERNAME, Instant.now().minus(Duration.ofMinutes(17)));
+    }
+
+    // Expired five seconds ago, which the minute of clock skew Spring Security allows by default would still accept.
+    public static String justExpired(JwtEncoder gateway) {
+        return sign(gateway, SignatureAlgorithm.RS256, USERNAME, Instant.now().minus(LIFETIME).minusSeconds(5));
     }
 
     // RS256, as the gateway signs, with a key that isn't the gateway's.
@@ -58,7 +63,7 @@ public final class TestTokens {
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(algorithm).build(), claims)).getTokenValue();
     }
 
-    private static KeyPair newRsaKeyPair() {
+    public static KeyPair newRsaKeyPair() {
         try {
             final KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);

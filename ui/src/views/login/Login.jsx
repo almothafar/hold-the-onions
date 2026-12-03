@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 import {
   Alert,
@@ -18,14 +18,16 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconAlertTriangle, IconLock, IconUser } from '@tabler/icons-react'
+import { IconAlertTriangle, IconClock, IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
-import { userLogin } from 'src/services/authService'
+import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
 import classes from './Login.module.css'
 
 // The gateway answers a wrong username or password with a 401, and says no more, so neither does the page.
 const WRONG_CREDENTIALS = 'Wrong username or password.'
 const NOT_LOGGED_IN = 'You could not be logged in. Please try again.'
+// Where a page sends you when your login has ended on its own: the gateway refused to refresh it.
+const LOGIN_ENDED = 'Your login has ended. Please log in again.'
 
 const Login = () => {
   const [username, setUsername] = useState('')
@@ -38,6 +40,8 @@ const Login = () => {
   const [joke, setJoke] = useState(null)
   const [askingForJoke, setAskingForJoke] = useState(false)
   const navigate = useNavigate()
+  // Read from memory, not from the page's address, whose state a reload keeps: after one, nothing has just ended.
+  const loginEnded = useSyncExternalStore(subscribe, hasLoginEnded)
 
   const showingJoke = joke !== null
   // Third-party text, so it is rendered as text: one paragraph per line, never as markup.
@@ -113,6 +117,11 @@ const Login = () => {
                 {failure && (
                   <Alert color="red" icon={<IconAlertTriangle />} title="Login failed" mt="md">
                     {failure}
+                  </Alert>
+                )}
+                {!failure && loginEnded && (
+                  <Alert color="yellow" icon={<IconClock />} title="Login ended" mt="md">
+                    {LOGIN_ENDED}
                   </Alert>
                 )}
                 <Group justify="space-between" mt="xl">
