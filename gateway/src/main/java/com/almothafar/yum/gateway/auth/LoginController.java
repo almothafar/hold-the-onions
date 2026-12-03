@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Optional;
-
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
@@ -25,6 +23,8 @@ import static org.springframework.http.HttpHeaders.SET_COOKIE;
 @Slf4j
 @RestController
 class LoginController {
+
+    private static final String LOGIN_ENDED = "The login has ended: log in again";
 
     private final Users users;
 
@@ -53,10 +53,14 @@ class LoginController {
         return answer(refreshTokens.start(credentials.username()));
     }
 
+    // Without a cookie there is no login to end, and nothing for the browser to forget.
     @PostMapping("/api/auth/refresh")
     ResponseEntity<AccessToken> refresh(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
-        final RefreshToken next = Optional.ofNullable(refreshToken).flatMap(refreshTokens::swap).orElseThrow(LoginController::loginEnded);
-        return answer(next);
+        if (isNull(refreshToken)) {
+            log.debug("Refused a refresh without a refresh cookie");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, LOGIN_ENDED);
+        }
+        return answer(refreshTokens.swap(refreshToken).orElseThrow(LoginController::loginEnded));
     }
 
     // Logged out whether or not the cookie still held a login.
@@ -68,14 +72,18 @@ class LoginController {
         return ResponseEntity.noContent().header(SET_COOKIE, RefreshCookie.cleared()).build();
     }
 
+    // The access token lasts no longer than the login.
     private ResponseEntity<AccessToken> answer(RefreshToken refreshToken) {
-        return ResponseEntity.ok().header(SET_COOKIE, RefreshCookie.of(refreshToken)).body(accessTokens.issue(refreshToken.username()));
+        final AccessToken accessToken = accessTokens.issue(refreshToken.username(), refreshToken.lifetime());
+        return ResponseEntity.ok().header(SET_COOKIE, RefreshCookie.of(refreshToken)).body(accessToken);
     }
 
-    // The browser forgets the cookie as well, since no refresh would take it again.
+    // The browser forgets the cookie as well, since no refresh would take it again. Only when a cookie was sent: a refusal reaches the browser after
+    // whatever else it was answered meanwhile, so clearing it for a request without one could clear the cookie of a login made in another tab.
+    // An ErrorResponseException rather than a ResponseStatusException, whose headers are empty and can't be added to.
     private static ErrorResponseException loginEnded() {
-        log.info("Refused a refresh: the login has ended");
-        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "The login has ended: log in again");
+        log.info("Refused a refresh cookie whose login is over, or never was");
+        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, LOGIN_ENDED);
         final ErrorResponseException ended = new ErrorResponseException(HttpStatus.UNAUTHORIZED, problem, null);
         ended.getHeaders().add(SET_COOKIE, RefreshCookie.cleared());
         return ended;

@@ -12,22 +12,25 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 
-// The refresh tokens that keep logins going without the password. Each is a random value, swapped once for an access token and the login's next
-// refresh token. A login's refresh tokens stop working gateway.auth.login-lifetime after it started, however often they are swapped, and all of them
-// stop once one is used a second time, since only a copy could be. Kept in memory, like the signing key, so a restart ends every login, and only as
-// hashes, so that nothing in memory is a refresh token itself.
+// The refresh tokens that keep logins going without the password. Each names its login and adds a random secret, and is swapped once for an access
+// token and the login's next refresh token. A login's refresh tokens stop working gateway.auth.login-lifetime after it started, however often they are
+// swapped, and all of them stop once one is used a second time, since only a copy could be. A login keeps the hash of its latest token only, so that a
+// refresh adds nothing to what is kept: any other token that names the login was swapped already. Kept in memory, like the signing key, so a restart
+// ends every login, and only as hashes, so that nothing in memory is a refresh token itself.
 @Slf4j
 class RefreshTokens {
 
     private static final Base64.Encoder BASE64URL = Base64.getUrlEncoder().withoutPadding();
 
-    private static final int TOKEN_BYTES = 32;
+    private static final int LOGIN_ID_BYTES = 16;
+
+    private static final int SECRET_BYTES = 32;
 
     private final Duration loginLifetime;
 
@@ -35,51 +38,79 @@ class RefreshTokens {
 
     private final SecureRandom random = new SecureRandom();
 
-    // Every refresh token a login was given, swapped or not, by its hash: a swapped one used again ends its login.
-    private final Map<String, Issued> issued = new ConcurrentHashMap<>();
+    // The logins not known to be over yet, by the id their tokens name.
+    private final Map<String, Login> logins = new ConcurrentHashMap<>();
 
     RefreshTokens(Duration loginLifetime, InstantSource clock) {
         this.loginLifetime = loginLifetime;
         this.clock = clock;
     }
 
-    // A new login's first refresh token. Logins that are over are forgotten here, so that they don't pile up.
+    // A new login's first refresh token. Logins that ran out are forgotten here, so that they don't pile up.
     RefreshToken start(String username) {
         final Instant now = clock.instant();
-        issued.values().removeIf(token -> token.login().isOverAt(now));
-        return issue(new Login(username, now.plus(loginLifetime)), now);
+        logins.values().removeIf(login -> login.isOverAt(now));
+        final String id = randomText(LOGIN_ID_BYTES);
+        final String value = newValue(id);
+        final Login login = new Login(username, now.plus(loginLifetime), new AtomicReference<>(hash(value)));
+        logins.put(id, login);
+        return new RefreshToken(value, username, Duration.between(now, login.endsAt()));
     }
 
-    // The login's next refresh token, for one it was given and hasn't swapped yet. Empty for a token that is unknown, or whose login has ended or run
-    // out; a token swapped already ends its login, so that the next one, whoever holds it, stops working too.
+    // The login's next refresh token, for its latest one. Empty for a token that names no login, or whose login has ended or run out. Any other token
+    // that names the login was swapped already, so it ends the login, and the latest one stops working too, whoever holds it. Of two refreshes with the
+    // same token at once, one gets the next token and the other ends the login; a logout at the same time comes before the swap, which it then refuses,
+    // or after it, as a later logout would.
     Optional<RefreshToken> swap(String value) {
         final Instant now = clock.instant();
-        final Issued token = issued.get(hash(value));
-        if (isNull(token) || token.login().isOverAt(now)) {
+        final String id = loginIdOf(value);
+        final Login login = isNull(id) ? null : logins.get(id);
+        if (isNull(login)) {
             return Optional.empty();
         }
-        if (!token.swapped().compareAndSet(false, true)) {
-            token.login().end();
-            log.warn("A refresh token of {} was used a second time, so their login has ended", token.login().username());
+        if (login.isOverAt(now)) {
+            logins.remove(id, login);
             return Optional.empty();
         }
-        return Optional.of(issue(token.login(), now));
+        final String next = newValue(id);
+        if (login.swap(hash(value), hash(next))) {
+            return Optional.of(new RefreshToken(next, login.username(), Duration.between(now, login.endsAt())));
+        }
+        if (login.end()) {
+            log.warn("A refresh token of {} was used a second time, so their login has ended", login.username());
+        }
+        logins.remove(id, login);
+        return Optional.empty();
     }
 
-    // Logging out: the login that the token belongs to ends.
+    // Logging out: the login that the token names ends, whichever of its tokens it is.
     void end(String value) {
-        final Issued token = issued.get(hash(value));
-        if (nonNull(token)) {
-            token.login().end();
+        final String id = loginIdOf(value);
+        final Login login = isNull(id) ? null : logins.remove(id);
+        if (nonNull(login)) {
+            login.end();
         }
     }
 
-    private RefreshToken issue(Login login, Instant now) {
-        final byte[] bytes = new byte[TOKEN_BYTES];
+    // How many refresh-token hashes are kept: one for each login not known to be over yet.
+    int hashesKept() {
+        return logins.size();
+    }
+
+    // The id that a token names its login by: the part before the dot. Null for a value that isn't one of these tokens.
+    private static String loginIdOf(String value) {
+        final int dot = value.indexOf('.');
+        return dot > 0 ? value.substring(0, dot) : null;
+    }
+
+    private String newValue(String loginId) {
+        return loginId + "." + randomText(SECRET_BYTES);
+    }
+
+    private String randomText(int length) {
+        final byte[] bytes = new byte[length];
         random.nextBytes(bytes);
-        final String value = BASE64URL.encodeToString(bytes);
-        issued.put(hash(value), new Issued(login, new AtomicBoolean()));
-        return new RefreshToken(value, login.username(), Duration.between(now, login.endsAt()));
+        return BASE64URL.encodeToString(bytes);
     }
 
     private static String hash(String value) {
@@ -99,37 +130,23 @@ class RefreshTokens {
         }
     }
 
-    private record Issued(Login login, AtomicBoolean swapped) {
-    }
-
-    // Who logged in and until when. A login ends early when its user logs out, or when one of its refresh tokens is used a second time.
-    private static final class Login {
-
-        private final String username;
-
-        private final Instant endsAt;
-
-        private volatile boolean ended;
-
-        private Login(String username, Instant endsAt) {
-            this.username = username;
-            this.endsAt = endsAt;
-        }
-
-        private String username() {
-            return username;
-        }
-
-        private Instant endsAt() {
-            return endsAt;
-        }
+    // Who logged in, until when, and the hash of their latest refresh token. The hash goes once the login ends early: when its user logs out, or when
+    // one of its refresh tokens is used a second time. Swapping and ending both change the one reference, so neither can come in the middle of the other.
+    private record Login(String username, Instant endsAt, AtomicReference<String> latest) {
 
         private boolean isOverAt(Instant now) {
-            return ended || !now.isBefore(endsAt);
+            return isNull(latest.get()) || !now.isBefore(endsAt);
         }
 
-        private void end() {
-            ended = true;
+        // Whether the hash was the latest one, now replaced by the next one's. False once the login has ended.
+        private boolean swap(String hash, String next) {
+            final String current = latest.get();
+            return nonNull(current) && current.equals(hash) && latest.compareAndSet(current, next);
+        }
+
+        // Whether the login was still going.
+        private boolean end() {
+            return nonNull(latest.getAndSet(null));
         }
     }
 }

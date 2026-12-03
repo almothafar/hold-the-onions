@@ -77,7 +77,7 @@ Proving to the gateway, with a username and a password, that you are one of its 
 _Avoid_: sign-in, mock login.
 
 **Access token**:
-What a login answers with: a JWT the gateway signs, naming the user and accepted for 15 minutes, sent as `Authorization: Bearer <token>` to every path that isn't public. The page keeps it in memory only, and gets a new one with the refresh token. A gateway restart makes every one invalid.
+What a login answers with: a JWT the gateway signs, naming the user and accepted for 15 minutes, or until its login ends if that comes sooner, sent as `Authorization: Bearer <token>` to every path that isn't public. The page keeps it in memory only, and gets a new one with the refresh token. A gateway restart makes every one invalid.
 _Avoid_: session, bearer token (Bearer is how it is sent, not what it is).
 
 **Refresh token**:

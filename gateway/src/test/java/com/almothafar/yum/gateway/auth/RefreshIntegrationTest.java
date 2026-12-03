@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
+import static org.springframework.http.HttpHeaders.SET_COOKIE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 
 // The refresh cookie a login sets, POST /api/auth/refresh and POST /api/auth/logout. The client keeps no cookies, so each request sends the one the test
@@ -79,7 +80,7 @@ class RefreshIntegrationTest {
                 .expectStatus()
                 .isOk()
                 .expectCookie()
-                .value(COOKIE, value -> assertThat(value).matches("[A-Za-z0-9_-]{43}"))
+                .value(COOKIE, value -> assertThat(value).matches("[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}"))
                 .expectCookie()
                 .path(COOKIE, "/api/auth")
                 .expectCookie()
@@ -132,14 +133,29 @@ class RefreshIntegrationTest {
         refresh(second).expectStatus().isUnauthorized().expectBody().json(LOGIN_ENDED, JsonCompareMode.STRICT);
     }
 
+    // Nothing for the browser to forget: clearing the cookie could clear one that a login in another tab set meanwhile.
     @Test
-    void refusesARefreshWithoutACookie() {
-        client.post().uri("/api/auth/refresh").exchange().expectStatus().isUnauthorized().expectBody().json(LOGIN_ENDED, JsonCompareMode.STRICT);
+    void refusesARefreshWithoutACookieAndLeavesTheCookiesAlone() {
+        client.post()
+                .uri("/api/auth/refresh")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectHeader()
+                .doesNotExist(SET_COOKIE)
+                .expectBody()
+                .json(LOGIN_ENDED, JsonCompareMode.STRICT);
     }
 
     @Test
-    void refusesARefreshCookieItNeverGave() {
-        refresh("not-a-refresh-token").expectStatus().isUnauthorized().expectBody().json(LOGIN_ENDED, JsonCompareMode.STRICT);
+    void refusesARefreshCookieItNeverGaveAndHasTheBrowserForgetIt() {
+        refresh("not-a-refresh-token")
+                .expectStatus()
+                .isUnauthorized()
+                .expectCookie()
+                .maxAge(COOKIE, Duration.ZERO)
+                .expectBody()
+                .json(LOGIN_ENDED, JsonCompareMode.STRICT);
     }
 
     @Test

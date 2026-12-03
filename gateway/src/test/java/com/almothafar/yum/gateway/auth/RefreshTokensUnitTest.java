@@ -44,7 +44,7 @@ class RefreshTokensUnitTest {
         assertThat(Set.of(first.value(), second.value(), third.value())).hasSize(3);
     }
 
-    // 32 random bytes, so nobody guesses one.
+    // The login's id, 16 random bytes, and a secret of 32 more, so nobody guesses one.
     @Test
     void makesEveryTokenRandomAndLong() {
         final Set<String> values = new HashSet<>();
@@ -52,7 +52,7 @@ class RefreshTokensUnitTest {
             values.add(refreshTokens.start("reader").value());
         }
 
-        assertThat(values).hasSize(100).allSatisfy(value -> assertThat(value).matches("[A-Za-z0-9_-]{43}"));
+        assertThat(values).hasSize(100).allSatisfy(value -> assertThat(value).matches("[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}"));
     }
 
     @Test
@@ -60,6 +60,18 @@ class RefreshTokensUnitTest {
         refreshTokens.start("reader");
 
         assertThat(refreshTokens.swap("not-a-refresh-token")).isEmpty();
+        assertThat(refreshTokens.swap("no-such-login.not-a-secret")).isEmpty();
+    }
+
+    // A refresh replaces the hash the login keeps, so a client that refreshes in a loop doesn't fill the gateway's memory.
+    @Test
+    void keepsOneHashPerLoginHoweverOftenItsTokensAreSwapped() {
+        RefreshToken token = refreshTokens.start("reader");
+        for (int refresh = 0; refresh < 1000; refresh++) {
+            token = swapped(token);
+        }
+
+        assertThat(refreshTokens.hashesKept()).isOne();
     }
 
     // Only a copy could be used twice: the login ends, so the token swapped for it first stops working too, whoever holds it.
@@ -70,6 +82,29 @@ class RefreshTokensUnitTest {
 
         assertThat(refreshTokens.swap(first.value())).isEmpty();
         assertThat(refreshTokens.swap(second.value())).isEmpty();
+    }
+
+    // However many swaps ago it was, an earlier token still names its login.
+    @Test
+    void endsTheLoginWhenATokenSwappedLongAgoIsUsedAgain() {
+        final RefreshToken first = refreshTokens.start("reader");
+        RefreshToken latest = first;
+        for (int refresh = 0; refresh < 100; refresh++) {
+            latest = swapped(latest);
+        }
+
+        assertThat(refreshTokens.swap(first.value())).isEmpty();
+        assertThat(refreshTokens.swap(latest.value())).isEmpty();
+    }
+
+    // Only someone who holds one of the login's tokens knows the id they name.
+    @Test
+    void endsTheLoginForAnyOtherTokenThatNamesIt() {
+        final RefreshToken token = refreshTokens.start("reader");
+        final String loginId = token.value().substring(0, token.value().indexOf('.'));
+
+        assertThat(refreshTokens.swap(loginId + ".not-the-secret")).isEmpty();
+        assertThat(refreshTokens.swap(token.value())).isEmpty();
     }
 
     @Test
@@ -92,11 +127,45 @@ class RefreshTokensUnitTest {
         assertThat(refreshTokens.swap(second.value())).isEmpty();
     }
 
+    // A logout from a tab that holds an earlier token still logs the user out.
+    @Test
+    void endsTheLoginOnLogoutWithAnEarlierToken() {
+        final RefreshToken first = refreshTokens.start("reader");
+        final RefreshToken second = swapped(first);
+
+        refreshTokens.end(first.value());
+
+        assertThat(refreshTokens.swap(second.value())).isEmpty();
+    }
+
+    @Test
+    void forgetsALoginOnceItEnds() {
+        final RefreshToken loggedOut = refreshTokens.start("reader");
+        final RefreshToken copied = refreshTokens.start("cook");
+        swapped(copied);
+
+        refreshTokens.end(loggedOut.value());
+        refreshTokens.swap(copied.value());
+
+        assertThat(refreshTokens.hashesKept()).isZero();
+    }
+
+    @Test
+    void forgetsLoginsThatRanOutWhenTheNextOneStarts() {
+        refreshTokens.start("reader");
+        letPass(EIGHT_HOURS);
+
+        refreshTokens.start("cook");
+
+        assertThat(refreshTokens.hashesKept()).isOne();
+    }
+
     @Test
     void ignoresALogoutWithATokenItNeverGave() {
         final RefreshToken token = refreshTokens.start("reader");
 
         refreshTokens.end("not-a-refresh-token");
+        refreshTokens.end("no-such-login.not-a-secret");
 
         assertThat(refreshTokens.swap(token.value())).isPresent();
     }
@@ -115,6 +184,7 @@ class RefreshTokensUnitTest {
         letPass(Duration.ofMinutes(1));
 
         assertThat(refreshTokens.swap(last.value())).isEmpty();
+        assertThat(refreshTokens.hashesKept()).isZero();
     }
 
     // What the cookie's Max-Age is made of.
