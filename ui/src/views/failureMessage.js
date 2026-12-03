@@ -1,9 +1,9 @@
 const relativeTime = new Intl.RelativeTimeFormat('en')
 
-// When a 429 says the request works again, as "in 6 seconds" or "in 48 minutes". The gateway's limit per client sends
+// When a 429 says the request works again, as "in 6 seconds" or "in 48 minutes". The gateway's limits per client send
 // Retry-After in seconds; Spoonacular's own limit, which the api passes on as a 429 too, counts a minute's requests and
 // sends none.
-const retryTime = (response) => {
+export const retryTime = (response) => {
   const seconds = Number(response.headers?.['retry-after'])
   if (!(seconds > 0)) {
     return 'in about a minute'

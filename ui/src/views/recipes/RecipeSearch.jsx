@@ -19,7 +19,7 @@ import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
-import { failureMessage } from 'src/views/recipes/failureMessage'
+import { failureMessage } from 'src/views/failureMessage'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const sortOptions = [

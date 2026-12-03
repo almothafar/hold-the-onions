@@ -82,6 +82,14 @@ class ClientRateLimiterUnitTest {
     }
 
     @Test
+    void namesTheRequestsTheLimitsAndTheWaitInARefusal() {
+        assertThat(limiter.refusal("login attempts", 12))
+                .isEqualTo("Too many login attempts from this client, which may make 10 a minute and 30 a day; try again in 12 seconds");
+        assertThat(limiter.refusal("requests", 1))
+                .isEqualTo("Too many requests from this client, which may make 10 a minute and 30 a day; try again in 1 second");
+    }
+
+    @Test
     void countsEachClientOnItsOwn() {
         allowsRequests(10);
 
