@@ -10,37 +10,49 @@ let accessToken = null
 // Whether the login ended on its own, its refresh refused, so that the login page can say so.
 let loginEnded = false
 let refreshing = null
+// How many times the login has changed here, so that a refresh can tell whether it changed while the refresh was on its
+// way.
+let changes = 0
 const listeners = new Set()
 
 const changeLogin = (token, ended = false) => {
+  changes += 1
   accessToken = token
   loginEnded = ended
   listeners.forEach((listener) => listener())
 }
 
-// One refresh at a time, however many ask: the gateway ends a login whose refresh cookie is used twice.
+// One refresh at a time, however many ask: the gateway ends a login whose refresh cookie is used twice. A logout, or a
+// login, while the refresh is on its way stands, and the refresh's answer is dropped, so that it can't log you back in.
+// Answers whether the gateway refused to refresh the login that is still here.
 const refreshLogin = () => {
-  refreshing ??= refresh()
-    .then(
-      ({ accessToken: token }) => {
-        changeLogin(token)
-        return true
-      },
-      () => false,
-    )
-    .finally(() => {
-      refreshing = null
-    })
+  if (!refreshing) {
+    const changesBefore = changes
+    const unchanged = () => changes === changesBefore
+    refreshing = refresh()
+      .then(
+        ({ accessToken: token }) => {
+          if (unchanged()) {
+            changeLogin(token)
+          }
+          return false
+        },
+        () => unchanged(),
+      )
+      .finally(() => {
+        refreshing = null
+      })
+  }
   return refreshing
 }
 
 // A new access token for one the gateway refused. A refused refresh ends the login.
 const renewLogin = async () => {
-  const renewed = await refreshLogin()
-  if (!renewed) {
+  const refused = await refreshLogin()
+  if (refused) {
     changeLogin(null, true)
   }
-  return renewed
+  return accessToken !== null
 }
 
 connectLogin({ accessToken: () => accessToken, renew: renewLogin })
@@ -63,7 +75,12 @@ export const userLogout = async () => {
 }
 
 // With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login.
-export const isLoggedIn = async () => accessToken !== null || refreshLogin()
+export const isLoggedIn = async () => {
+  if (accessToken === null) {
+    await refreshLogin()
+  }
+  return accessToken !== null
+}
 
 // For useSyncExternalStore: whether the login has ended on its own, and a way to hear when that changes.
 export const hasLoginEnded = () => loginEnded

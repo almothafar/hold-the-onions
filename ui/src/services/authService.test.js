@@ -131,6 +131,35 @@ describe('authService', () => {
     expect(apiServiceAsks.accessToken()).toBeNull()
   })
 
+  // A refresh still on its way when you log out; the gateway answers it only once you have.
+  it.each([
+    [
+      'swaps the cookie',
+      (answer) => answer.resolve({ accessToken: 'token-from-refresh', expiresIn: 900 }),
+    ],
+    ['refuses it', (answer) => answer.reject(failedWith(401))],
+  ])(
+    'stays logged out when you log out during a refresh and the gateway then %s',
+    async (_, answerWith) => {
+      await userLogin('tester', 'secret1')
+      const answer = {}
+      refresh.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            Object.assign(answer, { resolve, reject })
+          }),
+      )
+      const renewing = apiServiceAsks.renew()
+
+      await userLogout()
+      answerWith(answer)
+
+      expect(await renewing).toBe(false)
+      expect(apiServiceAsks.accessToken()).toBeNull()
+      expect(hasLoginEnded()).toBe(false)
+    },
+  )
+
   it('logs out here even when the gateway does not answer', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     logout.mockRejectedValueOnce(new Error('Network Error'))
