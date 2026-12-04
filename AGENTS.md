@@ -48,7 +48,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 ## Java (api, gateway)
 
-- **Modern Java 25** where it helps: records for plain carriers, switch expressions, pattern matching. Existing DTOs use Lombok `@Data` with chained setters (`lombok.config`); follow that inside those classes.
+- **Modern Java 25** where it helps: records for plain carriers, switch expressions, pattern matching. Existing DTOs use Lombok `@Data` with `@Accessors(chain = true)` for chained setters; follow that inside those classes. A class that only holds constants or static methods is `final` with a private constructor, not Lombok's `@UtilityClass`: the members it makes static can't be imported one by one with `import static`.
 - **Logging** through Lombok `@Slf4j` with slf4j placeholders, `log.info("Excluding {} from {}", a, b)`, never string concatenation. Never log the Spoonacular key or a full outgoing header set.
 - **`final` on local variables, not on parameters.** Use `isNull`/`nonNull` static imports, as the code already does.
 - **Formatting**: lines up to 160 characters, and do not wrap what fits. More than four parameters goes one per line. A call chain goes all on one line if it fits, otherwise one call per line.
