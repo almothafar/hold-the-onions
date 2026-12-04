@@ -3,6 +3,7 @@ package com.almothafar.yum.api.client;
 import com.almothafar.yum.api.client.SpoonacularClient.RecipePage;
 import com.almothafar.yum.api.common.SpringJsonMapper;
 import com.almothafar.yum.api.common.TestRecipeCache;
+import com.almothafar.yum.api.common.TestSpoonacular;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.SearchParams;
@@ -146,9 +147,9 @@ class SpoonacularClientUnitTest {
     }
 
     private void connect(RecipeCache recipeCache) {
-        final RestClient.Builder restClientBuilder = RestClient.builder();
-        spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now, recipeCache);
+        final TestSpoonacular standIn = TestSpoonacular.connect(() -> now, recipeCache);
+        spoonacular = standIn.server();
+        client = standIn.client();
     }
 
     @AfterEach
@@ -179,7 +180,7 @@ class SpoonacularClientUnitTest {
         assertThat(client.lastReachablePageNo(pageSize)).isEqualTo(lastPageNo);
     }
 
-    // Values are read from the URL as sent, so a space shows as %20.
+    // Values are read from the URL as sent, so a space shows as %20, and a list goes out in one order.
     @Test
     void searchRecipesSendsTheQueryAndEachSearchOptionOnceUnderSpoonacularsNames() {
         final SearchParams params = new SearchParams("honey")
@@ -195,7 +196,7 @@ class SpoonacularClientUnitTest {
                 .andExpect(queryParamList("query", contains("honey")))
                 .andExpect(queryParamList("sort", contains("calories")))
                 .andExpect(queryParamList("sortDirection", contains("asc")))
-                .andExpect(queryParamList("includeIngredients", contains("egg,brown%20sugar")))
+                .andExpect(queryParamList("includeIngredients", contains("brown%20sugar,egg")))
                 .andExpect(queryParamList("excludeIngredients", contains("nuts")))
                 .andExpect(queryParamList("minCalories", contains("100")))
                 .andExpect(queryParamList("maxCalories", contains("500")))
@@ -214,7 +215,7 @@ class SpoonacularClientUnitTest {
 
         spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
                 .andExpect(queryParamList("query", contains("%7Bx%7D")))
-                .andExpect(queryParamList("includeIngredients", contains("%7By%7D,egg")))
+                .andExpect(queryParamList("includeIngredients", contains("egg,%7By%7D")))
                 .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON));
 
         client.searchRecipes(params, 1, 12);
@@ -228,6 +229,35 @@ class SpoonacularClientUnitTest {
                 .andExpect(noQueryParam("includeIngredients"))
                 .andExpect(queryParamList("excludeIngredients", contains("nuts")))
                 .andRespond(withSuccess(spoonacularPage(0, 12, 1), APPLICATION_JSON));
+
+        client.searchRecipes(params, 1, 12);
+    }
+
+    // Spoonacular answers "Chicken Curry" as it answers "chicken curry", so the two go out as one request, which the recipe cache answers alike.
+    @Test
+    void searchRecipesSendsTheTextInLowerCaseWithSingleSpaces() {
+        final SearchParams params = new SearchParams("  Chicken \t Curry ").setSortBy("Calories").setSortOrder("ASC");
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("query", contains("chicken%20curry")))
+                .andExpect(queryParamList("sort", contains("calories")))
+                .andExpect(queryParamList("sortDirection", contains("asc")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON));
+
+        client.searchRecipes(params, 1, 12);
+    }
+
+    // Spoonacular answers ingredients in any order alike, so they go out sorted, in lower case and once each.
+    @Test
+    void searchRecipesSendsTheIngredientsInOneOrderWhateverOrderTheyCameIn() {
+        final SearchParams params = new SearchParams("curry")
+                .setIncludeIngredients(new LinkedHashSet<>(List.of("Rice", "onion", "rice")))
+                .setExcludeIngredients(new LinkedHashSet<>(List.of("nuts", " Brown  Sugar")));
+
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                .andExpect(queryParamList("includeIngredients", contains("onion,rice")))
+                .andExpect(queryParamList("excludeIngredients", contains("brown%20sugar,nuts")))
+                .andRespond(withSuccess(spoonacularPage(0, 12, 0), APPLICATION_JSON));
 
         client.searchRecipes(params, 1, 12);
     }
@@ -489,6 +519,18 @@ class SpoonacularClientUnitTest {
         }
 
         @Test
+        void searchRecipesAsksSpoonacularOnceForTheSameSearchInAnotherCaseSpacingOrOrder() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                    .andRespond(withSuccess(spoonacularPage(0, 12, 14), APPLICATION_JSON));
+
+            final SearchParams typed = new SearchParams("Chicken Curry").setIncludeIngredients(new LinkedHashSet<>(List.of("rice", "onion")));
+            final SearchParams retyped = new SearchParams("chicken  curry").setIncludeIngredients(new LinkedHashSet<>(List.of("Onion", "rice")));
+
+            assertThat(client.searchRecipes(typed, 1, 12).total()).isEqualTo(14);
+            assertThat(client.searchRecipes(retyped, 1, 12).total()).isEqualTo(14);
+        }
+
+        @Test
         void searchRecipesAsksSpoonacularAgainForAnotherPage() {
             spoonacular.expect(queryParam("offset", "0")).andRespond(withSuccess(spoonacularPage(0, 12, 30), APPLICATION_JSON));
             spoonacular.expect(queryParam("offset", "12")).andRespond(withSuccess(spoonacularPage(12, 12, 30), APPLICATION_JSON));
@@ -518,7 +560,7 @@ class SpoonacularClientUnitTest {
             assertThat(client.searchRecipes(new SearchParams("honey"), 1, 12).total()).isEqualTo(14);
         }
 
-        // Kept, an answer the client can't read would fail every caller for an hour without asking Spoonacular again.
+        // Kept, an answer the client can't read would fail every caller, until its time is up, without asking Spoonacular again.
         @Test
         void searchRecipesAsksSpoonacularAgainAfterAnAnswerItCannotRead() {
             spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
@@ -575,7 +617,7 @@ class SpoonacularClientUnitTest {
             assertThatThrownBy(() -> client.recipeDetails(999999999)).hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
         }
 
-        // Random trivia is new each time, so it never comes from the recipe cache, and neither does a joke.
+        // Random trivia and random jokes are new each time, so they never come from the recipe cache.
         @Test
         void randomTriviaAsksSpoonacularEveryTime() {
             spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withSuccess(TRIVIA, APPLICATION_JSON));
@@ -584,6 +626,16 @@ class SpoonacularClientUnitTest {
 
             assertThat(client.randomTrivia()).contains("Honey never spoils.");
             assertThat(client.randomTrivia()).contains("Bananas are berries.");
+        }
+
+        @Test
+        void randomJokeAsksSpoonacularEveryTime() {
+            spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random")).andRespond(withSuccess("{\"text\": \"Why?\"}", APPLICATION_JSON));
+            spoonacular.expect(requestTo("https://api.spoonacular.com/food/jokes/random"))
+                    .andRespond(withSuccess("{\"text\": \"Because.\"}", APPLICATION_JSON));
+
+            assertThat(client.randomJoke()).contains("Why?");
+            assertThat(client.randomJoke()).contains("Because.");
         }
     }
 }

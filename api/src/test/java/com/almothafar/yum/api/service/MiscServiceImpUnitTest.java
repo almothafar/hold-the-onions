@@ -2,8 +2,8 @@ package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.client.UnchargedSpoonacularFailureException;
-import com.almothafar.yum.api.common.SpringJsonMapper;
 import com.almothafar.yum.api.common.TestRecipeCache;
+import com.almothafar.yum.api.common.TestSpoonacular;
 import com.almothafar.yum.api.model.SearchParams;
 
 import org.junit.jupiter.api.AfterEach;
@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.response.DefaultResponseCreator;
-import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -22,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import static com.almothafar.yum.api.client.SpoonacularTerms.KEEP_AT_MOST;
 import static com.almothafar.yum.api.common.RecipeTestData.spoonacularPage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,9 +60,9 @@ class MiscServiceImpUnitTest {
 
     @BeforeEach
     void setup() {
-        final RestClient.Builder restClientBuilder = RestClient.builder();
-        spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now, TestRecipeCache.off());
+        final TestSpoonacular standIn = TestSpoonacular.connect(() -> now, TestRecipeCache.off());
+        spoonacular = standIn.server();
+        client = standIn.client();
         miscService = withLimits(TEN_A_DAY, TEN_A_DAY);
     }
 
@@ -253,16 +253,16 @@ class MiscServiceImpUnitTest {
         assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
     }
 
-    // Spoonacular's terms allow an hour at most: a second short of it the joke is still answered, at the hour it is gone.
+    // The pool keeps a text for SpoonacularTerms.KEEP_AT_MOST: a second short of it the joke is still answered, then it is gone.
     @Test
-    void tellMeRandomJokeNeverAnswersAJokeFromThePoolOnceItsHourHasPassed() {
+    void tellMeRandomJokeNeverAnswersAJokeFromThePoolOnceItsTimeIsUp() {
         miscService = withLimits(ONE_A_DAY, TEN_A_DAY, POOL_ON);
         expectJoke(CLEAN_JOKE);
 
         assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
-        now = START.plus(Duration.ofHours(1)).minusSeconds(1);
+        now = START.plus(KEEP_AT_MOST).minusSeconds(1);
         assertThat(miscService.tellMeRandomJoke()).isEqualTo(CLEAN_JOKE);
-        now = START.plus(Duration.ofHours(1));
+        now = START.plus(KEEP_AT_MOST);
         assertThat(miscService.tellMeRandomJoke()).isEqualTo("No joke for today :(");
     }
 
@@ -317,14 +317,14 @@ class MiscServiceImpUnitTest {
     }
 
     @Test
-    void tellMeRandomTriviaNeverAnswersTriviaFromThePoolOnceItsHourHasPassed() {
+    void tellMeRandomTriviaNeverAnswersTriviaFromThePoolOnceItsTimeIsUp() {
         miscService = withLimits(TEN_A_DAY, ONE_A_DAY, POOL_ON);
         expectTrivia("Honey never spoils.");
 
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
-        now = START.plus(Duration.ofHours(1)).minusSeconds(1);
+        now = START.plus(KEEP_AT_MOST).minusSeconds(1);
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("Honey never spoils.");
-        now = START.plus(Duration.ofHours(1));
+        now = START.plus(KEEP_AT_MOST);
         assertThat(miscService.tellMeRandomTrivia()).isEqualTo("No trivia for today :(");
     }
 

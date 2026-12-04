@@ -1,5 +1,7 @@
 package com.almothafar.yum.api.client;
 
+import com.almothafar.yum.api.common.TestRecipeCache;
+
 import com.github.benmanes.caffeine.cache.Scheduler;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -19,13 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // SpoonacularClientUnitTest checks which calls go through the recipe cache; this checks what it keeps and for how long. The time is the test's own, the
-// cache drops answers on the test's thread, and what it schedules runs only when a test runs it.
+// cache drops answers on the test's thread, and what it schedules runs only when a test runs it, except in the one test of the cache the api builds.
 class RecipeCacheUnitTest {
 
     private static final URI SEARCH = URI.create("https://api.spoonacular.com/recipes/complexSearch?offset=0&number=12&query=honey");
     private static final URI NEXT_PAGE = URI.create("https://api.spoonacular.com/recipes/complexSearch?offset=12&number=12&query=honey");
-    private static final Duration AN_HOUR = Duration.ofHours(1);
-    private static final RecipeCacheProperties ON = new RecipeCacheProperties(true, AN_HOUR, DataSize.ofMegabytes(32));
+    private static final Duration KEEP_FOR = TestRecipeCache.SHIPPED.keepFor();
 
     // The time an answer's age is counted in: it stands still unless a test moves it.
     private long nanos;
@@ -36,7 +37,7 @@ class RecipeCacheUnitTest {
     // The calls that reached Spoonacular.
     private int calls;
 
-    private final RecipeCache cache = cache(ON);
+    private final RecipeCache cache = cache(TestRecipeCache.SHIPPED);
 
     private RecipeCache cache(RecipeCacheProperties properties) {
         final Scheduler scheduler = (executor, task, delay, unit) -> {
@@ -75,10 +76,10 @@ class RecipeCacheUnitTest {
     }
 
     @Test
-    void anAnswerIsKeptForAnHourToTheInstant() {
+    void anAnswerIsKeptUntilItsTimeIsUpToTheInstant() {
         cache.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text);
 
-        nanos += AN_HOUR.toNanos() - 1;
+        nanos += KEEP_FOR.toNanos() - 1;
         assertThat(cache.answer(SEARCH, spoonacular("second"), RecipeCacheUnitTest::text)).isEqualTo("first");
 
         nanos += 1;
@@ -86,16 +87,32 @@ class RecipeCacheUnitTest {
         assertThat(calls).isEqualTo(2);
     }
 
-    // Spoonacular's terms and FAQ say a cache must be deleted after an hour, not only left unread.
+    // Spoonacular's terms say a cache must be deleted after an hour, not only left unread.
     @Test
-    void anAnswerIsDroppedOnceItsHourIsUpWhenNothingAsksForAnything() {
+    void anAnswerIsDroppedOnceItsTimeIsUpWhenNothingAsksForAnything() {
         cache.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text);
-        nanos += AN_HOUR.toNanos();
+        nanos += KEEP_FOR.toNanos();
         assertThat(cache.answersHeld()).isOne();
 
         scheduled.forEach(Runnable::run);
 
         assertThat(cache.answersHeld()).isZero();
+    }
+
+    // The cache the api builds, with the system's scheduler and the time it really takes: a second or so for an answer kept for 50 milliseconds, since
+    // Caffeine waits at least about a second between drops.
+    @Test
+    void theCacheTheApiBuildsDropsAnAnswerOnceItsTimeIsUpWhenNothingAsksForAnything() throws InterruptedException {
+        final RecipeCache built = new RecipeCache(new RecipeCacheProperties(true, Duration.ofMillis(50), DataSize.ofMegabytes(32)));
+        built.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text);
+        assertThat(built.answersHeld()).isOne();
+
+        final long giveUpAt = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (built.answersHeld() > 0 && System.nanoTime() < giveUpAt) {
+            Thread.sleep(20);
+        }
+
+        assertThat(built.answersHeld()).isZero();
     }
 
     @Test
@@ -115,7 +132,7 @@ class RecipeCacheUnitTest {
         assertThat(cache.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text)).isEqualTo("first");
     }
 
-    // Not answered again for an hour, an answer the client can't read would be a failure for every caller without asking Spoonacular.
+    // Kept, an answer the client can't read would be a failure for every caller, until its time is up, without asking Spoonacular.
     @Test
     void anAnswerTheClientCannotReadIsNotKept() {
         final IllegalArgumentException unreadable = new IllegalArgumentException("Unexpected character '<'");
@@ -129,7 +146,7 @@ class RecipeCacheUnitTest {
 
     @Test
     void anAnswerHeavierThanTheMaxSizeIsNotKept() {
-        final RecipeCache small = cache(new RecipeCacheProperties(true, AN_HOUR, DataSize.ofBytes(4)));
+        final RecipeCache small = cache(new RecipeCacheProperties(true, KEEP_FOR, DataSize.ofBytes(4)));
 
         assertThat(small.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text)).isEqualTo("first");
         assertThat(small.answer(SEARCH, spoonacular("again"), RecipeCacheUnitTest::text)).isEqualTo("again");
@@ -138,7 +155,7 @@ class RecipeCacheUnitTest {
 
     @Test
     void switchedOffItAsksSpoonacularEveryTime() {
-        final RecipeCache off = cache(new RecipeCacheProperties(false, AN_HOUR, DataSize.ofMegabytes(32)));
+        final RecipeCache off = cache(new RecipeCacheProperties(false, KEEP_FOR, DataSize.ofMegabytes(32)));
 
         assertThat(off.answer(SEARCH, spoonacular("first"), RecipeCacheUnitTest::text)).isEqualTo("first");
         assertThat(off.answer(SEARCH, spoonacular("second"), RecipeCacheUnitTest::text)).isEqualTo("second");

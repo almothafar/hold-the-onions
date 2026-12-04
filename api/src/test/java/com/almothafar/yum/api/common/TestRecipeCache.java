@@ -11,14 +11,17 @@ import java.time.Duration;
 // the stand-in Spoonacular.
 public final class TestRecipeCache {
 
+    // The settings application.yaml ships, which YumControllerApiApplicationTests checks.
+    public static final RecipeCacheProperties SHIPPED = new RecipeCacheProperties(true, Duration.ofMinutes(59), DataSize.ofMegabytes(32));
+
     private TestRecipeCache() {
     }
 
     public static RecipeCache on() {
-        return new RecipeCache(new RecipeCacheProperties(true, Duration.ofHours(1), DataSize.ofMegabytes(32)));
+        return new RecipeCache(SHIPPED);
     }
 
     public static RecipeCache off() {
-        return new RecipeCache(new RecipeCacheProperties(false, Duration.ofHours(1), DataSize.ofMegabytes(32)));
+        return new RecipeCache(new RecipeCacheProperties(false, SHIPPED.keepFor(), SHIPPED.maxSize()));
     }
 }

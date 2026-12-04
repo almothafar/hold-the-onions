@@ -18,17 +18,15 @@ import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 
 /**
- * Spoonacular's answers to recipe searches and recipe details, kept so that the same request asked for again within the hour costs no points.
+ * Spoonacular's answers to recipe searches and recipe details, kept so that the same request asked for again soon after costs no points.
  * <p>
  * It keeps the bytes of an answer under the URL the request went to, and {@link SpoonacularClient} reads them into new objects every time. The services
  * change what they are given, such as a recipe's ingredients when some are excluded, and that must not change what the next caller gets. The URL holds
- * everything the answer depends on except the key, which goes in a header, so only exactly the same request finds an answer again.
+ * everything the answer depends on except the key, which goes in a header, so only the same request finds an answer again; the client sends a search
+ * the same way whatever the case and spacing of its text and the order of its ingredients.
  * <p>
- * Spoonacular's terms (https://spoonacular.com/food-api/terms, "Prohibitions", last updated April 16, 2026) forbid storing what its API provides, except
- * that "With prior written permission from spoonacular, you may cache user-requested data to improve performance" "(for a maximum of 1 hour)". The FAQ
- * on its pricing page (https://spoonacular.com/food-api/pricing, "Can I cache data?") gives the same sentence without the permission condition, and
- * the api relies on the FAQ, as issue #148 records for the pool of jokes and trivia. So an answer is kept in memory only, for at most an hour, and is
- * dropped once its time is up even when nothing asks for anything; {@link RecipeCacheProperties} can switch it off.
+ * It keeps an answer in memory only, for at most {@link SpoonacularTerms#KEEP_AT_MOST}, and drops it once its time is up even when nothing asks for
+ * anything, as Spoonacular's terms and FAQ ask; {@link RecipeCacheProperties} can switch it off.
  */
 @Slf4j
 @Component

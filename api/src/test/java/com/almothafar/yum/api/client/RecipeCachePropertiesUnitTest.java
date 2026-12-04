@@ -13,18 +13,20 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// Without a time to keep answers for, with one longer than Spoonacular allows, or without a size, the api doesn't start, since Spring Boot binds
+// Without a time to keep answers for, with one longer than SpoonacularTerms.KEEP_AT_MOST, or without a size, the api doesn't start, since Spring Boot binds
 // application.yaml to this record at startup.
 class RecipeCachePropertiesUnitTest {
 
-    private static final Duration AN_HOUR = Duration.ofHours(1);
+    private static final Duration LONGEST = Duration.ofMinutes(59);
     private static final DataSize SIZE = DataSize.ofMegabytes(32);
 
     private static Stream<Arguments> keepForOutOfBoundsProvider() {
         return Stream.of(
-                Arguments.of(Duration.ZERO, "api.recipe-cache.keep-for must be longer than zero and at most an hour, but is PT0S"),
-                Arguments.of(Duration.ofMinutes(-1), "api.recipe-cache.keep-for must be longer than zero and at most an hour, but is PT-1M"),
-                Arguments.of(AN_HOUR.plusSeconds(1), "api.recipe-cache.keep-for must be longer than zero and at most an hour, but is PT1H1S")
+                Arguments.of(Duration.ZERO, "api.recipe-cache.keep-for must be longer than zero and at most PT59M, but is PT0S"),
+                Arguments.of(Duration.ofMinutes(-1), "api.recipe-cache.keep-for must be longer than zero and at most PT59M, but is PT-1M"),
+                Arguments.of(LONGEST.plusSeconds(1), "api.recipe-cache.keep-for must be longer than zero and at most PT59M, but is PT59M1S"),
+                // The hour Spoonacular allows, without the minute left for an answer dropped a little late.
+                Arguments.of(Duration.ofHours(1), "api.recipe-cache.keep-for must be longer than zero and at most PT59M, but is PT1H")
         );
     }
 
@@ -37,18 +39,18 @@ class RecipeCachePropertiesUnitTest {
 
     @ParameterizedTest
     @MethodSource("keepForOutOfBoundsProvider")
-    void anAnswerIsKeptForLongerThanZeroAndAtMostAnHour(Duration keepFor, String message) {
+    void anAnswerIsKeptForLongerThanZeroAndAtMostFiftyNineMinutes(Duration keepFor, String message) {
         assertThatThrownBy(() -> new RecipeCacheProperties(true, keepFor, SIZE)).isInstanceOf(IllegalArgumentException.class).hasMessage(message);
     }
 
     @Test
-    void anAnswerMayBeKeptForAnHour() {
-        assertThat(new RecipeCacheProperties(true, AN_HOUR, SIZE).keepFor()).isEqualTo(AN_HOUR);
+    void anAnswerMayBeKeptForFiftyNineMinutes() {
+        assertThat(new RecipeCacheProperties(true, LONGEST, SIZE).keepFor()).isEqualTo(LONGEST);
     }
 
     @Test
     void theRecipeCacheNeedsAMaxSize() {
-        assertThatThrownBy(() -> new RecipeCacheProperties(true, AN_HOUR, null))
+        assertThatThrownBy(() -> new RecipeCacheProperties(true, LONGEST, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.recipe-cache.max-size is missing");
     }
@@ -56,7 +58,7 @@ class RecipeCachePropertiesUnitTest {
     @ParameterizedTest
     @ValueSource(longs = {0, -1})
     void theMaxSizeIsMoreThanZero(long bytes) {
-        assertThatThrownBy(() -> new RecipeCacheProperties(true, AN_HOUR, DataSize.ofBytes(bytes)))
+        assertThatThrownBy(() -> new RecipeCacheProperties(true, LONGEST, DataSize.ofBytes(bytes)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("api.recipe-cache.max-size must be more than zero, but is " + bytes + "B");
     }

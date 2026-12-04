@@ -13,8 +13,8 @@ import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toCollection;
 
 public class StringToSetDeserializer extends ValueDeserializer<Set<String>> {
-    // "sugar, brown sugar," is [sugar, brown sugar]: items are trimmed, blank ones dropped, and the order kept, so the URL sent to Spoonacular is the same
-    // for the same request.
+    // "sugar, brown sugar," is [sugar, brown sugar]: items are trimmed and blank ones dropped. SpoonacularClient sends them in one order, whatever order
+    // they came in.
     @Override
     public Set<String> deserialize(JsonParser parser, DeserializationContext context) {
         final String value = parser.getValueAsString();

@@ -1,9 +1,9 @@
 package com.almothafar.yum.api.service;
 
 import com.almothafar.yum.api.client.RecipeCache;
-import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.common.SpringJsonMapper;
 import com.almothafar.yum.api.common.TestRecipeCache;
+import com.almothafar.yum.api.common.TestSpoonacular;
 import com.almothafar.yum.api.dto.IngredientDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -119,10 +118,9 @@ class RecipeServiceImpUnitTest {
     }
 
     private void connect(RecipeCache recipeCache) {
-        final RestClient.Builder restClientBuilder = RestClient.builder();
-        spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        final SpoonacularClient client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), InstantSource.system(), recipeCache);
-        recipeService = new RecipeServiceImp(client);
+        final TestSpoonacular standIn = TestSpoonacular.connect(InstantSource.system(), recipeCache);
+        spoonacular = standIn.server();
+        recipeService = new RecipeServiceImp(standIn.client());
     }
 
     @AfterEach
