@@ -1,5 +1,7 @@
 package com.almothafar.yum.gateway.auth;
 
+import com.almothafar.yum.gateway.RateLimit;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
@@ -42,9 +44,5 @@ public record AuthProperties(
             throw new IllegalArgumentException("%s must allow at least 1 a minute and 1 a day, but allows %d a minute and %d a day"
                     .formatted(name, limit.perMinute(), limit.perDay()));
         }
-    }
-
-    // How many requests each client may make, a minute and a day.
-    public record RateLimit(long perMinute, long perDay) {
     }
 }

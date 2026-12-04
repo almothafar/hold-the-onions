@@ -1,7 +1,6 @@
 package com.almothafar.yum.gateway.auth;
 
 import com.almothafar.yum.gateway.auth.AccessTokens.AccessToken;
-import com.almothafar.yum.gateway.auth.AuthProperties.RateLimit;
 import com.almothafar.yum.gateway.common.TestTokens;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,7 +15,6 @@ import java.security.KeyPair;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
-import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,12 +27,7 @@ class AccessTokensUnitTest {
 
     private final AccessTokens accessTokens = new AccessTokens(
             NimbusJwtEncoder.withKeyPair((RSAPublicKey) KEYS.getPublic(), (RSAPrivateKey) KEYS.getPrivate()).build(),
-            new AuthProperties(
-                    Duration.ofMinutes(15),
-                    Duration.ofHours(8),
-                    new RateLimit(5, 30),
-                    new RateLimit(10, 500),
-                    List.of("/api/auth/**")));
+            Duration.ofMinutes(15));
 
     private final JwtDecoder decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEYS.getPublic()).build();
 

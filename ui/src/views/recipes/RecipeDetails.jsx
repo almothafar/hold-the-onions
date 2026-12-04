@@ -5,7 +5,7 @@ import PropTypes from 'prop-types'
 import { fetchRecipeDetails } from 'src/services/apiService'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeModel from 'src/views/recipes/RecipeModel'
-import { failureMessage } from 'src/views/failureMessage'
+import { failureMessage } from 'src/services/failureMessage'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 

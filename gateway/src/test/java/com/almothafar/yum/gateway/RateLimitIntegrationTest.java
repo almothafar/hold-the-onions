@@ -7,10 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.io.IOException;
@@ -20,17 +18,16 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.almothafar.yum.gateway.common.TestLogin.authorization;
+import static com.almothafar.yum.gateway.common.TestRateLimit.X_FORWARDED_FOR;
+import static com.almothafar.yum.gateway.common.TestRateLimit.assertTooManyRequests;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
-import static org.springframework.http.HttpHeaders.RETRY_AFTER;
 
 // The limit of 10 recipe requests a minute per client, in application.yaml, against a stand-in api that counts what reaches it. Every test is a client
 // of its own, named by the address in X-Forwarded-For, since the counts last as long as the gateway does.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class RateLimitIntegrationTest {
-
-    private static final String X_FORWARDED_FOR = "X-Forwarded-For";
 
     private static final AtomicInteger API_GOT = new AtomicInteger();
 
@@ -90,15 +87,8 @@ class RateLimitIntegrationTest {
     void refusesTheEleventhRecipeRequestInAMinuteWithRetryAfterAndProblemDetails() {
         useUpTheMinute("203.0.113.1");
 
-        final var refused = recipes("/api/recipes/716429", "203.0.113.1").expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-
-        final String retryAfter = refused.returnResult().getResponseHeaders().getFirst(RETRY_AFTER);
-        assertThat(retryAfter).isNotNull();
-        assertThat(Long.parseLong(retryAfter)).isBetween(1L, 6L);
-        refused.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON).expectBody().json("""
-                {"status": 429, "title": "Too Many Requests",
-                 "detail": "Too many requests from this client, which may make 10 a minute and 30 a day; try again in %s seconds"}
-                """.formatted(retryAfter), JsonCompareMode.STRICT);
+        assertTooManyRequests(recipes("/api/recipes/716429", "203.0.113.1"), 6,
+                "Too many requests from this client, which may make 10 a minute and 30 a day; try again in %s seconds");
         assertThat(API_GOT).hasValue(10);
     }
 

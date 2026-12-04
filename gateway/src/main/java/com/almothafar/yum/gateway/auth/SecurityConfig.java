@@ -65,6 +65,11 @@ class SecurityConfig {
     }
 
     @Bean
+    AccessTokens accessTokens(JwtEncoder encoder, AuthProperties auth) {
+        return new AccessTokens(encoder, auth.accessTokenLifetime());
+    }
+
+    @Bean
     JwtEncoder jwtEncoder() {
         return NimbusJwtEncoder.withKeyPair((RSAPublicKey) keys.getPublic(), (RSAPrivateKey) keys.getPrivate()).build();
     }

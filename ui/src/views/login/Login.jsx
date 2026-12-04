@@ -21,28 +21,18 @@ import {
 import { IconAlertTriangle, IconClock, IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
-import { retryTime } from 'src/views/failureMessage'
+import { failureMessage } from 'src/services/failureMessage'
 import classes from './Login.module.css'
 
-// The gateway answers a wrong username or password with a 401, and says no more, so neither does the page.
-const WRONG_CREDENTIALS = 'Wrong username or password.'
-const NOT_LOGGED_IN = 'You could not be logged in. Please try again.'
+// What a failed login says. The gateway answers a wrong username or password with a 401, and says no more, so neither
+// does the page; it answers a 429 once this browser has tried to log in too often for now.
+const loginFailures = {
+  wrongCredentials: 'Wrong username or password.',
+  tooMany: (retryTime) => `Too many login attempts for now. Logging in works again ${retryTime}.`,
+  otherwise: 'You could not be logged in. Please try again.',
+}
 // Where a page sends you when your login has ended on its own: the gateway refused to refresh it.
 const LOGIN_ENDED = 'Your login has ended. Please log in again.'
-
-// What a failed login says. The gateway answers a 401 for a wrong username or password, and a 429 once this browser has
-// tried to log in too often for now; anything else went wrong on the way, and is logged.
-const loginFailure = (error) => {
-  switch (error.response?.status) {
-    case 401:
-      return WRONG_CREDENTIALS
-    case 429:
-      return `Too many login attempts for now. Logging in works again ${retryTime(error.response)}.`
-    default:
-      console.error('Error logging in:', error)
-      return NOT_LOGGED_IN
-  }
-}
 
 const Login = () => {
   const [username, setUsername] = useState('')
@@ -74,7 +64,12 @@ const Login = () => {
       await userLogin(username, password)
       navigate('/recipes', { replace: true })
     } catch (error) {
-      setFailure(loginFailure(error))
+      const message = failureMessage(error, loginFailures)
+      // Anything but the gateway's answers went wrong on the way.
+      if (message === loginFailures.otherwise) {
+        console.error('Error logging in:', error)
+      }
+      setFailure(message)
       setLoggingIn(false)
     }
   }

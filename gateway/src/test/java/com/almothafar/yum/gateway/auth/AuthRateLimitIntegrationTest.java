@@ -4,17 +4,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.test.json.JsonCompareMode;
-import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static com.almothafar.yum.gateway.common.TestLogin.PASSWORD;
 import static com.almothafar.yum.gateway.common.TestLogin.USERNAME;
 import static com.almothafar.yum.gateway.common.TestLogin.login;
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.almothafar.yum.gateway.common.TestLogin.refresh;
+import static com.almothafar.yum.gateway.common.TestLogin.refreshCookie;
+import static com.almothafar.yum.gateway.common.TestRateLimit.X_FORWARDED_FOR;
+import static com.almothafar.yum.gateway.common.TestRateLimit.assertTooManyRequests;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
-import static org.springframework.http.HttpHeaders.RETRY_AFTER;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 
 // The shipped limits on logins, 5 a minute and 30 a day per client, and on refreshes, 10 a minute and 500 a day. The other tests all log in from one
@@ -28,14 +31,14 @@ import static org.springframework.http.HttpHeaders.SET_COOKIE;
                 "gateway.auth.users[0].password=" + PASSWORD})
 class AuthRateLimitIntegrationTest {
 
-    private static final String X_FORWARDED_FOR = "X-Forwarded-For";
-
-    private static final String COOKIE = "refresh_token";
-
     private static final String WRONG_PASSWORD = "test-password-wrong";
 
     @LocalServerPort
     private int port;
+
+    // The real users, watched, so that a test can tell whether a password was checked.
+    @MockitoSpyBean
+    private Users users;
 
     private RestTestClient from(String clientAddress) {
         return RestTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).defaultHeader(X_FORWARDED_FOR, clientAddress).build();
@@ -43,14 +46,6 @@ class AuthRateLimitIntegrationTest {
 
     private static String loggedIn(RestTestClient client) {
         return refreshCookie(login(client, USERNAME, PASSWORD).expectStatus().isOk().expectBody().returnResult());
-    }
-
-    private static RestTestClient.ResponseSpec refresh(RestTestClient client, String refreshCookie) {
-        return client.post().uri("/api/auth/refresh").cookie(COOKIE, refreshCookie).exchange();
-    }
-
-    private static String refreshCookie(EntityExchangeResult<?> answer) {
-        return answer.getResponseCookies().getFirst(COOKIE).getValue();
     }
 
     private static void wrongLogins(RestTestClient client, int attempts) {
@@ -68,25 +63,17 @@ class AuthRateLimitIntegrationTest {
         return latest;
     }
 
-    // A 429 that says, in Retry-After and in its problem details, to wait no longer than it takes one request to come back, and sets no cookie.
-    private static void refusedForSeconds(RestTestClient.ResponseSpec answer, long atMost, String detail) {
-        final var refused = answer.expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS).expectHeader().doesNotExist(SET_COOKIE);
-        final String retryAfter = refused.returnResult().getResponseHeaders().getFirst(RETRY_AFTER);
-        assertThat(retryAfter).isNotNull();
-        assertThat(Long.parseLong(retryAfter)).isBetween(1L, atMost);
-        refused.expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON).expectBody().json("""
-                {"status": 429, "title": "Too Many Requests", "detail": "%s"}
-                """.formatted(detail.formatted(retryAfter)), JsonCompareMode.STRICT);
-    }
-
     // Wrong passwords count, and the sixth attempt is refused before its password is checked, the right one included.
     @Test
-    void refusesTheSixthLoginAttemptInAMinute() {
+    void refusesTheSixthLoginAttemptInAMinuteWithoutCheckingItsPassword() {
         final RestTestClient client = from("203.0.113.21");
         wrongLogins(client, 5);
 
-        refusedForSeconds(login(client, USERNAME, PASSWORD), 12,
-                "Too many login attempts from this client, which may make 5 a minute and 30 a day; try again in %s seconds");
+        final RestTestClient.ResponseSpec refused = login(client, USERNAME, PASSWORD);
+
+        assertTooManyRequests(refused, 12, "Too many login attempts from this client, which may make 5 a minute and 30 a day; try again in %s seconds");
+        refused.expectHeader().doesNotExist(SET_COOKIE);
+        verify(users, times(5)).accept(any());
     }
 
     @Test
@@ -104,9 +91,10 @@ class AuthRateLimitIntegrationTest {
         final RestTestClient client = from("203.0.113.23");
         final String refreshCookie = useUpTheMinutesRefreshes(client, loggedIn(client));
 
-        refusedForSeconds(refresh(client, refreshCookie), 6,
-                "Too many refreshes from this client, which may make 10 a minute and 500 a day; try again in %s seconds");
+        final RestTestClient.ResponseSpec refused = refresh(client, refreshCookie);
 
+        assertTooManyRequests(refused, 6, "Too many refreshes from this client, which may make 10 a minute and 500 a day; try again in %s seconds");
+        refused.expectHeader().doesNotExist(SET_COOKIE);
         refresh(from("198.51.100.23"), refreshCookie).expectStatus().isOk();
     }
 

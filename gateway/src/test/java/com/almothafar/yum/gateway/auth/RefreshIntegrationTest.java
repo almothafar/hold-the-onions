@@ -18,8 +18,11 @@ import java.time.Duration;
 import java.util.Map;
 
 import static com.almothafar.yum.gateway.common.TestLogin.PASSWORD;
+import static com.almothafar.yum.gateway.common.TestLogin.REFRESH_COOKIE;
 import static com.almothafar.yum.gateway.common.TestLogin.USERNAME;
 import static com.almothafar.yum.gateway.common.TestLogin.login;
+import static com.almothafar.yum.gateway.common.TestLogin.refresh;
+import static com.almothafar.yum.gateway.common.TestLogin.refreshCookie;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -31,8 +34,6 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 // means, as a browser sends the last it was given. RefreshTokensUnitTest has a login running out.
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class RefreshIntegrationTest {
-
-    private static final String COOKIE = "refresh_token";
 
     private static final String LOGIN_ENDED = """
             {"status": 401, "title": "Unauthorized", "detail": "The login has ended: log in again"}
@@ -57,20 +58,12 @@ class RefreshIntegrationTest {
         client = RestTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).build();
     }
 
-    private static String refreshCookie(EntityExchangeResult<?> answer) {
-        return answer.getResponseCookies().getFirst(COOKIE).getValue();
-    }
-
     private String loggedIn() {
         return refreshCookie(login(client, USERNAME, PASSWORD).expectStatus().isOk().expectBody(ANSWER).returnResult());
     }
 
-    private RestTestClient.ResponseSpec refresh(String refreshCookie) {
-        return client.post().uri("/api/auth/refresh").cookie(COOKIE, refreshCookie).exchange();
-    }
-
     private EntityExchangeResult<Map<String, Object>> refreshed(String refreshCookie) {
-        return refresh(refreshCookie).expectStatus().isOk().expectBody(ANSWER).returnResult();
+        return refresh(client, refreshCookie).expectStatus().isOk().expectBody(ANSWER).returnResult();
     }
 
     // Sent back only to /api/auth, never to scripts, never with a request another site starts, and only over HTTPS; kept as long as the login may go on.
@@ -80,17 +73,17 @@ class RefreshIntegrationTest {
                 .expectStatus()
                 .isOk()
                 .expectCookie()
-                .value(COOKIE, value -> assertThat(value).matches("[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}"))
+                .value(REFRESH_COOKIE, value -> assertThat(value).matches("[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}"))
                 .expectCookie()
-                .path(COOKIE, "/api/auth")
+                .path(REFRESH_COOKIE, "/api/auth")
                 .expectCookie()
-                .httpOnly(COOKIE, true)
+                .httpOnly(REFRESH_COOKIE, true)
                 .expectCookie()
-                .sameSite(COOKIE, "Strict")
+                .sameSite(REFRESH_COOKIE, "Strict")
                 .expectCookie()
-                .secure(COOKIE, true)
+                .secure(REFRESH_COOKIE, true)
                 .expectCookie()
-                .maxAge(COOKIE, Duration.ofHours(8));
+                .maxAge(REFRESH_COOKIE, Duration.ofHours(8));
     }
 
     @Test
@@ -104,7 +97,7 @@ class RefreshIntegrationTest {
         assertThat(decoder.decode((String) answer.get("accessToken")).getSubject()).isEqualTo(USERNAME);
         final String second = refreshCookie(refreshed);
         assertThat(second).isNotEqualTo(first);
-        refresh(second).expectStatus().isOk();
+        refresh(client, second).expectStatus().isOk();
     }
 
     // A path no route serves lets the new token in, and answers 404.
@@ -121,16 +114,16 @@ class RefreshIntegrationTest {
         final String first = loggedIn();
         final String second = refreshCookie(refreshed(first));
 
-        refresh(first)
+        refresh(client, first)
                 .expectStatus()
                 .isUnauthorized()
                 .expectHeader()
                 .contentType(APPLICATION_PROBLEM_JSON)
                 .expectCookie()
-                .maxAge(COOKIE, Duration.ZERO)
+                .maxAge(REFRESH_COOKIE, Duration.ZERO)
                 .expectBody()
                 .json(LOGIN_ENDED, JsonCompareMode.STRICT);
-        refresh(second).expectStatus().isUnauthorized().expectBody().json(LOGIN_ENDED, JsonCompareMode.STRICT);
+        refresh(client, second).expectStatus().isUnauthorized().expectBody().json(LOGIN_ENDED, JsonCompareMode.STRICT);
     }
 
     // Nothing for the browser to forget: clearing the cookie could clear one that a login in another tab set meanwhile.
@@ -149,11 +142,11 @@ class RefreshIntegrationTest {
 
     @Test
     void refusesARefreshCookieItNeverGaveAndHasTheBrowserForgetIt() {
-        refresh("not-a-refresh-token")
+        refresh(client, "not-a-refresh-token")
                 .expectStatus()
                 .isUnauthorized()
                 .expectCookie()
-                .maxAge(COOKIE, Duration.ZERO)
+                .maxAge(REFRESH_COOKIE, Duration.ZERO)
                 .expectBody()
                 .json(LOGIN_ENDED, JsonCompareMode.STRICT);
     }
@@ -164,21 +157,21 @@ class RefreshIntegrationTest {
 
         client.post()
                 .uri("/api/auth/logout")
-                .cookie(COOKIE, cookie)
+                .cookie(REFRESH_COOKIE, cookie)
                 .exchange()
                 .expectStatus()
                 .isNoContent()
                 .expectCookie()
-                .maxAge(COOKIE, Duration.ZERO)
+                .maxAge(REFRESH_COOKIE, Duration.ZERO)
                 .expectCookie()
-                .path(COOKIE, "/api/auth");
+                .path(REFRESH_COOKIE, "/api/auth");
 
-        refresh(cookie).expectStatus().isUnauthorized();
+        refresh(client, cookie).expectStatus().isUnauthorized();
     }
 
     @Test
     void logsOutWithoutACookieToo() {
-        client.post().uri("/api/auth/logout").exchange().expectStatus().isNoContent().expectCookie().maxAge(COOKIE, Duration.ZERO);
+        client.post().uri("/api/auth/logout").exchange().expectStatus().isNoContent().expectCookie().maxAge(REFRESH_COOKIE, Duration.ZERO);
     }
 
     // The UI refreshes because its access token has expired, and may still send it: a public path doesn't read it.
@@ -186,7 +179,7 @@ class RefreshIntegrationTest {
     void refreshesWhileStillSendingAnExpiredAccessToken() {
         client.post()
                 .uri("/api/auth/refresh")
-                .cookie(COOKIE, loggedIn())
+                .cookie(REFRESH_COOKIE, loggedIn())
                 .header(AUTHORIZATION, "Bearer " + TestTokens.expired(gatewayEncoder))
                 .exchange()
                 .expectStatus()
@@ -196,6 +189,6 @@ class RefreshIntegrationTest {
     // RFC 6749 asks this of any answer that carries a token.
     @Test
     void asksThatARefreshIsNotStored() {
-        refresh(loggedIn()).expectStatus().isOk().expectHeader().value(CACHE_CONTROL, value -> assertThat(value).contains("no-store"));
+        refresh(client, loggedIn()).expectStatus().isOk().expectHeader().value(CACHE_CONTROL, value -> assertThat(value).contains("no-store"));
     }
 }

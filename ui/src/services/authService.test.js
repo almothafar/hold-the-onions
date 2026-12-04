@@ -218,15 +218,22 @@ describe('authService', () => {
     expect(apiServiceAsks.accessToken()).toBe('token-from-login')
   })
 
-  it('is logged out, and says why in the console, when the refresh after a reload fails', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    refresh.mockRejectedValueOnce(failedWith(502))
+  // Only the gateway's refusal tells that the login is over; the page says what went wrong otherwise.
+  it.each([
+    ['answers 502', failedWith(502)],
+    ['answers 429', failedWith(429, { 'retry-after': '3' })],
+  ])(
+    'fails, and says why in the console, when the refresh after a reload %s',
+    async (_, failure) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      refresh.mockRejectedValueOnce(failure)
 
-    expect(await isLoggedIn()).toBe(false)
+      await expect(isLoggedIn()).rejects.toBe(failure)
 
-    expect(hasLoginEnded()).toBe(false)
-    expect(consoleError).toHaveBeenCalled()
-  })
+      expect(hasLoginEnded()).toBe(false)
+      expect(consoleError).toHaveBeenCalled()
+    },
+  )
 
   // Such as a page that a proxy answered in the gateway's place.
   it.each([
@@ -236,7 +243,7 @@ describe('authService', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     refresh.mockResolvedValue(answer)
 
-    expect(await isLoggedIn()).toBe(false)
+    await expect(isLoggedIn()).rejects.toThrow('no access token')
     await userLogin('tester', 'secret1')
     await expect(apiServiceAsks.renew()).rejects.toThrow('no access token')
     expect(apiServiceAsks.accessToken()).toBe('token-from-login')

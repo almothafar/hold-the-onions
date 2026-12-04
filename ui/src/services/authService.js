@@ -115,14 +115,16 @@ export const userLogout = () => {
   return loggingOut
 }
 
-// With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login. A
-// refresh that fails, whatever the reason, leaves you logged out.
+// With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login,
+// unless the gateway refuses it. A refresh that fails some other way, such as a 429 or a timeout, says nothing about the
+// login, so this fails as the refresh did, and says why in the console.
 export const isLoggedIn = async () => {
   if (accessToken === null) {
     try {
       await refreshLogin()
     } catch (error) {
       console.error('Error restoring the login:', error)
+      throw error
     }
   }
   return accessToken !== null

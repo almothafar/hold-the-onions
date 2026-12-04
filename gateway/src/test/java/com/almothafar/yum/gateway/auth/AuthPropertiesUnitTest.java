@@ -1,6 +1,6 @@
 package com.almothafar.yum.gateway.auth;
 
-import com.almothafar.yum.gateway.auth.AuthProperties.RateLimit;
+import com.almothafar.yum.gateway.RateLimit;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;

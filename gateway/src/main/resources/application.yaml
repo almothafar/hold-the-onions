@@ -15,11 +15,11 @@ gateway:
     access-token-lifetime: 15m
     # However often its refresh cookie is swapped, a login ends this long after it started.
     login-lifetime: 8h
-    # How often each client, by the address the UI's nginx passes on in X-Forwarded-For, may try to log in: someone who mistypes needs a few tries, and a guesser gets 30 a day. Past it, a login gets a 429 with Retry-After, and its password isn't checked.
+    # How often each client may try to log in, by the address the UI's nginx passes on in X-Forwarded-For: someone who mistypes needs a few tries, and a guesser gets at most 60 in any day, since each count comes back evenly over its period. That holds only behind the nginx: whoever reaches the gateway directly can send any address. Past the limit, a login gets a 429 with Retry-After, and its password isn't checked.
     login-rate-limit:
       per-minute: 5
       per-day: 30
-    # How often each client may refresh: a page refreshes when it loads and once per access token, so a tab open through a whole login refreshes about 33 times. Past it, a refresh gets a 429 with Retry-After, and the login goes on.
+    # How often each client may refresh: a page refreshes when it loads, and again when its access token runs out while it is in use, so even a tab in use through a whole login refreshes only about 33 times. Past the limit, a refresh gets a 429 with Retry-After, and the login goes on.
     refresh-rate-limit:
       per-minute: 10
       per-day: 500
