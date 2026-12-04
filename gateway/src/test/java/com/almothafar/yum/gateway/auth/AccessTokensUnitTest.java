@@ -15,7 +15,6 @@ import java.security.KeyPair;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
-import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +27,7 @@ class AccessTokensUnitTest {
 
     private final AccessTokens accessTokens = new AccessTokens(
             NimbusJwtEncoder.withKeyPair((RSAPublicKey) KEYS.getPublic(), (RSAPrivateKey) KEYS.getPrivate()).build(),
-            new AuthProperties(Duration.ofMinutes(15), Duration.ofHours(8), List.of("/api/auth/**")));
+            Duration.ofMinutes(15));
 
     private final JwtDecoder decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEYS.getPublic()).build();
 

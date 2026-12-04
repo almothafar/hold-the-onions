@@ -1,10 +1,14 @@
 package com.almothafar.yum.gateway.auth;
 
+import com.almothafar.yum.gateway.ClientRateLimiter;
+import com.almothafar.yum.gateway.ClientRateLimiter.Refusal;
 import com.almothafar.yum.gateway.auth.AccessTokens.AccessToken;
 import com.almothafar.yum.gateway.auth.RefreshTokens.RefreshToken;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponseException;
@@ -14,12 +18,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Optional;
+
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
+import static org.springframework.http.HttpHeaders.RETRY_AFTER;
 import static org.springframework.http.HttpHeaders.SET_COOKIE;
 
 // Logging in, keeping a login going, and logging out. A login answers an access token, and a refresh cookie that a refresh swaps for the next access
-// token and the next cookie, until the login ends. The gateway answers these itself; nothing here reaches the api.
+// token and the next cookie, until the login ends. The gateway answers these itself; nothing here reaches the api. Each client may log in, and refresh,
+// only so often (gateway.auth.login-rate-limit, gateway.auth.refresh-rate-limit): a login checks a password, which is slow on purpose, and a refresh
+// signs an access token.
 @Slf4j
 @RestController
 class LoginController {
@@ -32,14 +41,21 @@ class LoginController {
 
     private final RefreshTokens refreshTokens;
 
-    LoginController(Users users, AccessTokens accessTokens, RefreshTokens refreshTokens) {
+    private final ClientRateLimiter loginLimiter;
+
+    private final ClientRateLimiter refreshLimiter;
+
+    LoginController(Users users, AccessTokens accessTokens, RefreshTokens refreshTokens, AuthProperties auth) {
         this.users = users;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;
+        this.loginLimiter = new ClientRateLimiter("login attempts", auth.loginRateLimit());
+        this.refreshLimiter = new ClientRateLimiter("refreshes", auth.refreshRateLimit());
     }
 
     @PostMapping("/api/auth/login")
-    ResponseEntity<AccessToken> login(@RequestBody Credentials credentials) {
+    ResponseEntity<AccessToken> login(@RequestBody Credentials credentials, HttpServletRequest request) {
+        requireWithinLimit(loginLimiter, request);
         if (isBlank(credentials.username()) || isBlank(credentials.password())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A login needs a username and a password");
         }
@@ -55,7 +71,8 @@ class LoginController {
 
     // Without a cookie there is no login to end, and nothing for the browser to forget.
     @PostMapping("/api/auth/refresh")
-    ResponseEntity<AccessToken> refresh(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
+    ResponseEntity<AccessToken> refresh(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken, HttpServletRequest request) {
+        requireWithinLimit(refreshLimiter, request);
         if (isNull(refreshToken)) {
             log.debug("Refused a refresh without a refresh cookie");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, LOGIN_ENDED);
@@ -72,6 +89,15 @@ class LoginController {
         return ResponseEntity.noContent().header(SET_COOKIE, RefreshCookie.cleared()).build();
     }
 
+    // A request over its client's limit is refused before anything else: no password is checked, and no refresh cookie is swapped or ended, so the
+    // browser keeps the one it has. The 429 says in Retry-After how many seconds to wait.
+    private static void requireWithinLimit(ClientRateLimiter limiter, HttpServletRequest request) {
+        final Optional<Refusal> refusal = limiter.tryRequest(request);
+        if (refusal.isPresent()) {
+            throw errorResponse(refusal.get().problem(), RETRY_AFTER, refusal.get().retryAfter());
+        }
+    }
+
     // The access token lasts no longer than the login.
     private ResponseEntity<AccessToken> answer(RefreshToken refreshToken) {
         final AccessToken accessToken = accessTokens.issue(refreshToken.username(), refreshToken.lifetime());
@@ -80,13 +106,17 @@ class LoginController {
 
     // The browser forgets the cookie as well, since no refresh would take it again. Only when a cookie was sent: a refusal reaches the browser after
     // whatever else it was answered meanwhile, so clearing it for a request without one could clear the cookie of a login made in another tab.
-    // An ErrorResponseException rather than a ResponseStatusException, whose headers are empty and can't be added to.
     private static ErrorResponseException loginEnded() {
         log.info("Refused a refresh cookie whose login is over, or never was");
-        final ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, LOGIN_ENDED);
-        final ErrorResponseException ended = new ErrorResponseException(HttpStatus.UNAUTHORIZED, problem, null);
-        ended.getHeaders().add(SET_COOKIE, RefreshCookie.cleared());
-        return ended;
+        return errorResponse(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, LOGIN_ENDED), SET_COOKIE, RefreshCookie.cleared());
+    }
+
+    // An error that answers with its problem details and one header more. An ErrorResponseException rather than a ResponseStatusException, whose
+    // headers are empty and can't be added to.
+    private static ErrorResponseException errorResponse(ProblemDetail problem, String header, String value) {
+        final ErrorResponseException failure = new ErrorResponseException(HttpStatusCode.valueOf(problem.getStatus()), problem, null);
+        failure.getHeaders().add(header, value);
+        return failure;
     }
 
     private static boolean isBlank(String text) {

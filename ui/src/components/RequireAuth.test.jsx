@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { connectLogin, refresh } from 'src/services/apiService'
@@ -33,28 +34,30 @@ const BackButton = () => {
 // The recipes, opened from another page; the login page has the browser's Back button.
 const renderRecipes = () =>
   render(
-    <MemoryRouter initialEntries={['/elsewhere', '/recipes']} initialIndex={1}>
-      <Routes>
-        <Route path="/elsewhere" element={<p>Another page</p>} />
-        <Route
-          path="/recipes"
-          element={
-            <RequireAuth>
-              <p>The recipes</p>
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <>
-              <p>The login page</p>
-              <BackButton />
-            </>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+    <MantineProvider env="test">
+      <MemoryRouter initialEntries={['/elsewhere', '/recipes']} initialIndex={1}>
+        <Routes>
+          <Route path="/elsewhere" element={<p>Another page</p>} />
+          <Route
+            path="/recipes"
+            element={
+              <RequireAuth>
+                <p>The recipes</p>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <>
+                <p>The login page</p>
+                <BackButton />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </MantineProvider>,
   )
 
 describe('RequireAuth', () => {
@@ -87,6 +90,32 @@ describe('RequireAuth', () => {
 
     expect(await screen.findByText('Another page')).toBeInTheDocument()
   })
+
+  // The login is still there: the login page would only make another, so the page says what went wrong in its place.
+  it.each([
+    [
+      'gets a 429',
+      failedWith(429, { 'retry-after': '3' }),
+      'Too many reloads for now. Reloading works again in 3 seconds.',
+    ],
+    [
+      'fails otherwise',
+      failedWith(502),
+      'Your login could not be checked. Please reload the page.',
+    ],
+  ])(
+    'says what went wrong, in place of the page, when the refresh after a reload %s',
+    async (_, failure, message) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      refresh.mockRejectedValueOnce(failure)
+
+      renderRecipes()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(screen.queryByText('The recipes')).not.toBeInTheDocument()
+      expect(screen.queryByText('The login page')).not.toBeInTheDocument()
+    },
+  )
 
   it('sends you to the login page when your login ends while the page is open', async () => {
     await userLogin('tester', 'secret1')

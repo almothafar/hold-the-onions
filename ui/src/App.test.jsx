@@ -34,9 +34,12 @@ const apiServiceAsks = connectLogin.mock.lastCall[0]
 const html = document.documentElement
 
 // The whole app opened at the given path, as after a reload: the access token is gone, and the refresh cookie holds a
-// login unless the test says otherwise. env="test" turns off Mantine's transitions and portals.
-const openApp = (path, { loggedIn = true } = {}) => {
-  if (loggedIn) {
+// login unless the test says otherwise, or the refresh fails as the test says. env="test" turns off Mantine's
+// transitions and portals.
+const openApp = (path, { loggedIn = true, refreshFailure } = {}) => {
+  if (refreshFailure) {
+    refresh.mockRejectedValue(refreshFailure)
+  } else if (loggedIn) {
     refresh.mockResolvedValue({ accessToken: 'token-from-gateway', expiresIn: 900 })
   } else {
     refresh.mockRejectedValue(failedWith(401))
@@ -99,6 +102,13 @@ describe('a path that matches no page', () => {
       await showsLogin()
     },
   )
+
+  it('shows the login page when the login cannot be checked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    openApp('/nope', { refreshFailure: failedWith(502) })
+
+    await showsLogin()
+  })
 })
 
 describe('the root path', () => {
@@ -169,6 +179,18 @@ describe('a login', () => {
     await renderAppAt('/recipes/list')
 
     expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  // Each reload refreshes, and the gateway limits refreshes per client. The login is still there, so the page stays,
+  // and says when a reload works again.
+  it('stays, and says when to reload, when the gateway refuses too many refreshes', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    openApp('/recipes/list', { refreshFailure: failedWith(429, { 'retry-after': '3' }) })
+
+    expect(await screen.findByRole('alert', {}, lazyPage)).toHaveTextContent(
+      'Too many reloads for now. Reloading works again in 3 seconds.',
+    )
+    expect(window.location.pathname).toBe('/recipes/list')
   })
 
   // As when a search gets a 401 and the gateway then refuses to refresh: apiService asks for a new token, and none comes.

@@ -1,6 +1,13 @@
-# The user every test logs in as. Boot reads config/application.yaml on top of application.yaml, so the shipped configuration still applies.
+# The user every test logs in as, but AuthRateLimitIntegrationTest, which reads only the shipped application.yaml. Boot reads config/application.yaml on top of application.yaml, so the rest of the shipped configuration still applies.
 gateway:
   auth:
     users:
       - username: reader
         password: test-password
+    # Tests log in and refresh from one address, and test classes share a gateway, so its counts add up across them: here no test meets the limits. AuthRateLimitIntegrationTest tests the shipped ones.
+    login-rate-limit:
+      per-minute: 1000
+      per-day: 1000
+    refresh-rate-limit:
+      per-minute: 1000
+      per-day: 1000

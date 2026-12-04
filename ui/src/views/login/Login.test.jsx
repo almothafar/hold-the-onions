@@ -247,13 +247,32 @@ describe('Login', () => {
 
   it('says the username or password is wrong when the gateway refuses them, and stays', async () => {
     const user = userEvent.setup()
+    const consoleError = vi.spyOn(console, 'error')
     login.mockRejectedValueOnce(failedWith(401))
     renderLoginPage()
 
     await fillInAndLogIn(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password.')
+    expect(consoleError).not.toHaveBeenCalled()
     expect(screen.queryByText('The recipe list')).not.toBeInTheDocument()
+    expect(await isLoggedIn()).toBe(false)
+    expect(loginButton()).toBeEnabled()
+  })
+
+  // The gateway's limit on login attempts per client says in Retry-After how long to wait.
+  it('says when logging in works again once the gateway refuses too many attempts, and stays', async () => {
+    const user = userEvent.setup()
+    const consoleError = vi.spyOn(console, 'error')
+    login.mockRejectedValueOnce(failedWith(429, { 'retry-after': '12' }))
+    renderLoginPage()
+
+    await fillInAndLogIn(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many login attempts for now. Logging in works again in 12 seconds.',
+    )
+    expect(consoleError).not.toHaveBeenCalled()
     expect(await isLoggedIn()).toBe(false)
     expect(loginButton()).toBeEnabled()
   })
