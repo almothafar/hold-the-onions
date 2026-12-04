@@ -1,3 +1,4 @@
+import type { AxiosAdapter, CreateAxiosDefaults, InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchJoke,
@@ -12,17 +13,30 @@ import { hasLoginEnded, userLogin, userLogout } from 'src/services/authService'
 
 // The gateway, faked at axios' transport: every request apiService sends lands here and gets a 200, empty but for a
 // login or a refresh, which get an access token. A test can have the next requests refused instead, in order.
-const gateway = vi.hoisted(() => ({ requests: [], refusals: [] }))
+const gateway = vi.hoisted(() => ({
+  requests: [] as InternalAxiosRequestConfig[],
+  refusals: [] as (number | undefined)[],
+  uriOf: (() => '') as (config: InternalAxiosRequestConfig) => string,
+}))
 
 vi.mock('axios', async (importOriginal) => {
-  const { default: axios, AxiosError } = await importOriginal()
+  const { default: axios, AxiosError } = await importOriginal<typeof import('axios')>()
   gateway.uriOf = (config) => axios.getUri(config)
-  const tokens = { '/auth/login': 'token-from-login', '/auth/refresh': 'token-from-refresh' }
-  const adapter = async (config) => {
+  const tokens: Record<string, string> = {
+    '/auth/login': 'token-from-login',
+    '/auth/refresh': 'token-from-refresh',
+  }
+  const adapter: AxiosAdapter = async (config) => {
     gateway.requests.push(config)
     const refusal = gateway.refusals.shift()
     if (refusal) {
-      const response = { data: { status: refusal }, status: refusal, headers: {}, config }
+      const response = {
+        data: { status: refusal },
+        status: refusal,
+        statusText: '',
+        headers: {},
+        config,
+      }
       throw new AxiosError(
         `Request failed with status code ${refusal}`,
         'ERR_BAD_REQUEST',
@@ -31,26 +45,40 @@ vi.mock('axios', async (importOriginal) => {
         response,
       )
     }
-    const data = tokens[config.url] ? { accessToken: tokens[config.url], expiresIn: 900 } : {}
+    const token = config.url && tokens[config.url]
+    const data = token ? { accessToken: token, expiresIn: 900 } : {}
     return { data, status: 200, statusText: 'OK', headers: {}, config }
   }
-  return { default: { ...axios, create: (config) => axios.create({ ...config, adapter }) } }
+  return {
+    default: {
+      ...axios,
+      create: (config?: CreateAxiosDefaults) => axios.create({ ...config, adapter }),
+    },
+  }
 })
 
-const sentAuthorization = () => gateway.requests.at(-1).headers.get('Authorization')
+const lastRequest = () => {
+  const request = gateway.requests.at(-1)
+  if (!request) {
+    throw new Error('Nothing was sent')
+  }
+  return request
+}
+
+const sentAuthorization = () => lastRequest().headers.get('Authorization')
 
 // The path and query as the browser sends them.
-const sentUri = () => gateway.uriOf(gateway.requests.at(-1))
+const sentUri = () => gateway.uriOf(lastRequest())
 
 // What was sent, in order: method and path, with the Authorization header when there was one.
 const sent = () =>
   gateway.requests.map((request) =>
-    [request.method.toUpperCase(), request.url, request.headers.get('Authorization')]
+    [request.method?.toUpperCase(), request.url, request.headers.get('Authorization')]
       .filter(Boolean)
       .join(' '),
   )
 
-const callsThatNeedALogin = [
+const callsThatNeedALogin: [string, string, () => Promise<unknown>][] = [
   ['a recipe search', '/recipes', () => searchRecipe('honey')],
   ['recipe details', '/recipes/42', () => fetchRecipeDetails(42, ['honey'])],
 ]
@@ -81,9 +109,9 @@ describe('apiService', () => {
   it('logs in by sending the username and password to the gateway as JSON', async () => {
     const answer = await login('tester', 'secret1')
 
-    const request = gateway.requests.at(-1)
+    const request = lastRequest()
     expect(request.method).toBe('post')
-    expect(request.baseURL + request.url).toBe('/api/auth/login')
+    expect(sentUri()).toBe('/api/auth/login')
     expect(JSON.parse(request.data)).toEqual({ username: 'tester', password: 'secret1' })
     expect(sentAuthorization()).toBeUndefined()
     expect(answer).toEqual({ accessToken: 'token-from-login', expiresIn: 900 })
@@ -93,9 +121,9 @@ describe('apiService', () => {
   it('asks the gateway to swap the refresh cookie, sending nothing else', async () => {
     const answer = await refresh()
 
-    const request = gateway.requests.at(-1)
+    const request = lastRequest()
     expect(request.method).toBe('post')
-    expect(request.baseURL + request.url).toBe('/api/auth/refresh')
+    expect(sentUri()).toBe('/api/auth/refresh')
     expect(request.data).toBeUndefined()
     expect(sentAuthorization()).toBeUndefined()
     expect(answer).toEqual({ accessToken: 'token-from-refresh', expiresIn: 900 })
@@ -104,9 +132,9 @@ describe('apiService', () => {
   it('asks the gateway to log out', async () => {
     await logout()
 
-    const request = gateway.requests.at(-1)
+    const request = lastRequest()
     expect(request.method).toBe('post')
-    expect(request.baseURL + request.url).toBe('/api/auth/logout')
+    expect(sentUri()).toBe('/api/auth/logout')
   })
 
   // An access token lasts minutes: the refresh cookie gets a new one, and the call goes again with it.
@@ -220,8 +248,7 @@ describe('apiService', () => {
   ])('asks for %s', async (path, call) => {
     await call()
 
-    const request = gateway.requests.at(-1)
-    expect(request.baseURL + request.url).toBe(path)
+    expect(sentUri()).toBe(path)
   })
 
   it.each([
