@@ -3,6 +3,7 @@ package com.almothafar.yum.api.service;
 import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.client.UnchargedSpoonacularFailureException;
 import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.common.TestRecipeCache;
 import com.almothafar.yum.api.model.SearchParams;
 
 import org.junit.jupiter.api.AfterEach;
@@ -61,7 +62,7 @@ class MiscServiceImpUnitTest {
     void setup() {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now);
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now, TestRecipeCache.off());
         miscService = withLimits(TEN_A_DAY, TEN_A_DAY);
     }
 

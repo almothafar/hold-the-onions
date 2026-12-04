@@ -2,6 +2,7 @@ package com.almothafar.yum.api.client;
 
 import com.almothafar.yum.api.client.SpoonacularClient.RecipePage;
 import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.common.TestRecipeCache;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.SearchParams;
@@ -9,6 +10,7 @@ import com.almothafar.yum.api.model.SearchParams;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -23,6 +25,7 @@ import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
 
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
@@ -136,11 +139,16 @@ class SpoonacularClientUnitTest {
         return request -> assertThat(UriComponentsBuilder.fromUri(request.getURI()).build().getQueryParams()).doesNotContainKey(name);
     }
 
+    // With the recipe cache switched off, every call reaches the stand-in Spoonacular; WithTheRecipeCacheSwitchedOn switches it on.
     @BeforeEach
     void setup() {
+        connect(TestRecipeCache.off());
+    }
+
+    private void connect(RecipeCache recipeCache) {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now);
+        client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), () -> now, recipeCache);
     }
 
     @AfterEach
@@ -451,8 +459,131 @@ class SpoonacularClientUnitTest {
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void theClientIsNotCreatedWithoutAKey(String apiKey) {
-        assertThatThrownBy(() -> new SpoonacularClient(RestClient.builder(), apiKey, SpringJsonMapper.get(), () -> now))
+        assertThatThrownBy(() -> new SpoonacularClient(RestClient.builder(), apiKey, SpringJsonMapper.get(), () -> now, TestRecipeCache.off()))
                 .isInstanceOf(MissingSpoonacularKeyException.class)
                 .hasMessage("SPOONACULAR_API_KEY is not set: the api needs a Spoonacular key");
+    }
+
+    // The stand-in Spoonacular expects each request once, so a second call that reached it would fail the test.
+    @Nested
+    class WithTheRecipeCacheSwitchedOn {
+
+        @BeforeEach
+        void switchTheRecipeCacheOn() {
+            connect(TestRecipeCache.on());
+        }
+
+        // Each call reads the answer into recipes of its own, so changing one caller's recipes doesn't change the next caller's.
+        @Test
+        void searchRecipesAsksSpoonacularOnceForTheSameSearch() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                    .andRespond(withSuccess("""
+                            {"results": [%s], "offset": 0, "number": 12, "totalResults": 1}
+                            """.formatted(spoonacularRecipe(1, "First Recipe")), APPLICATION_JSON));
+
+            final RecipePage first = client.searchRecipes(new SearchParams("honey"), 1, 12);
+            final RecipePage again = client.searchRecipes(new SearchParams("honey"), 1, 12);
+
+            assertThat(again).usingRecursiveComparison().isEqualTo(first);
+            assertThat(again.recipes().getFirst()).isNotSameAs(first.recipes().getFirst());
+        }
+
+        @Test
+        void searchRecipesAsksSpoonacularAgainForAnotherPage() {
+            spoonacular.expect(queryParam("offset", "0")).andRespond(withSuccess(spoonacularPage(0, 12, 30), APPLICATION_JSON));
+            spoonacular.expect(queryParam("offset", "12")).andRespond(withSuccess(spoonacularPage(12, 12, 30), APPLICATION_JSON));
+
+            assertThat(client.searchRecipes(new SearchParams("honey"), 1, 12).pageNo()).isEqualTo(1);
+            assertThat(client.searchRecipes(new SearchParams("honey"), 2, 12).pageNo()).isEqualTo(2);
+        }
+
+        @Test
+        void searchRecipesAsksSpoonacularAgainForAnotherQuery() {
+            spoonacular.expect(queryParam("query", "honey")).andRespond(withSuccess(spoonacularPage(0, 12, 14), APPLICATION_JSON));
+            spoonacular.expect(queryParam("query", "pasta")).andRespond(withSuccess(spoonacularPage(0, 12, 30), APPLICATION_JSON));
+
+            assertThat(client.searchRecipes(new SearchParams("honey"), 1, 12).total()).isEqualTo(14);
+            assertThat(client.searchRecipes(new SearchParams("pasta"), 1, 12).total()).isEqualTo(30);
+        }
+
+        @Test
+        void searchRecipesAsksSpoonacularAgainAfterAFailure() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?"))).andRespond(withServerError());
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                    .andRespond(withSuccess(spoonacularPage(0, 12, 14), APPLICATION_JSON));
+
+            assertThatThrownBy(() -> client.searchRecipes(new SearchParams("honey"), 1, 12))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_GATEWAY);
+            assertThat(client.searchRecipes(new SearchParams("honey"), 1, 12).total()).isEqualTo(14);
+        }
+
+        // Kept, an answer the client can't read would fail every caller for an hour without asking Spoonacular again.
+        @Test
+        void searchRecipesAsksSpoonacularAgainAfterAnAnswerItCannotRead() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                    .andRespond(withSuccess("<html>Down for maintenance</html>", APPLICATION_JSON));
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/complexSearch?")))
+                    .andRespond(withSuccess(spoonacularPage(0, 12, 14), APPLICATION_JSON));
+
+            assertThatThrownBy(() -> client.searchRecipes(new SearchParams("honey"), 1, 12)).isInstanceOf(JacksonException.class);
+            assertThat(client.searchRecipes(new SearchParams("honey"), 1, 12).total()).isEqualTo(14);
+        }
+
+        @Test
+        void recipeDetailsAsksSpoonacularAgainAfterAnAnswerWithoutABody() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?"))).andRespond(withSuccess());
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                    .andRespond(withSuccess(spoonacularRecipe(1, "First Recipe"), APPLICATION_JSON));
+
+            assertThatThrownBy(() -> client.recipeDetails(1))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .hasFieldOrPropertyWithValue("reason", "Failed to retrieve recipe details");
+            assertThat(client.recipeDetails(1).getTitle()).isEqualTo("First Recipe");
+        }
+
+        @Test
+        void recipeDetailsAsksSpoonacularOnceForTheSameRecipe() {
+            spoonacular.expect(requestTo("https://api.spoonacular.com/recipes/716429/information?includeNutrition=true&addWinePairing=false"))
+                    .andRespond(withSuccess(spoonacularRecipe(716429, "Pasta with Garlic"), APPLICATION_JSON));
+
+            final RecipeDetailsDTO first = client.recipeDetails(716429);
+            final RecipeDetailsDTO again = client.recipeDetails(716429);
+
+            assertThat(again).usingRecursiveComparison().isEqualTo(first);
+            assertThat(again).isNotSameAs(first);
+        }
+
+        @Test
+        void recipeDetailsAsksSpoonacularAgainForAnotherRecipe() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                    .andRespond(withSuccess(spoonacularRecipe(1, "First Recipe"), APPLICATION_JSON));
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/2/information?")))
+                    .andRespond(withSuccess(spoonacularRecipe(2, "Second Recipe"), APPLICATION_JSON));
+
+            assertThat(client.recipeDetails(1).getTitle()).isEqualTo("First Recipe");
+            assertThat(client.recipeDetails(2).getTitle()).isEqualTo("Second Recipe");
+        }
+
+        // Spoonacular charges nothing for an error answer, so keeping one would save nothing.
+        @Test
+        void recipeDetailsAsksSpoonacularAgainForAnIdItDoesNotKnow() {
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/999999999/information"))).andRespond(withResourceNotFound());
+            spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/999999999/information"))).andRespond(withResourceNotFound());
+
+            assertThatThrownBy(() -> client.recipeDetails(999999999)).hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
+            assertThatThrownBy(() -> client.recipeDetails(999999999)).hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
+        }
+
+        // Random trivia is new each time, so it never comes from the recipe cache, and neither does a joke.
+        @Test
+        void randomTriviaAsksSpoonacularEveryTime() {
+            spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random")).andRespond(withSuccess(TRIVIA, APPLICATION_JSON));
+            spoonacular.expect(requestTo("https://api.spoonacular.com/food/trivia/random"))
+                    .andRespond(withSuccess("{\"text\": \"Bananas are berries.\"}", APPLICATION_JSON));
+
+            assertThat(client.randomTrivia()).contains("Honey never spoils.");
+            assertThat(client.randomTrivia()).contains("Bananas are berries.");
+        }
     }
 }

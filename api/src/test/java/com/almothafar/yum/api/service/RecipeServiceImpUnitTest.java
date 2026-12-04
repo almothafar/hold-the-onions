@@ -1,7 +1,9 @@
 package com.almothafar.yum.api.service;
 
+import com.almothafar.yum.api.client.RecipeCache;
 import com.almothafar.yum.api.client.SpoonacularClient;
 import com.almothafar.yum.api.common.SpringJsonMapper;
+import com.almothafar.yum.api.common.TestRecipeCache;
 import com.almothafar.yum.api.dto.IngredientDTO;
 import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.PaginatedResponse;
@@ -110,11 +112,17 @@ class RecipeServiceImpUnitTest {
         return SpringJsonMapper.get().writeValueAsString(recipe);
     }
 
+    // With the recipe cache switched off, every call reaches the stand-in Spoonacular.
     @BeforeEach
     void setup() {
+        connect(TestRecipeCache.off());
+    }
+
+    private void connect(RecipeCache recipeCache) {
         final RestClient.Builder restClientBuilder = RestClient.builder();
         spoonacular = MockRestServiceServer.bindTo(restClientBuilder).build();
-        recipeService = new RecipeServiceImp(new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), InstantSource.system()));
+        final SpoonacularClient client = new SpoonacularClient(restClientBuilder, "MOCK-API-KEY", SpringJsonMapper.get(), InstantSource.system(), recipeCache);
+        recipeService = new RecipeServiceImp(client);
     }
 
     @AfterEach
@@ -226,6 +234,17 @@ class RecipeServiceImpUnitTest {
                 .as(description)
                 .satisfies(recipe -> assertThat(recipe.getCalories()).isEqualByComparingTo(BigDecimal.valueOf(expectedCalories)))
                 .satisfies(recipe -> assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo(BigDecimal.valueOf(expectedCalculatedCalories)));
+    }
+
+    // The recipe cache keeps Spoonacular's answer, not the recipe the service took the excluded ingredients out of, so the next caller gets them all.
+    @Test
+    void recipeDetailsFromTheRecipeCacheKeepEveryIngredientAfterAnExclusion() {
+        connect(TestRecipeCache.on());
+        spoonacular.expect(requestTo(startsWith("https://api.spoonacular.com/recipes/1/information?")))
+                .andRespond(withSuccess(spoonacularRecipe(getSingleSample(1, "First Recipe")), APPLICATION_JSON));
+
+        assertThat(recipeService.recipeDetails(1, Set.of("flour")).getCalculatedCalories()).isEqualByComparingTo("0.32");
+        assertThat(recipeService.recipeDetails(1, Set.of()).getCalculatedCalories()).isEqualByComparingTo("5.42");
     }
 
     @ParameterizedTest

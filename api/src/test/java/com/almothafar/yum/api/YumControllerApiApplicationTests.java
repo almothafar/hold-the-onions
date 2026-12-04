@@ -1,5 +1,6 @@
 package com.almothafar.yum.api;
 
+import com.almothafar.yum.api.client.RecipeCacheProperties;
 import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
 import com.almothafar.yum.api.service.FetchLimit;
@@ -16,6 +17,7 @@ import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.util.unit.DataSize;
 
 import java.time.Duration;
 
@@ -45,6 +47,9 @@ class YumControllerApiApplicationTests {
 
     @Autowired
     private QuotaProperties quotaProperties;
+
+    @Autowired
+    private RecipeCacheProperties recipeCacheProperties;
 
     @Test
     void contextLoads() {
@@ -76,6 +81,12 @@ class YumControllerApiApplicationTests {
     @Test
     void theApiKeepsTwentyPointsOfTheDaysQuotaForSearches() {
         assertThat(quotaProperties.reserve()).isEqualByComparingTo("20");
+    }
+
+    // The longest Spoonacular's FAQ allows.
+    @Test
+    void theApiKeepsRecipeSearchesAndRecipeDetailsForAnHour() {
+        assertThat(recipeCacheProperties).isEqualTo(new RecipeCacheProperties(true, Duration.ofHours(1), DataSize.ofMegabytes(32)));
     }
 
     // Skipped on a machine with the key in its environment, which CI never has.
