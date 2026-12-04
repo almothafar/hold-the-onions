@@ -1,5 +1,7 @@
 package com.almothafar.yum.api;
 
+import com.almothafar.yum.api.client.RecipeCacheProperties;
+import com.almothafar.yum.api.common.TestRecipeCache;
 import com.almothafar.yum.api.controller.MiscController;
 import com.almothafar.yum.api.controller.RecipeController;
 import com.almothafar.yum.api.service.FetchLimit;
@@ -19,6 +21,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.time.Duration;
 
+import static com.almothafar.yum.api.client.SpoonacularTerms.KEEP_AT_MOST;
 import static java.util.Objects.isNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatException;
@@ -28,23 +31,32 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @ExtendWith(OutputCaptureExtension.class)
 class YumControllerApiApplicationTests {
 
-    @Autowired
-    private MiscController miscController;
+    private final MiscController miscController;
+    private final RecipeController recipeController;
+    private final HttpClientSettings httpClientSettings;
+    private final JokeProperties jokeProperties;
+    private final TriviaProperties triviaProperties;
+    private final QuotaProperties quotaProperties;
+    private final RecipeCacheProperties recipeCacheProperties;
 
     @Autowired
-    private RecipeController recipeController;
-
-    @Autowired
-    private HttpClientSettings httpClientSettings;
-
-    @Autowired
-    private JokeProperties jokeProperties;
-
-    @Autowired
-    private TriviaProperties triviaProperties;
-
-    @Autowired
-    private QuotaProperties quotaProperties;
+    YumControllerApiApplicationTests(
+            MiscController miscController,
+            RecipeController recipeController,
+            HttpClientSettings httpClientSettings,
+            JokeProperties jokeProperties,
+            TriviaProperties triviaProperties,
+            QuotaProperties quotaProperties,
+            RecipeCacheProperties recipeCacheProperties
+    ) {
+        this.miscController = miscController;
+        this.recipeController = recipeController;
+        this.httpClientSettings = httpClientSettings;
+        this.jokeProperties = jokeProperties;
+        this.triviaProperties = triviaProperties;
+        this.quotaProperties = quotaProperties;
+        this.recipeCacheProperties = recipeCacheProperties;
+    }
 
     @Test
     void contextLoads() {
@@ -76,6 +88,13 @@ class YumControllerApiApplicationTests {
     @Test
     void theApiKeepsTwentyPointsOfTheDaysQuotaForSearches() {
         assertThat(quotaProperties.reserve()).isEqualByComparingTo("20");
+    }
+
+    // As long as the api keeps anything from Spoonacular, and as the unit tests that switch the recipe cache on have it.
+    @Test
+    void theApiKeepsRecipeSearchesAndRecipeDetailsAsLongAsSpoonacularAllowsLessAMinute() {
+        assertThat(recipeCacheProperties.keepFor()).isEqualTo(KEEP_AT_MOST);
+        assertThat(recipeCacheProperties).isEqualTo(TestRecipeCache.SHIPPED);
     }
 
     // Skipped on a machine with the key in its environment, which CI never has.

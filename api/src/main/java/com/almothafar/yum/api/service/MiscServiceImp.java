@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
+import static com.almothafar.yum.api.client.SpoonacularTerms.KEEP_AT_MOST;
 import static java.util.regex.Pattern.CASE_INSENSITIVE;
 import static java.util.regex.Pattern.UNICODE_CASE;
 import static java.util.stream.Collectors.joining;
@@ -47,8 +48,8 @@ public class MiscServiceImp implements MiscService {
         this.quotaReserve = new QuotaReserve(quotaProperties.reserve(), spoonacular::quotaLeftToday);
         this.jokeFetches = new FetchLimiter("jokes", jokeProperties.fetchLimit(), time);
         this.triviaFetches = new FetchLimiter("trivia", triviaProperties.fetchLimit(), time);
-        this.jokePool = new TextPool(poolProperties.enabled(), time);
-        this.triviaPool = new TextPool(poolProperties.enabled(), time);
+        this.jokePool = new TextPool(poolProperties.enabled(), KEEP_AT_MOST, time);
+        this.triviaPool = new TextPool(poolProperties.enabled(), KEEP_AT_MOST, time);
     }
 
     /**

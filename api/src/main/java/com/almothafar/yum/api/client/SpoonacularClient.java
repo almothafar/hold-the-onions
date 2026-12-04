@@ -6,7 +6,6 @@ import com.almothafar.yum.api.model.SearchParams;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatus;
@@ -16,7 +15,9 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 import org.springframework.web.util.UriBuilder;
+import org.springframework.web.util.UriBuilderFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -30,27 +31,31 @@ import java.nio.charset.StandardCharsets;
 import java.time.InstantSource;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
+import static java.util.Comparator.comparing;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.joining;
 
 /**
  * The api's calls to Spoonacular, and the only class that knows its paths, its offsets and the parameter names it doesn't share with us. It answers in
- * our terms, turns Spoonacular's failures into statuses of ours, and keeps what Spoonacular's latest answer said is left of the day's quota.
+ * our terms, turns Spoonacular's failures into statuses of ours, and keeps what Spoonacular's latest answer said is left of the day's quota. A recipe
+ * search or recipe details asked for again while the {@link RecipeCache} keeps Spoonacular's answer come from it.
  */
 @Slf4j
 @Component
 public class SpoonacularClient {
     private static final String BASE_URL = "https://api.spoonacular.com";
+    // Builds every URL the client sends, so the recipe cache keeps an answer under the URL the request went to.
+    private static final UriBuilderFactory URL_BUILDER_FACTORY = new DefaultUriBuilderFactory(BASE_URL);
     private static final String KEY_HEADER = "x-api-key";
     // What a call cost in points of the quota. Every answer Spoonacular charged for has it, and its error answers, which cost nothing, don't.
     private static final String QUOTA_REQUEST_HEADER = "X-API-Quota-Request";
@@ -58,6 +63,8 @@ public class SpoonacularClient {
     private static final String QUOTA_LEFT_HEADER = "X-API-Quota-Left";
     // Points as Spoonacular writes them, such as 133.68; below zero too, in case a call costs more than was left.
     private static final Pattern POINTS_FORMAT = Pattern.compile("-?\\d+(\\.\\d+)?");
+    // A run of spaces, tabs or line breaks in the user's text.
+    private static final Pattern SPACING = Pattern.compile("\\s+");
 
     private static final String SEARCH_RECIPES_PATH = "/recipes/complexSearch";
     private static final String RECIPE_INFORMATION_PATH = "/recipes/{id}/information";
@@ -71,6 +78,11 @@ public class SpoonacularClient {
     private static final String ADD_WINE_PAIRING_PARAM = "addWinePairing";
     // The search options Spoonacular names differently, as <ours, Spoonacular's>. The others go out under our names.
     private static final Map<String, String> SEARCH_OPTION_NAMES = Map.of("sortBy", "sort", "sortOrder", "sortDirection", "mealType", "type");
+    // What the client reads Spoonacular's answers to a recipe search and to recipe details into.
+    private static final TypeReference<PaginatedResultDTO<RecipeDetailsDTO>> SEARCH_ANSWER = new TypeReference<>() {
+    };
+    private static final TypeReference<RecipeDetailsDTO> RECIPE_ANSWER = new TypeReference<>() {
+    };
 
     // The most results Spoonacular's search skips: it answers a larger offset as if it were this one.
     private static final int MAX_OFFSET = 900;
@@ -82,16 +94,23 @@ public class SpoonacularClient {
     private final JsonMapper mapper;
     // The time that says which of Spoonacular's days it is.
     private final InstantSource time;
+    private final RecipeCache recipeCache;
     // What the latest charged answer said is left of the quota, and on which day; null before the first one.
     private volatile QuotaLeft quotaLeft;
 
-    public SpoonacularClient(RestClient.Builder restClientBuilder, @Value("${SPOONACULAR_API_KEY:}") String apiKey, JsonMapper mapper, InstantSource time) {
+    public SpoonacularClient(
+            RestClient.Builder restClientBuilder,
+            @Value("${SPOONACULAR_API_KEY:}") String apiKey,
+            JsonMapper mapper,
+            InstantSource time,
+            RecipeCache recipeCache
+    ) {
         // Every call to Spoonacular needs the key, so the api doesn't start without one.
         if (isNull(apiKey) || apiKey.isBlank()) {
             throw new MissingSpoonacularKeyException();
         }
 
-        this.restClient = restClientBuilder.baseUrl(BASE_URL)
+        this.restClient = restClientBuilder.uriBuilderFactory(URL_BUILDER_FACTORY)
                 .defaultHeaders(headers -> {
                     headers.set(KEY_HEADER, apiKey);
                     headers.set(HttpHeaders.ACCEPT_CHARSET, "UTF-8");
@@ -102,6 +121,7 @@ public class SpoonacularClient {
                 .build();
         this.mapper = mapper;
         this.time = time;
+        this.recipeCache = recipeCache;
     }
 
     /**
@@ -138,21 +158,14 @@ public class SpoonacularClient {
      * @return the page, numbered as ours
      */
     public RecipePage searchRecipes(SearchParams params, int pageNo, int pageSize) {
-        log.info("Retrieving recipes from {}?{}", SEARCH_RECIPES_PATH, params);
-
         // Spoonacular has no pages: it takes the number of results to skip.
         final int offset = (pageNo - 1) * pageSize;
-        final ParameterizedTypeReference<PaginatedResultDTO<RecipeDetailsDTO>> typeReference = new ParameterizedTypeReference<>() {
-        };
+        final URI url = buildSearchQuery(URL_BUILDER_FACTORY.builder().path(SEARCH_RECIPES_PATH), params, offset, pageSize);
 
-        final PaginatedResultDTO<RecipeDetailsDTO> response = restClient.get()
-                .uri(uriBuilder -> buildSearchQuery(uriBuilder.path(SEARCH_RECIPES_PATH), params, offset, pageSize))
-                .retrieve()
-                .body(typeReference);
-
-        if (isNull(response)) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipes");
-        }
+        final PaginatedResultDTO<RecipeDetailsDTO> response = recipeCache.answer(url, () -> {
+            log.info("Retrieving recipes from {}?{}", SEARCH_RECIPES_PATH, params);
+            return restClient.get().uri(url).retrieve().body(byte[].class);
+        }, answer -> read(answer, SEARCH_ANSWER, "Failed to retrieve recipes"));
 
         // The page number back from the offset Spoonacular answered with.
         return new RecipePage(response.getResult(), response.getOffset() / pageSize + 1, response.getPageSize(), response.getTotal());
@@ -165,25 +178,23 @@ public class SpoonacularClient {
      * @return the recipe; an id Spoonacular doesn't know is a 404 of ours
      */
     public RecipeDetailsDTO recipeDetails(int id) {
-        log.info("Retrieving recipe information for ID {} from {}", id, RECIPE_INFORMATION_PATH);
+        final URI url = URL_BUILDER_FACTORY.builder()
+                .path(RECIPE_INFORMATION_PATH)
+                .queryParam(INCLUDE_NUTRITION_PARAM, true)
+                .queryParam(ADD_WINE_PAIRING_PARAM, false)
+                .build(id);
 
-        final RecipeDetailsDTO response = restClient.get()
-                .uri(uriBuilder -> uriBuilder.path(RECIPE_INFORMATION_PATH)
-                        .queryParam(INCLUDE_NUTRITION_PARAM, true)
-                        .queryParam(ADD_WINE_PAIRING_PARAM, false)
-                        .build(id))
-                .retrieve()
-                // An id Spoonacular doesn't know is the client's mistake; Spoonacular's other errors are handled for every call.
-                .onStatus(HttpStatus.NOT_FOUND::isSameCodeAs, (request, notFound) -> {
-                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no recipe with the id %d".formatted(id));
-                })
-                .body(RecipeDetailsDTO.class);
-
-        if (isNull(response)) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recipe details");
-        }
-
-        return response;
+        return recipeCache.answer(url, () -> {
+            log.info("Retrieving recipe information for ID {} from {}", id, RECIPE_INFORMATION_PATH);
+            return restClient.get()
+                    .uri(url)
+                    .retrieve()
+                    // An id Spoonacular doesn't know is the client's mistake; Spoonacular's other errors are handled for every call.
+                    .onStatus(HttpStatus.NOT_FOUND::isSameCodeAs, (request, notFound) -> {
+                        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no recipe with the id %d".formatted(id));
+                    })
+                    .body(byte[].class);
+        }, answer -> read(answer, RECIPE_ANSWER, "Failed to retrieve recipe details"));
     }
 
     /**
@@ -213,6 +224,15 @@ public class SpoonacularClient {
         return response.path("text").asStringOpt();
     }
 
+    // An answer's bytes, read into new objects every time; an answer without a body is a failure of ours.
+    private <T> T read(byte[] answer, TypeReference<T> type, String reason) {
+        if (isNull(answer)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, reason);
+        }
+
+        return mapper.readValue(answer, type);
+    }
+
     private URI buildSearchQuery(UriBuilder uriBuilder, SearchParams params, int offset, int pageSize) {
         final UriBuilder base = uriBuilder.queryParam(OFFSET_PARAM, offset).queryParam(NUMBER_PARAM, pageSize).queryParam(ADD_RECIPE_NUTRITION_PARAM, true);
 
@@ -228,19 +248,26 @@ public class SpoonacularClient {
             if (value instanceof Collection<?> values) {
                 // An empty list filters nothing, so it is left out.
                 if (!values.isEmpty()) {
-                    // A variable per item, joined by the template's commas, so the commas go out as they are and only the items are encoded.
-                    final List<?> items = new ArrayList<>(values);
+                    // In one order whatever order they came in, which Spoonacular answers alike. A variable per item, joined by the template's commas, so
+                    // the commas go out as they are and only the items are encoded.
+                    final List<Object> items = values.stream().map(SpoonacularClient::normalised).distinct().sorted(comparing(String::valueOf)).toList();
                     final String placeholders = IntStream.range(0, items.size())
                             .mapToObj(index -> variable(variables, name + index, items.get(index)))
                             .collect(joining(","));
                     base.queryParam(name, placeholders);
                 }
             } else if (nonNull(value)) {
-                base.queryParam(name, variable(variables, name, value));
+                base.queryParam(name, variable(variables, name, normalised(value)));
             }
         });
 
         return base.build(variables);
+    }
+
+    // The user's text in lower case, with single spaces and none at either end, which Spoonacular answers as it answers the text as typed. Sent the same
+    // way, "Chicken  Curry" and "chicken curry" are one request, and the recipe cache answers both. A number goes out as it is.
+    private static Object normalised(Object value) {
+        return value instanceof String text ? SPACING.matcher(text.strip()).replaceAll(" ").toLowerCase(Locale.ROOT) : value;
     }
 
     // Keeps one of the user's values as a URI variable and answers its placeholder.

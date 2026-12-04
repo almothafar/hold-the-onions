@@ -118,7 +118,7 @@ api:
     fetch-limit:
       fetches: 10
       period: 1d
-  # Switched on, the api keeps the jokes and trivia it fetched, each for at most an hour, and answers one of them past a fetch limit or below the quota
+  # Switched on, the api keeps the jokes and trivia it fetched, each for 59 minutes, and answers one of them past a fetch limit or below the quota
   # reserve instead of the fallback text; browsers then no longer keep a text for 30 seconds. Spoonacular's FAQ allows caching for at most an hour, and
   # the api relies on it; its terms also ask for written permission, which was asked for and never answered. Issue #148 records why it is on, and the
   # flag goes back off if Spoonacular objects.
@@ -129,6 +129,16 @@ api:
   # shows the reserve left, or at midnight UTC, when the quota resets. With 0 it stops only once an answer shows the quota overspent.
   quota:
     reserve: 20
+  # Switched on, the api keeps Spoonacular's answers to recipe searches and recipe details, each for keep-for, and answers the same request asked for
+  # again from them, which costs no points: a search of 12 recipes costs about 1.7, a recipe's details about 1.1. A search goes out the same whatever
+  # the case and spacing of its text and the order of its ingredients. Kept in memory only and dropped once their time is up; past max-size, the
+  # answers least likely to be asked for again go first. A search of 12 recipes answers about 0.5MB and a recipe's details about 70KB, so 32MB holds
+  # about 60 searches. Spoonacular's FAQ allows caching for at most an hour, and the api relies on it, as for the pool; its terms also ask for written
+  # permission. keep-for can't be longer than 59 minutes, which leaves a minute for an answer dropped a little late.
+  recipe-cache:
+    enabled: true
+    keep-for: 59m
+    max-size: 32MB
 
 ---
 # SPRING_PROFILES_ACTIVE=dev adds DEBUG logs from our code and from Spring's request handling. Without it, everything logs at INFO.
