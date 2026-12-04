@@ -119,10 +119,11 @@ api:
       fetches: 10
       period: 1d
   # Switched on, the api keeps the jokes and trivia it fetched, each for at most an hour, and answers one of them past a fetch limit or below the quota
-  # reserve instead of the fallback text; browsers then no longer keep a text for 30 seconds. Leave it off until Spoonacular gives written permission:
-  # its terms allow caching only with that, for at most an hour. Issue #148 records the permission.
+  # reserve instead of the fallback text; browsers then no longer keep a text for 30 seconds. Spoonacular's FAQ allows caching for at most an hour, and
+  # the api relies on it; its terms also ask for written permission, which was asked for and never answered. Issue #148 records why it is on, and the
+  # flag goes back off if Spoonacular objects.
   pool:
-    enabled: false
+    enabled: true
   # Below this many points of the day's quota, as Spoonacular's latest answer to any call says, the api stops asking for jokes and trivia, so searches
   # keep them: a search of 12 recipes costs about 1.7 points. Below the reserve it answers as past a fetch limit. It asks again once a later answer
   # shows the reserve left, or at midnight UTC, when the quota resets. With 0 it stops only once an answer shows the quota overspent.

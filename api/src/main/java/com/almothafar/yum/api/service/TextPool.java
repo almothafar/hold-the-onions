@@ -14,15 +14,16 @@ import java.util.concurrent.ThreadLocalRandom;
  * can answer one of them instead of the fallback text.
  * <p>
  * Spoonacular's terms (https://spoonacular.com/food-api/terms, "Prohibitions", last updated April 16, 2026) forbid storing what its API provides, except
- * that "With prior written permission from spoonacular, you may cache user-requested data to improve performance" "(for a maximum of 1 hour)". This pool
- * is such a cache, even though a restart empties it. So it keeps each text for at most an hour, and {@link PoolProperties} keeps it switched off until
- * Spoonacular gives that permission, which issue #148 records. Don't extend it to longer storage, which the terms forbid, nor to other data, such as
- * recipes, without checking that the permission covers it.
+ * that "With prior written permission from spoonacular, you may cache user-requested data to improve performance" "(for a maximum of 1 hour)". The FAQ
+ * on its pricing page (https://spoonacular.com/food-api/pricing, "Can I cache data?") gives the same sentence without the permission condition, and
+ * the api relies on the FAQ, as issue #148 records: the permission was asked for and never answered. This pool is such a cache, even though a restart
+ * empties it. So it keeps each text for at most an hour, in memory only, and {@link PoolProperties} can switch it off. Don't keep a text longer, which
+ * both forbid.
  * <p>
  * An entry is never answered once its hour has passed, and is dropped at the next request for its kind. The fetch limit bounds how many entries it holds.
  */
 final class TextPool {
-    // The longest Spoonacular's terms let the api keep what it fetched, and only with its permission.
+    // The longest Spoonacular's terms and FAQ let the api keep what it fetched.
     static final Duration KEEP_FOR = Duration.ofHours(1);
 
     private final boolean enabled;
