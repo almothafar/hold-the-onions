@@ -28,8 +28,8 @@ import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
 @ApiResponse(responseCode = "500", description = "Internal Server Error",
         content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
 public class MiscController {
-    // With the pool switched off, a second click within 30 seconds doesn't spend a point of quota. Only the visitor's own browser keeps the text:
-    // Spoonacular's terms don't let the api keep what it fetched without Spoonacular's written permission, nor a shared cache on its behalf.
+    // With the pool switched off, a second click within 30 seconds doesn't spend a point of quota. Only the visitor's own browser keeps the text, not a
+    // cache shared between visitors, which would keep Spoonacular's data on the api's behalf.
     private static final CacheControl BROWSER_ONLY_FOR_30_SECONDS = CacheControl.maxAge(30, TimeUnit.SECONDS).cachePrivate();
     // With the pool switched on, past the limit the api answers from it without spending a point, so every click asks the api for another text.
     private static final CacheControl ASK_AGAIN_EVERY_TIME = CacheControl.noStore();

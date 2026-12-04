@@ -445,7 +445,7 @@ class MiscServiceImpUnitTest {
                 .hasMessage("api.jokes.blocked-phrases has a blank phrase, which would block every joke");
     }
 
-    // The pool switched off, as application.yaml has it.
+    // The pool switched off, so a test sees only what Spoonacular or the fallback answers.
     private MiscServiceImp withLimits(FetchLimit jokes, FetchLimit trivia) {
         return withLimits(jokes, trivia, POOL_OFF);
     }
