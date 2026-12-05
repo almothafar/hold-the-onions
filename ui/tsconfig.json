@@ -14,8 +14,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "skipLibCheck": true,
-    // The JavaScript files left are read for their types but not checked, until each moves to TypeScript.
-    "allowJs": true,
     // CSS modules, images and import.meta.env, as Vite serves them.
     "types": ["vite/client"],
     "paths": {

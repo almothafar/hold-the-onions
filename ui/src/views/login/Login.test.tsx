@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { connectLogin, fetchJoke, fetchTrivia, login } from 'src/services/apiService'
 import { isLoggedIn, userLogout } from 'src/services/authService'
@@ -17,18 +17,16 @@ vi.mock('src/services/apiService', () => ({
   login: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
   logout: vi.fn(async () => {}),
   refresh: vi.fn(async () => {
-    throw Object.assign(new Error('Request failed with status code 401'), {
-      response: { status: 401 },
-    })
+    throw failedWith(401)
   }),
 }))
 
 // What authService handed apiService when it loaded: a refresh after a 401, which the gateway refuses here, so that the
 // login ends. Taken now, because mockReset forgets the call before each test.
-const apiServiceAsks = connectLogin.mock.lastCall[0]
+const apiServiceAsks = vi.mocked(connectLogin).mock.lastCall![0]
 
 // At /login, or at the entry a page sent you to it with.
-const renderLoginPage = (entry = '/login') =>
+const renderLoginPage = (entry: InitialEntry = '/login') =>
   render(
     <MantineProvider env="test">
       <MemoryRouter initialEntries={[entry]}>
@@ -81,7 +79,7 @@ describe('Login', () => {
 
   it('says why a new login failed, in place of the login that ended', async () => {
     const user = userEvent.setup()
-    login.mockRejectedValueOnce(failedWith(401))
+    vi.mocked(login).mockRejectedValueOnce(failedWith(401))
     await apiServiceAsks.renew()
     renderLoginPage()
 
@@ -94,7 +92,7 @@ describe('Login', () => {
   })
 
   it('shows trivia and asks for no joke when it opens', async () => {
-    fetchTrivia.mockResolvedValue('Honey never spoils.')
+    vi.mocked(fetchTrivia).mockResolvedValue('Honey never spoils.')
 
     renderLoginPage()
 
@@ -105,8 +103,8 @@ describe('Login', () => {
   it('shows a joke in place of the trivia when you ask, and the same trivia again when you go back', async () => {
     const user = userEvent.setup()
     const joke = 'What do you call a fake noodle? An impasta.'
-    fetchTrivia.mockResolvedValue('Honey never spoils.')
-    fetchJoke.mockResolvedValue(joke)
+    vi.mocked(fetchTrivia).mockResolvedValue('Honey never spoils.')
+    vi.mocked(fetchJoke).mockResolvedValue(joke)
     renderLoginPage()
     await screen.findByText('Honey never spoils.')
 
@@ -135,8 +133,8 @@ describe('Login', () => {
 
   it('asks for one joke however often you click while it is on its way', async () => {
     const user = userEvent.setup()
-    let answer
-    fetchJoke.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    let answer: (joke: string) => void = () => {}
+    vi.mocked(fetchJoke).mockReturnValue(new Promise((resolve) => (answer = resolve)))
     renderLoginPage()
 
     await user.click(jokeButton())
@@ -150,8 +148,8 @@ describe('Login', () => {
   it('stays on the trivia when the joke cannot be had', async () => {
     const user = userEvent.setup()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    fetchTrivia.mockResolvedValue('Honey never spoils.')
-    fetchJoke.mockRejectedValue(new Error('Request failed with status code 503'))
+    vi.mocked(fetchTrivia).mockResolvedValue('Honey never spoils.')
+    vi.mocked(fetchJoke).mockRejectedValue(new Error('Request failed with status code 503'))
     renderLoginPage()
     await screen.findByText('Honey never spoils.')
 
@@ -162,13 +160,15 @@ describe('Login', () => {
     expect(jokeButton()).toBeInTheDocument()
   })
 
-  it.each([
+  it.each<
+    [string, () => typeof fetchTrivia | typeof fetchJoke, (user: UserEvent) => Promise<void>]
+  >([
     ['the trivia', () => fetchTrivia, async () => {}],
     ['a joke', () => fetchJoke, (user) => user.click(jokeButton())],
   ])('shows markup in %s as text instead of running it', async (_, service, show) => {
     const user = userEvent.setup()
     const text = 'Why did the <img src="x" onerror="alert(1)"> cross the road?'
-    service().mockResolvedValue(text)
+    vi.mocked(service()).mockResolvedValue(text)
     renderLoginPage()
 
     await show(user)
@@ -177,7 +177,9 @@ describe('Login', () => {
   })
 
   it('shows each line of the trivia as its own paragraph', async () => {
-    fetchTrivia.mockResolvedValue('Honey never spoils.\nJars from ancient tombs were still edible.')
+    vi.mocked(fetchTrivia).mockResolvedValue(
+      'Honey never spoils.\nJars from ancient tombs were still edible.',
+    )
 
     renderLoginPage()
 
@@ -202,7 +204,7 @@ describe('Login', () => {
     expect(loginButton()).toBeDisabled()
   })
 
-  const fillInAndLogIn = async (user) => {
+  const fillInAndLogIn = async (user: UserEvent) => {
     await user.type(usernameField(), 'tester')
     await user.type(passwordField(), 'secret1')
     await user.click(loginButton())
@@ -211,13 +213,13 @@ describe('Login', () => {
   // Whether each submit event was cancelled, as seen once React has handled it: a submit nobody cancels makes the
   // browser send the form, and that reloads the page.
   const watchSubmits = () => {
-    const cancelled = []
-    const record = (event) => cancelled.push(event.defaultPrevented)
+    const cancelled: boolean[] = []
+    const record = (event: Event) => cancelled.push(event.defaultPrevented)
     document.addEventListener('submit', record)
     return { cancelled, stop: () => document.removeEventListener('submit', record) }
   }
 
-  it.each([
+  it.each<[string, (user: UserEvent) => Promise<void>]>([
     ['clicking Login', (user) => user.click(loginButton())],
     ['pressing Enter in the password field', (user) => user.type(passwordField(), '{Enter}')],
   ])('logs you in by %s without the browser also sending the form', async (_, submit) => {
@@ -248,7 +250,7 @@ describe('Login', () => {
   it('says the username or password is wrong when the gateway refuses them, and stays', async () => {
     const user = userEvent.setup()
     const consoleError = vi.spyOn(console, 'error')
-    login.mockRejectedValueOnce(failedWith(401))
+    vi.mocked(login).mockRejectedValueOnce(failedWith(401))
     renderLoginPage()
 
     await fillInAndLogIn(user)
@@ -264,7 +266,7 @@ describe('Login', () => {
   it('says when logging in works again once the gateway refuses too many attempts, and stays', async () => {
     const user = userEvent.setup()
     const consoleError = vi.spyOn(console, 'error')
-    login.mockRejectedValueOnce(failedWith(429, { 'retry-after': '12' }))
+    vi.mocked(login).mockRejectedValueOnce(failedWith(429, { 'retry-after': '12' }))
     renderLoginPage()
 
     await fillInAndLogIn(user)
@@ -283,7 +285,7 @@ describe('Login', () => {
   ])('asks to try again when %s', async (_, failure) => {
     const user = userEvent.setup()
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    login.mockRejectedValueOnce(failure())
+    vi.mocked(login).mockRejectedValueOnce(failure())
     renderLoginPage()
 
     await fillInAndLogIn(user)
@@ -297,9 +299,9 @@ describe('Login', () => {
 
   it('takes the failure away when you log in again', async () => {
     const user = userEvent.setup()
-    let answer
-    login.mockRejectedValueOnce(failedWith(401))
-    login.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    let answer: (login: unknown) => void = () => {}
+    vi.mocked(login).mockRejectedValueOnce(failedWith(401))
+    vi.mocked(login).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     renderLoginPage()
     await fillInAndLogIn(user)
     await screen.findByRole('alert')

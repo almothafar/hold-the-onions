@@ -1,11 +1,16 @@
-import { Component } from 'react'
+import { Component, type ReactNode } from 'react'
 import { Alert, Button, Text } from '@mantine/core'
 import { IconAlertTriangle } from '@tabler/icons-react'
-import PropTypes from 'prop-types'
+
+interface ErrorBoundaryProps {
+  children?: ReactNode
+  // Changing it shows the children again after an error.
+  resetKey?: string
+}
 
 // Without it, an error thrown while rendering unmounts the whole UI and leaves an empty page. React still logs the error to
 // the console.
-class ErrorBoundary extends Component {
+class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -13,7 +18,7 @@ class ErrorBoundary extends Component {
   }
 
   // Only a failed page starts over when the key changes: one that works keeps its state, as it would without the boundary.
-  componentDidUpdate(previousProps) {
+  componentDidUpdate(previousProps: ErrorBoundaryProps) {
     if (this.state.failed && previousProps.resetKey !== this.props.resetKey) {
       this.setState({ failed: false })
     }
@@ -41,12 +46,6 @@ class ErrorBoundary extends Component {
       </Alert>
     )
   }
-}
-
-ErrorBoundary.propTypes = {
-  children: PropTypes.node,
-  // Changing it shows the children again after an error.
-  resetKey: PropTypes.string,
 }
 
 export default ErrorBoundary

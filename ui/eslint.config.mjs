@@ -5,20 +5,10 @@ import prettierRecommended from 'eslint-plugin-prettier/recommended'
 import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
-// ESLint's recommended rules plus React's official preset (Rules of Hooks and the React Compiler rules), formatted by Prettier, and
-// typescript-eslint's recommended rules on the TypeScript files.
+// ESLint's and typescript-eslint's recommended rules plus React's official preset (Rules of Hooks and the React Compiler rules),
+// formatted by Prettier.
 export default defineConfig([
   { ignores: ['build/'] },
-  {
-    files: ['src/**/*.{js,jsx}'],
-    extends: [js.configs.recommended, reactHooks.configs.flat.recommended],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: globals.browser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
-  },
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [

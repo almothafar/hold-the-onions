@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   ActionIcon,
@@ -8,13 +9,14 @@ import {
   Modal,
   Text,
   useMantineColorScheme,
+  type MantineColorScheme,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconCheck, IconContrast, IconLogout, IconMoon, IconSun } from '@tabler/icons-react'
 
 import { userLogout } from 'src/services/authService'
 
-const colorSchemes = [
+const colorSchemes: { value: MantineColorScheme; label: string; icon: ReactNode }[] = [
   { value: 'light', label: 'Light', icon: <IconSun size={18} /> },
   { value: 'dark', label: 'Dark', icon: <IconMoon size={18} /> },
   { value: 'auto', label: 'Auto', icon: <IconContrast size={18} /> },
@@ -43,7 +45,7 @@ const AppHeader = () => {
           <Menu position="bottom-end">
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Colour scheme">
-                {colorSchemes.find((scheme) => scheme.value === colorScheme).icon}
+                {colorSchemes.find((scheme) => scheme.value === colorScheme)?.icon}
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>

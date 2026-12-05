@@ -20,7 +20,7 @@ vi.mock('src/services/apiService', () => ({
 
 // What authService handed apiService when it loaded: a refresh after a 401. Taken now, because mockReset forgets the
 // call before each test.
-const apiServiceAsks = connectLogin.mock.lastCall[0]
+const apiServiceAsks = vi.mocked(connectLogin).mock.lastCall![0]
 
 const BackButton = () => {
   const navigate = useNavigate()
@@ -74,7 +74,7 @@ describe('RequireAuth', () => {
   })
 
   it('restores the login with the refresh cookie after a reload', async () => {
-    refresh.mockResolvedValueOnce({ accessToken: 'token-from-refresh', expiresIn: 900 })
+    vi.mocked(refresh).mockResolvedValueOnce({ accessToken: 'token-from-refresh', expiresIn: 900 })
 
     renderRecipes()
 
@@ -107,7 +107,7 @@ describe('RequireAuth', () => {
     'says what went wrong, in place of the page, when the refresh after a reload %s',
     async (_, failure, message) => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      refresh.mockRejectedValueOnce(failure)
+      vi.mocked(refresh).mockRejectedValueOnce(failure)
 
       renderRecipes()
 

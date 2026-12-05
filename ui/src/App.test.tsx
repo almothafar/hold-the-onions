@@ -11,16 +11,13 @@ import { failedWith } from 'src/test/failedWith'
 // refresh, as it does once it has cleared the refresh cookie.
 vi.mock('src/services/apiService', () => {
   const refresh = vi.fn()
-  const cookieCleared = Object.assign(new Error('Request failed with status code 401'), {
-    response: { status: 401 },
-  })
   return {
     connectLogin: vi.fn(),
     fetchJoke: vi.fn(async () => 'A joke'),
     fetchTrivia: vi.fn(async () => 'A food fact'),
     login: vi.fn(),
     logout: vi.fn(async () => {
-      refresh.mockRejectedValue(cookieCleared)
+      refresh.mockRejectedValue(failedWith(401))
     }),
     refresh,
     searchRecipe: vi.fn(),
@@ -29,20 +26,23 @@ vi.mock('src/services/apiService', () => {
 
 // What authService handed apiService when it loaded; a call that needs a login asks for a new token through it after a
 // 401. Taken now, because mockReset forgets the call before each test.
-const apiServiceAsks = connectLogin.mock.lastCall[0]
+const apiServiceAsks = vi.mocked(connectLogin).mock.lastCall![0]
 
 const html = document.documentElement
 
 // The whole app opened at the given path, as after a reload: the access token is gone, and the refresh cookie holds a
 // login unless the test says otherwise, or the refresh fails as the test says. env="test" turns off Mantine's
 // transitions and portals.
-const openApp = (path, { loggedIn = true, refreshFailure } = {}) => {
+const openApp = (
+  path: string,
+  { loggedIn = true, refreshFailure }: { loggedIn?: boolean; refreshFailure?: Error } = {},
+) => {
   if (refreshFailure) {
-    refresh.mockRejectedValue(refreshFailure)
+    vi.mocked(refresh).mockRejectedValue(refreshFailure)
   } else if (loggedIn) {
-    refresh.mockResolvedValue({ accessToken: 'token-from-gateway', expiresIn: 900 })
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'token-from-gateway', expiresIn: 900 })
   } else {
-    refresh.mockRejectedValue(failedWith(401))
+    vi.mocked(refresh).mockRejectedValue(failedWith(401))
   }
   window.history.pushState({}, '', path)
   render(
@@ -56,7 +56,7 @@ const openApp = (path, { loggedIn = true, refreshFailure } = {}) => {
 // second.
 const lazyPage = { timeout: 5000 }
 
-const renderAppAt = async (path) => {
+const renderAppAt = async (path: string) => {
   openApp(path)
   await screen.findByText('Recipe Search', {}, lazyPage)
 }
@@ -196,7 +196,7 @@ describe('a login', () => {
   // As when a search gets a 401 and the gateway then refuses to refresh: apiService asks for a new token, and none comes.
   it('goes back to the login page, which says so, when it ends while a page is open', async () => {
     await renderAppAt('/recipes/list')
-    refresh.mockRejectedValue(failedWith(401))
+    vi.mocked(refresh).mockRejectedValue(failedWith(401))
 
     await act(() => apiServiceAsks.renew())
 

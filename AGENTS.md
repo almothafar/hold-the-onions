@@ -10,7 +10,7 @@ A request travels **UI → gateway → api → Spoonacular**. In development the
 | --- | --- |
 | `api/` | Spring Boot 4.2, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (search, jokes and trivia in our terms), `client/` (Spoonacular calls and the recipe cache), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
 | `gateway/` | Spring Cloud Gateway Server WebMVC and Spring Security, its own wrapper. Routing, the public paths and the rate limits per client live in `application.yaml`. `auth/` has the login, the refresh cookie and the access-token checks, and limits logins and refreshes; the rest of the Java is `ClientRateLimiter`, which counts each client's requests, and the recipes route's filter around it. |
-| `ui/` | React 19, React Router 8, Vite 8, Mantine 9, TypeScript 6, with JavaScript files left that move over one area at a time. API calls in `src/services/`, what the api answers and the search options sent to it typed in `src/services/types.ts`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
+| `ui/` | React 19, React Router 8, Vite 8, Mantine 9, TypeScript 6. API calls in `src/services/`, what the api answers and the search options sent to it typed in `src/services/types.ts`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
 | `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY`, `GATEWAY_AUTH_USERS_0_USERNAME` and `GATEWAY_AUTH_USERS_0_PASSWORD` in the environment. |
 | `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
 
@@ -61,8 +61,8 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 ## React (ui)
 
-- **New code is TypeScript**, checked `strict`; a JavaScript file moves over when its area does. Vite strips the types without checking them, so `pnpm run build` runs `tsc` first, and a type error fails the build.
-- Function components and hooks. **A file that contains JSX is `.tsx`**, or `.jsx` while it is JavaScript: Vite 8 picks the parser from the extension.
+- **The UI is TypeScript**, checked `strict`; only the files at the root of `ui/` stay JavaScript: its configs, which Node runs as they are, and the build test `vite.config.test.mjs` beside them. Vite strips the types without checking them, so `pnpm run build` runs `tsc` first, and a type error fails the build.
+- Function components and hooks. **A file that contains JSX is `.tsx`**: Vite 8 picks the parser from the extension.
 - **What the api answers, and the search options a recipe search sends it, are typed in `src/services/types.ts`**, by hand from its DTOs. The api leaves out a field that is null, so a field it can't promise is optional there: handle it missing rather than asserting it with `!`.
 - Import app code through the `src/` alias, as the existing files do.
 - HTTP goes through `src/services/` and its axios instance. Components do not call axios.
@@ -72,7 +72,6 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **Lint is React's recommended preset** (`eslint-plugin-react-hooks`: the Rules of Hooks plus the React Compiler rules) on top of `@eslint/js` recommended, with `typescript-eslint`'s recommended rules on TypeScript files, and Prettier formats (no semicolons, single quotes, 100 columns). Lint must show 0 problems. Do not disable a rule to get there: fix the code, or raise it in the PR.
 - Async work in an effect sets state in its promise callbacks, not through a helper called from the effect body (`react-hooks/set-state-in-effect`).
 - The automatic JSX runtime is on: import `React` only where you use `React.*` (`React.memo`, `React.lazy`).
-- React 19 no longer checks `propTypes`; the PropTypes left in `src/components/` are documentation only, until those files move to TypeScript.
 
 ## Tests
 
@@ -80,7 +79,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - **gateway**: test classes are named as in the api. Routes are tested against the running gateway and a stand-in api (a JDK `HttpServer`), as `GatewayRoutesIntegrationTest` does. Every test has a user, from `src/test/resources/config/application.yaml`, which Boot reads on top of the shipped one; a test that needs an access token logs in with `common/TestLogin`, and `common/TestTokens` makes the ones no login answers with: expired, or signed by someone else. Every test logs in from one address, so that file also raises the login and refresh limits; a test of the shipped limits reads only the shipped `application.yaml`, as `AuthRateLimitIntegrationTest` does, and checks a 429 with `common/TestRateLimit`.
 - **Code that calls Spoonacular** is tested with `MockRestServiceServer` bound to a `RestClient.Builder`, asserting on the outgoing URL. The URL is where the bugs have been. A test that needs the client gets it, and the stand-in, from `common/TestSpoonacular`, with a recipe cache from `common/TestRecipeCache`, switched off unless the test is about the cache, so that every call reaches the stand-in.
 - **A new test must fail without the change it covers.** Break the code, watch the test fail, then restore it.
-- **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.ts`, or `*.test.tsx` when it renders; `.js` and `.jsx` in the areas still in JavaScript) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real; tests of `apiService` itself fake axios' transport instead and assert on the request, as `apiService.test.ts` does. Render anything built with Mantine inside `<MantineProvider env="test">`, as `App.test.jsx` does; `src/test/setup.js` stubs the browser APIs Mantine needs. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.tsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.
+- **ui**: Vitest with jsdom and Testing Library. A test sits next to the code it covers (`*.test.ts`, or `*.test.tsx` when it renders) and imports `describe`, `it`, `expect` and `vi` from `vitest`. Replace only `src/services/apiService`, the boundary with the gateway, and keep the rest real; tests of `apiService` itself fake axios' transport instead and assert on the request, as `apiService.test.ts` does. The one exception is a page that throws, which no real page does on purpose: `AppContent.test.tsx` replaces `src/routes` with one. Helpers the tests share live in `src/test/`: `failedWith` builds a failed call, and `held` holds a call's answer until the test releases it. Render anything built with Mantine inside `<MantineProvider env="test">`, as `App.test.tsx` does; `src/test/setup.ts` stubs the browser APIs Mantine needs. Find elements by role and text; where the markup gives no accessible name, keep the lookup in one helper at the top of the file, as `RecipeSearch.test.tsx` does, so a markup change is fixed in one place. jsdom loads no CSS, so behaviour that only a stylesheet enforces cannot be tested by clicking.
 
 ## Dependencies
 
