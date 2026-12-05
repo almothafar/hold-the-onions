@@ -48,10 +48,10 @@ ui
 │   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401), authService (logging in and out, and the access token, kept in memory) and types (what the api answers, and the search options sent to it)
 │   ├── test/          # Vitest setup: stubs for the browser APIs Mantine needs
 │   ├── views/         # pages: login, recipes, 404
-│   ├── _nav.jsx       # the sidebar's links
-│   ├── App.jsx        # the router
-│   ├── index.jsx      # entry point: Mantine's provider and styles
-│   └── routes.js      # the pages under /recipes, behind the login
+│   ├── _nav.tsx       # the sidebar's links
+│   ├── App.tsx        # the router
+│   ├── index.tsx      # entry point: Mantine's provider and styles
+│   └── routes.ts      # the pages under /recipes, behind the login
 ├── index.html
 ├── eslint.config.mjs
 ├── tsconfig.json          # type checks only: tsc emits nothing, Vite builds

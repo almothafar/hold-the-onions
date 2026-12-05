@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 import {
   Alert,
@@ -21,12 +21,12 @@ import {
 import { IconAlertTriangle, IconClock, IconLock, IconUser } from '@tabler/icons-react'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
-import { failureMessage } from 'src/services/failureMessage'
+import { failureMessage, type FailureWords } from 'src/services/failureMessage'
 import classes from './Login.module.css'
 
 // What a failed login says. The gateway answers a wrong username or password with a 401, and says no more, so neither
 // does the page; it answers a 429 once this browser has tried to log in too often for now.
-const loginFailures = {
+const loginFailures: FailureWords = {
   wrongCredentials: 'Wrong username or password.',
   tooMany: (retryTime) => `Too many login attempts for now. Logging in works again ${retryTime}.`,
   otherwise: 'You could not be logged in. Please try again.',
@@ -38,11 +38,12 @@ const Login = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
-  const [failure, setFailure] = useState(null)
+  // The failed login, as the message the page shows; null while nothing failed.
+  const [failure, setFailure] = useState<string | null>(null)
   const [trivia, setTrivia] = useState('')
   // The joke shown in place of the trivia, or null while the trivia shows. Spoonacular's jokes are for adults, so the
   // page starts on the trivia and only asks for a joke when you do. Nothing is kept: every visit starts on the trivia.
-  const [joke, setJoke] = useState(null)
+  const [joke, setJoke] = useState<string | null>(null)
   const [askingForJoke, setAskingForJoke] = useState(false)
   const navigate = useNavigate()
   // Read from memory, not from the page's address, whose state a reload keeps: after one, nothing has just ended.
@@ -56,7 +57,7 @@ const Login = () => {
   const filledIn = username.trim() !== '' && password !== ''
 
   // The page logs you in itself: left to the browser, the form would also be sent, and that reloads the page.
-  const login = async (event) => {
+  const login = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setFailure(null)
     setLoggingIn(true)

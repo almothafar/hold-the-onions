@@ -7,7 +7,8 @@ import './index.css'
 
 import App from './App'
 
-createRoot(document.getElementById('root')).render(
+// index.html always has the root element.
+createRoot(document.getElementById('root')!).render(
   <MantineProvider>
     <App />
   </MantineProvider>,

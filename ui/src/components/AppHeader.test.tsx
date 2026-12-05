@@ -31,8 +31,10 @@ describe('AppHeader', () => {
   // The gateway may be slow, or down: the logout doesn't wait for its answer.
   it('opens the login page as soon as you log out, before the gateway answers', async () => {
     const user = userEvent.setup()
-    let answerLogout
-    logout.mockImplementationOnce(() => new Promise((resolve) => (answerLogout = resolve)))
+    let answerLogout = () => {}
+    vi.mocked(logout).mockImplementationOnce(
+      () => new Promise((resolve) => (answerLogout = resolve)),
+    )
     await userLogin('tester', 'secret1')
     renderHeader()
 

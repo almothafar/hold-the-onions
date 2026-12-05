@@ -19,8 +19,8 @@ const App = () => {
         }
       >
         <Routes>
-          <Route exact path="/login" name="Login Page" element={<LoginPage />} />
-          <Route path="/recipes/*" name="Home" element={<DefaultLayout />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/recipes/*" element={<DefaultLayout />} />
           <Route path="/404" element={<NotFoundPage />} />
           {/* The recipe list, or the login page it sends you to before you log in. */}
           <Route path="/" element={<Navigate to="/recipes" replace />} />

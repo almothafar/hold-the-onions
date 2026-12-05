@@ -1,13 +1,17 @@
 import { Link, NavLink as RouterNavLink } from 'react-router'
 import { AppShell, Burger, NavLink } from '@mantine/core'
-import PropTypes from 'prop-types'
 
 import navigation from 'src/_nav'
 import AppLogo from 'src/components/AppLogo'
 import classes from './AppSidebar.module.css'
 
+interface AppSidebarProps {
+  // Closes the navbar on phones: after following a link, or from its close button.
+  onClose: () => void
+}
+
 // React Router's NavLink marks the current page with aria-current, which Mantine's NavLink styles as active.
-const AppSidebar = ({ onClose }) => (
+const AppSidebar = ({ onClose }: AppSidebarProps) => (
   <AppShell.Navbar withBorder={false} className={classes.navbar} aria-label="Main">
     <AppShell.Section className={classes.brand}>
       {/* On phones the open navbar covers the header and its burger, so it needs its own way out. */}
@@ -38,10 +42,5 @@ const AppSidebar = ({ onClose }) => (
     </AppShell.Section>
   </AppShell.Navbar>
 )
-
-AppSidebar.propTypes = {
-  // Closes the navbar on phones: after following a link, or from its close button.
-  onClose: PropTypes.func,
-}
 
 export default AppSidebar
