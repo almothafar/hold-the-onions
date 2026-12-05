@@ -34,6 +34,10 @@ _Avoid_: page count, total pages.
 **Recipe details**:
 `GET /api/recipes/{id}`: one recipe with its full nutrition. Accepts excluded ingredients (see below).
 
+**Source**:
+The website a recipe comes from, as Spoonacular gives it: its name (`sourceName`) and the recipe's page there (`sourceUrl`). Recipe details credit it, linked, as Spoonacular's terms ask.
+_Avoid_: author, origin.
+
 **Nutrition**:
 A recipe's nutrients, properties, ingredients and weight, as Spoonacular reports them.
 

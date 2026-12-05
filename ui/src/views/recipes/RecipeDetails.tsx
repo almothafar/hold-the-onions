@@ -1,5 +1,16 @@
 import { useState } from 'react'
-import { Alert, Button, Card, Checkbox, Group, Image, Table, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  Image,
+  Table,
+  Text,
+  Title,
+} from '@mantine/core'
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from '@tabler/icons-react'
 import { fetchRecipeDetails } from 'src/services/apiService'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
@@ -19,6 +30,26 @@ const sortedByName = (items: Nutrient[]) => [...items].sort(compareNames)
 // The api matches excluded ingredients by name, ignoring case, so ingredients that share a name are excluded together.
 // toLowerCase, unlike toLocaleLowerCase, lowers case the same way in every language, as the api does.
 const nameKey = (name: string) => name.toLowerCase()
+
+// A URL as a web page's, or undefined for anything else: the URL comes from Spoonacular, and a link to a javascript: or
+// data: URL would run or show something other than a page.
+const webPage = (url?: string) => {
+  if (!url) return undefined
+  try {
+    const page = new URL(url)
+    return page.protocol === 'https:' || page.protocol === 'http:' ? page : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Where the recipe comes from, credited as Spoonacular's terms ask: the website's name, linked to the recipe's page
+// there. Without a name, the page's host names the website; with neither, there is nothing to credit.
+const sourceOf = ({ sourceName, sourceUrl }: Recipe) => {
+  const page = webPage(sourceUrl)
+  const name = sourceName?.trim() || page?.hostname
+  return name ? { name, page: page?.href } : undefined
+}
 
 // What a failed recalculation says.
 const recalculationFailures: FailureWords = {
@@ -72,6 +103,7 @@ const NutritionRows = ({ items, excluded, onToggle }: NutritionRowsProps) =>
 
 const RecipeDetails = ({ model }: { model: Recipe }) => {
   const ingredients = model.nutrition?.ingredients
+  const source = sourceOf(model)
 
   // The ticked names, as nameKey gives them. Ticking calls nothing: Recalculate does, once for what is ticked by then.
   const [excluded, setExcluded] = useState(() => new Set<string>())
@@ -135,6 +167,20 @@ const RecipeDetails = ({ model }: { model: Recipe }) => {
               <Table.Th scope="row">ID</Table.Th>
               <Table.Td colSpan={2}>{model.id}</Table.Td>
             </Table.Tr>
+            {source && (
+              <Table.Tr>
+                <Table.Th scope="row">Source</Table.Th>
+                <Table.Td colSpan={2}>
+                  {source.page ? (
+                    <Anchor href={source.page} target="_blank" rel="noreferrer">
+                      {source.name}
+                    </Anchor>
+                  ) : (
+                    source.name
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            )}
             <Table.Tr>
               <Table.Th scope="row">Calories</Table.Th>
               <Table.Td>{model.calories ?? '-'}</Table.Td>
@@ -203,6 +249,13 @@ const RecipeDetails = ({ model }: { model: Recipe }) => {
             </Table.Tr>
           </Table.Tbody>
         </Table>
+      </Card.Section>
+      {/* The disclaimer Spoonacular's terms ask for, next to the figures it is about. */}
+      <Card.Section inheritPadding py="xs">
+        <Text size="sm" c="dimmed">
+          Calories, calculated calories, nutrients and gluten-free come from the recipe&apos;s data
+          and can be wrong: don&apos;t rely on them for an allergy or a diet.
+        </Text>
       </Card.Section>
       {/* Inline, not a wrapper component: Card styles only the sections that are its direct children. */}
       <Card.Section withBorder inheritPadding py="xs" className={cardClasses.cap}>

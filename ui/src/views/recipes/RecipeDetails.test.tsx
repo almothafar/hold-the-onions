@@ -195,6 +195,52 @@ describe('RecipeDetails', () => {
     },
   )
 
+  it("credits the recipe's source, linked to the recipe's page there", () => {
+    renderDetails({
+      ...recipe,
+      sourceName: 'Foodista',
+      sourceUrl: 'https://www.foodista.com/recipe/7',
+    })
+
+    expect(rows()).toContainEqual(['Source', 'Foodista'])
+    const link = screen.getByRole('link', { name: 'Foodista' })
+    expect(link).toHaveAttribute('href', 'https://www.foodista.com/recipe/7')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('names a source without a name by its host', () => {
+    renderDetails({ ...recipe, sourceUrl: 'https://www.foodista.com/recipe/7' })
+
+    expect(screen.getByRole('link', { name: 'www.foodista.com' })).toHaveAttribute(
+      'href',
+      'https://www.foodista.com/recipe/7',
+    )
+  })
+
+  it.each(['javascript:alert(1)', 'data:text/html,hello', 'not a url'])(
+    'names the source without linking %s, which is no web page',
+    (sourceUrl) => {
+      renderDetails({ ...recipe, sourceName: 'Foodista', sourceUrl })
+
+      expect(rows()).toContainEqual(['Source', 'Foodista'])
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    },
+  )
+
+  it('shows no source for a recipe without one', () => {
+    renderDetails({ ...recipe, sourceName: ' ' })
+
+    expect(rows().map(([header]) => header)).not.toContain('Source')
+  })
+
+  it('says its figures can be wrong, so no one relies on them for an allergy or a diet', () => {
+    renderDetails()
+
+    expect(
+      screen.getByText(/can be wrong: don't rely on them for an allergy or a diet/),
+    ).toBeVisible()
+  })
+
   it('lists the nutrients of a recipe without an ingredient list', () => {
     renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: undefined } })
 
