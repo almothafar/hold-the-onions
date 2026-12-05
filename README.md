@@ -4,8 +4,8 @@
 
 **Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api) food API: a React UI, a Spring Cloud gateway and a Spring Boot API, small enough to read in an afternoon and complete enough to learn from.**
 
-[![Backend CI](https://github.com/almothafar/yum-controller/actions/workflows/backend.yml/badge.svg)](https://github.com/almothafar/yum-controller/actions/workflows/backend.yml)
-[![UI CI](https://github.com/almothafar/yum-controller/actions/workflows/ui.yml/badge.svg)](https://github.com/almothafar/yum-controller/actions/workflows/ui.yml)
+[![Backend CI](https://github.com/almothafar/hold-the-onions/actions/workflows/backend.yml/badge.svg)](https://github.com/almothafar/hold-the-onions/actions/workflows/backend.yml)
+[![UI CI](https://github.com/almothafar/hold-the-onions/actions/workflows/ui.yml/badge.svg)](https://github.com/almothafar/hold-the-onions/actions/workflows/ui.yml)
 
 ![Recipe search results for "pasta", sorted by healthiness](assets/screenshots/search.webp)
 
@@ -138,7 +138,7 @@ Dependabot opens grouped minor and patch updates every week, and one pull reques
 
 ## Contribute
 
-[`AGENTS.md`](AGENTS.md) is the rulebook for anyone changing the repo, person or agent: layout, commands, conventions and what to verify before a pull request. Decisions are recorded in [`docs/adr/`](docs/adr), and the roadmap lives in [issue #1](https://github.com/almothafar/yum-controller/issues/1). Every change starts from an issue.
+[`AGENTS.md`](AGENTS.md) is the rulebook for anyone changing the repo, person or agent: layout, commands, conventions and what to verify before a pull request. Decisions are recorded in [`docs/adr/`](docs/adr), and the roadmap lives in [issue #1](https://github.com/almothafar/hold-the-onions/issues/1). Every change starts from an issue.
 
 ## Credits
 
