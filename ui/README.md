@@ -1,5 +1,5 @@
-## YUM UI
-Yummy?
+## Hold the Onions — UI
+The React app: the login page, recipe search and recipe details.
 
 ### Installation
 
@@ -40,7 +40,7 @@ $ pnpm run build
 
 ```
 ui
-├── public/            # served as they are: favicon.ico, manifest.json
+├── public/            # served as they are: the favicon (the bowl mark, as SVG and ICO), manifest.json
 ├── src/
 │   ├── assets/        # images bundled by Vite
 │   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards

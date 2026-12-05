@@ -25,7 +25,7 @@ const AppSidebar = ({ onClose }: AppSidebarProps) => (
       />
       <Link to="/recipes" onClick={onClose} className={classes.logo}>
         <AppLogo />
-        YUM Controller
+        Hold the Onions
       </Link>
     </AppShell.Section>
     <AppShell.Section grow p="xs">

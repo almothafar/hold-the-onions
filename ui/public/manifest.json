@@ -1,15 +1,20 @@
 {
-  "short_name": "YUM Controller",
-  "name": "YUM Controller Assignment",
+  "short_name": "Hold Onions",
+  "name": "Hold the Onions",
   "icons": [
     {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
       "src": "favicon.ico",
-      "sizes": "16x16",
+      "sizes": "16x16 32x32 48x48",
       "type": "image/x-icon"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#ae3ec9",
   "background_color": "#ffffff"
 }

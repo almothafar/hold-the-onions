@@ -1,4 +1,4 @@
-# YUM Controller
+# Hold the Onions
 
 Recipe search on top of the Spoonacular food API. This glossary pins down the terms the code, the API and the UI use, so they don't drift. Where our name differs from Spoonacular's, both are given, because the translation between them is where bugs live.
 
