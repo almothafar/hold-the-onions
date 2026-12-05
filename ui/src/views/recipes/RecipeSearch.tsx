@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   Alert,
   Button,
@@ -19,7 +19,8 @@ import { RequireAuth } from 'src/components'
 import { searchRecipe } from 'src/services/apiService'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
 import RecipePagination from 'src/views/recipes/RecipePagination'
-import { failureMessage } from 'src/services/failureMessage'
+import { failureMessage, type FailureWords } from 'src/services/failureMessage'
+import type { PaginatedResponse, Recipe, SearchOptions } from 'src/services/types'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 const sortOptions = [
@@ -53,19 +54,26 @@ const kcalSection = (
 )
 
 // What a failed search says.
-const searchFailures = {
+const searchFailures: FailureWords = {
   quotaUsedUp:
     'The daily quota for recipe searches is used up. Searching works again after it resets at midnight UTC.',
   tooMany: (retryTime) => `Too many searches for now. Searching works again ${retryTime}.`,
   otherwise: 'The recipes could not be loaded. Please try again.',
 }
 
+// A search as the form sends it, without the page.
+interface Search {
+  query: string
+  options: SearchOptions
+}
+
 // Whether two searches ask for the same recipes: spaces around the query don't make another search.
-const sameSearch = (a, b) => {
-  if (!a || !b || a.query.trim() !== b.query.trim()) {
+const sameSearch = (a: Search, b: Search | null) => {
+  if (!b || a.query.trim() !== b.query.trim()) {
     return false
   }
-  const names = Object.keys(a.options)
+  // The options hold only the ones chosen, under SearchOptions' names.
+  const names = Object.keys(a.options) as (keyof SearchOptions)[]
   return (
     names.length === Object.keys(b.options).length &&
     names.every((name) => a.options[name] === b.options[name])
@@ -80,8 +88,8 @@ const RecipeList = () => {
   const [mealType, setMealType] = useState('')
 
   // The search the results come from, as it was sent. The pages ask for more of it, whatever the form holds by then.
-  const [lastSearch, setLastSearch] = useState(null)
-  const [rowsData, setRowsData] = useState({
+  const [lastSearch, setLastSearch] = useState<Search | null>(null)
+  const [rowsData, setRowsData] = useState<PaginatedResponse<Recipe>>({
     result: [],
     total: 0,
     pageSize: 12,
@@ -90,12 +98,12 @@ const RecipeList = () => {
   })
   const [searching, setSearching] = useState(false)
   // The last search's failure, as the message the page shows; null while nothing failed.
-  const [failure, setFailure] = useState(null)
+  const [failure, setFailure] = useState<string | null>(null)
 
-  const form = useRef(null)
-  const pager = useRef(null)
-  const resultsHeading = useRef(null)
-  const focusBeforeSearch = useRef(null)
+  const form = useRef<HTMLFormElement>(null)
+  const pager = useRef<HTMLElement>(null)
+  const resultsHeading = useRef<HTMLParagraphElement>(null)
+  const focusBeforeSearch = useRef<HTMLElement>(null)
 
   // The form and the pager are disabled while a search is on its way, and the browser takes focus off the control you
   // used. Once the answer is in, focus goes back to it. A page number's button can be showing another number by then,
@@ -114,9 +122,9 @@ const RecipeList = () => {
     // Previous and Next are the pager's only labelled buttons; the page numbers are named by their text.
     const target =
       fromPager && !control.hasAttribute('aria-label')
-        ? pager.current.querySelector('[aria-current="page"]')
+        ? pager.current?.querySelector<HTMLElement>('[aria-current="page"]')
         : control
-    if (target && !target.disabled) {
+    if (target && !('disabled' in target && target.disabled)) {
       target.focus()
     } else {
       resultsHeading.current?.focus()
@@ -137,12 +145,12 @@ const RecipeList = () => {
 
   // The search the form holds now, without the page.
   const formSearch = () => {
-    const options = {}
+    const options: SearchOptions = {}
 
     if (sortBy) {
-      const values = sortBy.split(':')
-      options.sortBy = values[0]
-      options.sortOrder = values[1]
+      const [field, order] = sortBy.split(':')
+      options.sortBy = field
+      options.sortOrder = order === 'desc' ? 'desc' : 'asc'
     }
 
     if (mealType) {
@@ -161,8 +169,9 @@ const RecipeList = () => {
   }
 
   // Asks for one page of the search.
-  const searchForRecipe = async (search, pageNo) => {
-    focusBeforeSearch.current = document.activeElement
+  const searchForRecipe = async (search: Search, pageNo: number) => {
+    const active = document.activeElement
+    focusBeforeSearch.current = active instanceof HTMLElement ? active : null
     setSearching(true)
     setFailure(null)
     try {
@@ -181,21 +190,30 @@ const RecipeList = () => {
     }
   }
 
-  const submit = (event) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     searchForRecipe(formSearch(), 1)
   }
 
-  // Another page of the search the results come from. The form keeps whatever was changed in it, still to be sent.
-  const changePage = (pageNo) => searchForRecipe(lastSearch, pageNo)
+  // Another page of the search the results come from, which the pages need before they offer one. The form keeps
+  // whatever was changed in it, still to be sent.
+  const changePage = (pageNo: number) => {
+    if (lastSearch) {
+      searchForRecipe(lastSearch, pageNo)
+    }
+  }
 
-  const havingResult = () => rowsData?.result?.length > 0
+  // The api leaves the results out when Spoonacular sends none.
+  const results = rowsData.result ?? []
+  const havingResult = () => results.length > 0
 
   // Search asks for what the form holds, unless that is the search the results already come from. Comparing with it,
   // rather than tracking changes, lets Clear count and an option changed back not.
   const isValidForm = () => validQuery() && !sameSearch(formSearch(), lastSearch)
 
-  const selectChange = (setValue) => (event) => setValue(event.currentTarget.value)
+  const selectChange =
+    (setValue: (value: string) => void) => (event: ChangeEvent<HTMLSelectElement>) =>
+      setValue(event.currentTarget.value)
 
   return (
     <RequireAuth>
@@ -291,7 +309,7 @@ const RecipeList = () => {
             // As many columns as fit, each as wide as a card's table needs with four-digit calories ("1234.56 kcal"),
             // so neither the sidebar nor a narrow window squeezes a card. Breakpoints on the window couldn't see the sidebar.
             <SimpleGrid minColWidth="15rem">
-              {rowsData.result.map((row) => (
+              {results.map((row) => (
                 <RecipeSearchCard key={row.id} model={row} />
               ))}
             </SimpleGrid>

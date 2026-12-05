@@ -1,27 +1,27 @@
 import { useState } from 'react'
 import { Alert, Button, Card, Checkbox, Group, Image, Table, Text, Title } from '@mantine/core'
 import { IconAlertTriangle, IconCircleCheck, IconCircleX } from '@tabler/icons-react'
-import PropTypes from 'prop-types'
 import { fetchRecipeDetails } from 'src/services/apiService'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
-import RecipeModel from 'src/views/recipes/RecipeModel'
-import { failureMessage } from 'src/services/failureMessage'
+import { failureMessage, type FailureWords } from 'src/services/failureMessage'
+import type { Nutrient, Recipe } from 'src/services/types'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
 // Named items in alphabetical order, then those without a name, which the api can send since excluding ingredients
 // keeps them (it leaves the name out).
-const compareNames = (a, b) => (a.name && b.name ? a.name.localeCompare(b.name) : !a.name - !b.name)
+const compareNames = (a: Nutrient, b: Nutrient) =>
+  a.name && b.name ? a.name.localeCompare(b.name) : Number(!a.name) - Number(!b.name)
 
 // A copy, so showing the details doesn't reorder the search result's own lists.
-const sortedByName = (items) => [...items].sort(compareNames)
+const sortedByName = (items: Nutrient[]) => [...items].sort(compareNames)
 
 // The api matches excluded ingredients by name, ignoring case, so ingredients that share a name are excluded together.
 // toLowerCase, unlike toLocaleLowerCase, lowers case the same way in every language, as the api does.
-const nameKey = (name) => name.toLowerCase()
+const nameKey = (name: string) => name.toLowerCase()
 
 // What a failed recalculation says.
-const recalculationFailures = {
+const recalculationFailures: FailureWords = {
   quotaUsedUp:
     "Spoonacular's daily quota is used up. Recalculating works again after it resets at midnight UTC.",
   tooMany: (retryTime) =>
@@ -32,7 +32,13 @@ const recalculationFailures = {
 // Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
 // has neither list. Given onToggle, each name is a checkbox that excludes the ingredient, struck through while it is
 // excluded; an ingredient without a name can't be.
-const NutritionRows = ({ items, excluded, onToggle }) =>
+interface NutritionRowsProps {
+  items?: Nutrient[]
+  excluded?: Set<string>
+  onToggle?: (name: string) => void
+}
+
+const NutritionRows = ({ items, excluded, onToggle }: NutritionRowsProps) =>
   items?.length ? (
     sortedByName(items).map((item, index) => {
       const name = item.name || 'Unnamed'
@@ -46,7 +52,7 @@ const NutritionRows = ({ items, excluded, onToggle }) =>
                 aria-label={item.name ? `Exclude ${item.name}` : undefined}
                 checked={isExcluded}
                 disabled={!item.name}
-                onChange={() => onToggle(item.name)}
+                onChange={() => item.name && onToggle(item.name)}
               />
             ) : (
               name
@@ -63,27 +69,19 @@ const NutritionRows = ({ items, excluded, onToggle }) =>
     </Table.Tr>
   )
 
-NutritionRows.propTypes = {
-  items: PropTypes.arrayOf(
-    PropTypes.shape({ name: PropTypes.string, amount: PropTypes.number, unit: PropTypes.string }),
-  ),
-  excluded: PropTypes.instanceOf(Set),
-  onToggle: PropTypes.func,
-}
-
-const RecipeDetails = (props) => {
-  const { model } = props
+const RecipeDetails = ({ model }: { model: Recipe }) => {
   const ingredients = model.nutrition?.ingredients
 
   // The ticked names, as nameKey gives them. Ticking calls nothing: Recalculate does, once for what is ticked by then.
-  const [excluded, setExcluded] = useState(() => new Set())
-  // The calculated calories the api gave for each set of excluded names, so going back to one asks for nothing.
-  const [recalculated, setRecalculated] = useState(() => new Map())
+  const [excluded, setExcluded] = useState(() => new Set<string>())
+  // The calculated calories the api gave for each set of excluded names, so going back to one asks for nothing;
+  // undefined where it couldn't add them up.
+  const [recalculated, setRecalculated] = useState(() => new Map<string, number | undefined>())
   const [recalculating, setRecalculating] = useState(false)
   // The last recalculation's failure, as the message the panel shows; null while nothing failed.
-  const [failure, setFailure] = useState(null)
+  const [failure, setFailure] = useState<string | null>(null)
 
-  const hasIngredients = ingredients?.length > 0
+  const hasIngredients = Boolean(ingredients?.length)
   const excludedNames = [...excluded].sort()
   // The ticked names as one string, the key of their answer in recalculated.
   const exclusionKey = excludedNames.join('\n')
@@ -95,7 +93,7 @@ const RecipeDetails = (props) => {
     : recalculated.get(exclusionKey)
 
   // Another tick leaves the last failure behind: it was about other ticks, and its time to wait runs on.
-  const toggle = (name) => {
+  const toggle = (name: string) => {
     setFailure(null)
     setExcluded((previous) => {
       const next = new Set(previous)
@@ -138,7 +136,7 @@ const RecipeDetails = (props) => {
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">Calories</Table.Th>
-              <Table.Td>{model.calories}</Table.Td>
+              <Table.Td>{model.calories ?? '-'}</Table.Td>
               <Table.Td>kcal</Table.Td>
             </Table.Tr>
             {/* Polite, so a screen reader says the new value once it comes, or that it waits for Recalculate. */}
@@ -160,7 +158,9 @@ const RecipeDetails = (props) => {
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">Rating</Table.Th>
-              <Table.Td colSpan={2}>{Math.round(model.rating)}%</Table.Td>
+              <Table.Td colSpan={2}>
+                {model.rating === undefined ? '-' : `${Math.round(model.rating)}%`}
+              </Table.Td>
             </Table.Tr>
             <Table.Tr>
               <Table.Th scope="row">Preparation Time</Table.Th>
@@ -251,10 +251,6 @@ const RecipeDetails = (props) => {
       </Card.Section>
     </Card>
   )
-}
-
-RecipeDetails.propTypes = {
-  model: RecipeModel,
 }
 
 export default RecipeDetails

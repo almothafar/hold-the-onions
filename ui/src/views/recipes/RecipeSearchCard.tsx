@@ -2,11 +2,11 @@ import { Button, Card, Drawer, Image, Progress, Table, Title } from '@mantine/co
 import { useDisclosure } from '@mantine/hooks'
 import CalculatedCaloriesLabel from 'src/views/recipes/CalculatedCaloriesLabel'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
-import RecipeModel from 'src/views/recipes/RecipeModel'
+import type { Recipe } from 'src/services/types'
 import NoImageSrc from 'src/assets/recipe-no-image.png'
 import cardClasses from 'src/views/recipes/RecipeCard.module.css'
 
-const ratingColor = (rating) => {
+const ratingColor = (rating: number) => {
   if (rating <= 25) {
     return 'red'
   } else if (rating <= 50) {
@@ -18,9 +18,8 @@ const ratingColor = (rating) => {
   }
 }
 
-const RecipeSearchCard = (props) => {
+const RecipeSearchCard = ({ model }: { model: Recipe }) => {
   const [detailsOpened, { open: openDetails, close: closeDetails }] = useDisclosure(false)
-  const { model } = props
 
   return (
     <Card withBorder padding="md">
@@ -55,7 +54,7 @@ const RecipeSearchCard = (props) => {
             <Table.Tr>
               <Table.Th scope="row">Rating</Table.Th>
               <Table.Td>
-                {model.rating > 5 ? (
+                {model.rating !== undefined && model.rating > 5 ? (
                   <Progress.Root size="xl">
                     <Progress.Section
                       value={model.rating}
@@ -89,10 +88,6 @@ const RecipeSearchCard = (props) => {
       </Drawer>
     </Card>
   )
-}
-
-RecipeSearchCard.propTypes = {
-  model: RecipeModel,
 }
 
 export default RecipeSearchCard
