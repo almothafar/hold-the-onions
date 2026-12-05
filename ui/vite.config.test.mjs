@@ -23,4 +23,26 @@ describe('the built UI', { timeout: 30_000 }, () => {
     expect(paths).not.toEqual([])
     expect(paths.filter((path) => !path.startsWith('/assets/'))).toEqual([])
   })
+
+  it('carries the demo, its made-up recipes and their photos only in the demo build', async () => {
+    const built = async (mode) =>
+      (
+        await build({
+          root: import.meta.dirname,
+          logLevel: 'silent',
+          mode,
+          build: { write: false },
+        })
+      ).output
+    // A recipe's title, the transport's stand-in for the refresh cookie, and the header's words.
+    const demoOnly = ['Mango Lassi', 'hold-the-onions-demo-login', 'made-up recipes, no server']
+    const demoIn = (output) =>
+      [
+        ...output.map((file) => file.code ?? String(file.source)),
+        ...output.map((file) => file.fileName),
+      ].filter((text) => demoOnly.some((marker) => text.includes(marker)) || text.endsWith('.webp'))
+
+    expect(demoIn(await built('production'))).toEqual([])
+    expect(demoIn(await built('demo'))).not.toEqual([])
+  })
 })

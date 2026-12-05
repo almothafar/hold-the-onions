@@ -18,7 +18,14 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { IconAlertTriangle, IconClock, IconLock, IconUser } from '@tabler/icons-react'
+import {
+  IconAlertTriangle,
+  IconClock,
+  IconInfoCircle,
+  IconLock,
+  IconUser,
+} from '@tabler/icons-react'
+import { DEMO_PASSWORD, DEMO_PHOTO_CREDITS, DEMO_USERNAME, isDemo } from 'src/demo/mode'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
 import { failureMessage, type FailureWords } from 'src/services/failureMessage'
@@ -35,8 +42,9 @@ const loginFailures: FailureWords = {
 const LOGIN_ENDED = 'Your login has ended. Please log in again.'
 
 const Login = () => {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  // The demo build fills in its own login.
+  const [username, setUsername] = useState(isDemo ? DEMO_USERNAME : '')
+  const [password, setPassword] = useState(isDemo ? DEMO_PASSWORD : '')
   const [loggingIn, setLoggingIn] = useState(false)
   // The failed login, as the message the page shows; null while nothing failed.
   const [failure, setFailure] = useState<string | null>(null)
@@ -103,6 +111,15 @@ const Login = () => {
                 <Text c="dimmed" mb="lg">
                   Log in to search for recipes
                 </Text>
+                {isDemo && (
+                  <Alert icon={<IconInfoCircle />} title="This is a demo" mb="lg">
+                    The recipes are made up, and there is no server: everything answers in this
+                    page. The login is filled in for you.{' '}
+                    <Anchor href={DEMO_PHOTO_CREDITS} target="_blank" rel="noreferrer" inherit>
+                      Photo credits
+                    </Anchor>
+                  </Alert>
+                )}
                 <Stack gap="md">
                   <TextInput
                     value={username}

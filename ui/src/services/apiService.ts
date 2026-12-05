@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { isDemo } from 'src/demo/mode'
+import { demoTransport } from 'src/demo/transport'
 import { statusOf } from 'src/services/failureMessage'
 import type { PaginatedResponse, Recipe, SearchOptions } from 'src/services/types'
 
@@ -15,6 +17,8 @@ const LOGOUT_URL = '/auth/logout'
 const apiService = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
+  // The demo build answers every call in the page, from made-up recipes; every other build sends them to the gateway.
+  adapter: isDemo ? demoTransport : undefined,
 })
 
 // What a call that needs a login asks authService for: the access token, and a new one when the gateway refuses it.
