@@ -10,6 +10,7 @@ import {
   searchRecipe,
 } from 'src/services/apiService'
 import { hasLoginEnded, userLogin, userLogout } from 'src/services/authService'
+import type { ProblemDetails } from 'src/services/types'
 
 // The gateway, faked at axios' transport: every request apiService sends lands here and gets a 200, empty but for a
 // login or a refresh, which get an access token. A test can have the next requests refused instead, in order.
@@ -31,7 +32,7 @@ vi.mock('axios', async (importOriginal) => {
     const refusal = gateway.refusals.shift()
     if (refusal) {
       const response = {
-        data: { status: refusal },
+        data: { status: refusal } satisfies ProblemDetails,
         status: refusal,
         statusText: '',
         headers: {},

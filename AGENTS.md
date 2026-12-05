@@ -10,7 +10,7 @@ A request travels **UI → gateway → api → Spoonacular**. In development the
 | --- | --- |
 | `api/` | Spring Boot 4.2, Java 25, Gradle 9, its own wrapper. `controller/` (HTTP), `service/` (search, jokes and trivia in our terms), `client/` (Spoonacular calls and the recipe cache), `dto/` (Spoonacular payloads and our responses), `model/` (request and response models), `mapper/`. |
 | `gateway/` | Spring Cloud Gateway Server WebMVC and Spring Security, its own wrapper. Routing, the public paths and the rate limits per client live in `application.yaml`. `auth/` has the login, the refresh cookie and the access-token checks, and limits logins and refreshes; the rest of the Java is `ClientRateLimiter`, which counts each client's requests, and the recipes route's filter around it. |
-| `ui/` | React 19, React Router 8, Vite 8, Mantine 9, TypeScript 6, with JavaScript files left that move over one area at a time. API calls in `src/services/`, the api's answers typed in `src/services/types.ts`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
+| `ui/` | React 19, React Router 8, Vite 8, Mantine 9, TypeScript 6, with JavaScript files left that move over one area at a time. API calls in `src/services/`, what the api answers and the search options sent to it typed in `src/services/types.ts`, pages in `src/views/`, shell in `src/components/` and `src/layout/`. |
 | `compose.yaml` | The whole stack. Needs `SPOONACULAR_API_KEY`, `GATEWAY_AUTH_USERS_0_USERNAME` and `GATEWAY_AUTH_USERS_0_PASSWORD` in the environment. |
 | `.github/workflows/` | `backend.yml`, `ui.yml` (build, test, image build), `pr-title.yml`, `pages.yml`. |
 
@@ -63,7 +63,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 - **New code is TypeScript**, checked `strict`; a JavaScript file moves over when its area does. Vite strips the types without checking them, so `pnpm run build` runs `tsc` first, and a type error fails the build.
 - Function components and hooks. **A file that contains JSX is `.tsx`**, or `.jsx` while it is JavaScript: Vite 8 picks the parser from the extension.
-- **What the api answers is typed in `src/services/types.ts`**, by hand from its DTOs. The api leaves out a field that is null, so a field it can't promise is optional there: handle it missing rather than asserting it with `!`.
+- **What the api answers, and the search options a recipe search sends it, are typed in `src/services/types.ts`**, by hand from its DTOs. The api leaves out a field that is null, so a field it can't promise is optional there: handle it missing rather than asserting it with `!`.
 - Import app code through the `src/` alias, as the existing files do.
 - HTTP goes through `src/services/` and its axios instance. Components do not call axios.
 - Routing comes from `react-router` (v8). `react-router-dom` no longer exists.

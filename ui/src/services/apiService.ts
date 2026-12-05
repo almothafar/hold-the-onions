@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { statusOf } from 'src/services/failureMessage'
-import type { PaginatedResponse, Recipe, SearchArgs } from 'src/services/types'
+import type { PaginatedResponse, Recipe, SearchOptions } from 'src/services/types'
 
 const API_BASE_URL = '/api'
 
@@ -65,11 +65,11 @@ export const fetchTrivia = async (): Promise<string> => {
 
 export const searchRecipe = async (
   query: string,
-  args: SearchArgs = {},
+  options: SearchOptions & { pageNo?: number; pageSize?: number } = {},
 ): Promise<PaginatedResponse<Recipe>> => {
   const response = await withLogin((headers) =>
     apiService.get<PaginatedResponse<Recipe>>(SEARCH_RECIPE_URL, {
-      params: { query, ...args },
+      params: { query, ...options },
       headers,
     }),
   )

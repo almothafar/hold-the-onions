@@ -1,6 +1,6 @@
 // The gateway's answer to a failed call, as axios rejects it: the status and the headers, their names in lower case.
 interface FailedAnswer {
-  status?: number
+  status?: unknown
   headers?: Record<string, unknown>
 }
 
@@ -9,7 +9,10 @@ const answerTo = (error: unknown): FailedAnswer | undefined =>
   (error as { response?: FailedAnswer } | null | undefined)?.response
 
 // The status the gateway answered a failed call with, or undefined when no answer came.
-export const statusOf = (error: unknown): number | undefined => answerTo(error)?.status
+export const statusOf = (error: unknown): number | undefined => {
+  const status = answerTo(error)?.status
+  return typeof status === 'number' ? status : undefined
+}
 
 const relativeTime = new Intl.RelativeTimeFormat('en')
 
