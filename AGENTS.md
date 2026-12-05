@@ -86,7 +86,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 
 - Dependabot opens grouped minor/patch PRs weekly, and one PR per major.
 - Node and Java move from LTS to LTS only: the Dockerfiles, CI and `engines` change together.
-- TypeScript stays on 6.0 until `typescript-eslint` supports TypeScript 7, the native compiler; the two move together, and Dependabot leaves TypeScript's majors alone until then.
+- TypeScript stays on 6.0 until `typescript-eslint` supports TypeScript 7, the native compiler; the two move together, so Dependabot's TypeScript 7 PR waits for that.
 - **The UI uses pnpm**, pinned once in `packageManager` in `ui/package.json`; CI and the Dockerfile read it from there. Its strict `node_modules` resolves an import only when `package.json` declares the package: declare what you import, and keep the isolated layout. Dependency build scripts stay denied in `ui/pnpm-workspace.yaml` (`allowBuilds`); allow one only when the package cannot work without it, and say why in the PR.
 - The latest version isn't automatically the right one. Check the licence and the breaking changes. Flag proprietary or lock-in dependencies and hosted services before adopting them; `setup-gradle` runs with `cache-provider: basic` for that reason.
 

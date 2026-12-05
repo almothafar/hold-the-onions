@@ -68,10 +68,6 @@ updates:
       tooling:
         patterns: [ vite, "@vitejs/*", postcss, autoprefixer, eslint, "eslint-*", prettier, typescript, typescript-eslint ]
         update-types: [ minor, patch ]
-    ignore:
-      # typescript-eslint 8 supports TypeScript up to 6.0; TypeScript 7 is the native compiler. Move both together once typescript-eslint supports it.
-      - dependency-name: typescript
-        update-types: [ "version-update:semver-major" ]
 
   # Base images of the three Dockerfiles.
   - package-ecosystem: docker
