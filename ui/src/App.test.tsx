@@ -11,16 +11,13 @@ import { failedWith } from 'src/test/failedWith'
 // refresh, as it does once it has cleared the refresh cookie.
 vi.mock('src/services/apiService', () => {
   const refresh = vi.fn()
-  const cookieCleared = Object.assign(new Error('Request failed with status code 401'), {
-    response: { status: 401 },
-  })
   return {
     connectLogin: vi.fn(),
     fetchJoke: vi.fn(async () => 'A joke'),
     fetchTrivia: vi.fn(async () => 'A food fact'),
     login: vi.fn(),
     logout: vi.fn(async () => {
-      refresh.mockRejectedValue(cookieCleared)
+      refresh.mockRejectedValue(failedWith(401))
     }),
     refresh,
     searchRecipe: vi.fn(),

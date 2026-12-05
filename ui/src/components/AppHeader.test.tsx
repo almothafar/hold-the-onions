@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { logout } from 'src/services/apiService'
 import { userLogin } from 'src/services/authService'
+import { held } from 'src/test/held'
 import AppHeader from 'src/components/AppHeader'
 
 // The gateway is the boundary.
@@ -31,10 +32,7 @@ describe('AppHeader', () => {
   // The gateway may be slow, or down: the logout doesn't wait for its answer.
   it('opens the login page as soon as you log out, before the gateway answers', async () => {
     const user = userEvent.setup()
-    let answerLogout = () => {}
-    vi.mocked(logout).mockImplementationOnce(
-      () => new Promise((resolve) => (answerLogout = resolve)),
-    )
+    const answerLogout = held(vi.mocked(logout))
     await userLogin('tester', 'secret1')
     renderHeader()
 

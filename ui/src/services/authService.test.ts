@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { connectLogin, login, logout, refresh } from 'src/services/apiService'
 import {
   hasLoginEnded,
@@ -8,6 +8,7 @@ import {
   userLogout,
 } from 'src/services/authService'
 import { failedWith } from 'src/test/failedWith'
+import { held } from 'src/test/held'
 
 // The gateway is the boundary. Its login and its refresh answer with an access token unless a test says otherwise, and the
 // calls can be counted.
@@ -21,13 +22,6 @@ vi.mock('src/services/apiService', () => ({
 // What authService handed apiService when it loaded: how a call that needs a login gets the access token, and a new one
 // after a 401. Taken now, because mockReset forgets the call before each test.
 const apiServiceAsks = vi.mocked(connectLogin).mock.lastCall![0]
-
-// Has the gateway hold its next answer to the call until the test releases it.
-const held = (call: Mock<() => Promise<void>>) => {
-  let release = () => {}
-  call.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
-  return () => release()
-}
 
 // The gateway's answer to a call, for the test to give when it likes.
 interface HeldAnswer {

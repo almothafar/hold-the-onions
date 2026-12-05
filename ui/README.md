@@ -46,7 +46,7 @@ ui
 │   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards
 │   ├── layout/        # DefaultLayout, the shell around every page after login
 │   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401), authService (logging in and out, and the access token, kept in memory) and types (what the api answers, and the search options sent to it)
-│   ├── test/          # Vitest setup: stubs for the browser APIs Mantine needs
+│   ├── test/          # Vitest setup (stubs for the browser APIs Mantine needs) and the helpers tests share: failedWith, held
 │   ├── views/         # pages: login, recipes, 404
 │   ├── _nav.tsx       # the sidebar's links
 │   ├── App.tsx        # the router

@@ -17,9 +17,7 @@ vi.mock('src/services/apiService', () => ({
   login: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
   logout: vi.fn(async () => {}),
   refresh: vi.fn(async () => {
-    throw Object.assign(new Error('Request failed with status code 401'), {
-      response: { status: 401 },
-    })
+    throw failedWith(401)
   }),
 }))
 
@@ -162,7 +160,9 @@ describe('Login', () => {
     expect(jokeButton()).toBeInTheDocument()
   })
 
-  it.each<[string, () => typeof fetchTrivia, (user: UserEvent) => Promise<void>]>([
+  it.each<
+    [string, () => typeof fetchTrivia | typeof fetchJoke, (user: UserEvent) => Promise<void>]
+  >([
     ['the trivia', () => fetchTrivia, async () => {}],
     ['a joke', () => fetchJoke, (user) => user.click(jokeButton())],
   ])('shows markup in %s as text instead of running it', async (_, service, show) => {
