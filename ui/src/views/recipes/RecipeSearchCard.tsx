@@ -54,7 +54,10 @@ const RecipeSearchCard = ({ model }: { model: Recipe }) => {
             <Table.Tr>
               <Table.Th scope="row">Rating</Table.Th>
               <Table.Td>
-                {model.rating !== undefined && model.rating > 5 ? (
+                {/* A bar of 5% or less is too short to hold its label, so a rating that low is given as text. */}
+                {model.rating === undefined ? (
+                  '-'
+                ) : model.rating > 5 ? (
                   <Progress.Root size="xl">
                     <Progress.Section
                       value={model.rating}
@@ -65,7 +68,7 @@ const RecipeSearchCard = ({ model }: { model: Recipe }) => {
                     </Progress.Section>
                   </Progress.Root>
                 ) : (
-                  '---'
+                  `${Math.round(model.rating)}%`
                 )}
               </Table.Td>
             </Table.Tr>

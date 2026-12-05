@@ -4,8 +4,6 @@ import { Box, Group, Pagination } from '@mantine/core'
 // Before the first results there is no current page, only a disabled 1.
 const noCurrentPage = () => ({ active: false, 'aria-current': undefined })
 
-// The first and the last page, and two either side of the current one, with dots for the pages between. The api says
-// which page is the last: it can come before the page of the last result, which Spoonacular can't always reach.
 interface RecipePaginationProps {
   ref?: Ref<HTMLElement>
   currentPage: number
@@ -15,6 +13,8 @@ interface RecipePaginationProps {
   onChange: (pageNo: number) => void
 }
 
+// The first and the last page, and two either side of the current one, with dots for the pages between. The api says
+// which page is the last: it can come before the page of the last result, which Spoonacular can't always reach.
 const RecipePagination = ({
   ref,
   currentPage,

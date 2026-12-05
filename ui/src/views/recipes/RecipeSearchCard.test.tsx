@@ -51,6 +51,20 @@ describe('RecipeSearchCard', () => {
     expect(rating).toHaveTextContent('82%')
   })
 
+  // Spoonacular's score, which it doesn't give every recipe.
+  it('shows a dash for a rating the api leaves out', () => {
+    renderCard({ ...recipe, rating: undefined })
+
+    expect(cellsOf('Rating')).toEqual(['-'])
+  })
+
+  it('gives a rating too low for its bar as text, not as unknown', () => {
+    renderCard({ ...recipe, rating: 2.47 })
+
+    expect(cellsOf('Rating')).toEqual(['2%'])
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
   it('explains calculated calories when the info button gets keyboard focus', async () => {
     const user = userEvent.setup()
     renderCard()

@@ -54,6 +54,8 @@ const excludeBox = (name: string) => screen.getByRole('checkbox', { name: `Exclu
 const recalculateButton = () => screen.getByRole('button', { name: 'Recalculate' })
 // The row an ingredient's checkbox sits in: rows have no name of their own.
 const ingredientRow = (name: string) => excludeBox(name).closest('tr')
+// The photo has no accessible name on purpose, so it is found by its tag.
+const recipePhoto = (container: HTMLElement) => container.querySelector('img')
 
 describe('RecipeDetails', () => {
   it('shows the recipe, then its ingredients and nutrients sorted by name', () => {
@@ -89,10 +91,19 @@ describe('RecipeDetails', () => {
     expect(within(row).getByRole('img', { name: answer })).toBeInTheDocument()
   })
 
+  it("shows - for gluten free when the api doesn't say", () => {
+    renderDetails({ ...recipe, glutenFree: undefined })
+
+    const row = screen.getByRole('row', { name: /Gluten Free/ })
+
+    expect(rows()).toContainEqual(['Gluten Free', '-'])
+    expect(within(row).queryByRole('img')).not.toBeInTheDocument()
+  })
+
   it('leaves the photo unnamed, since the title below it names the recipe', () => {
     const { container } = renderDetails()
 
-    expect(container.querySelector('img')).toHaveAttribute('alt', '')
+    expect(recipePhoto(container)).toHaveAttribute('alt', '')
   })
 
   it('leaves the order of the recipe it was given alone', () => {
@@ -103,7 +114,7 @@ describe('RecipeDetails', () => {
     expect(names(recipe.nutrition.nutrients)).toEqual(['Sugar', 'Calories'])
   })
 
-  it('shows - for calories, and no ingredients or nutrients, for a recipe without nutrition data', () => {
+  it('shows - for calories and calculated calories, and no ingredients or nutrients, for a recipe without nutrition data', () => {
     // The api leaves out what a recipe lacks.
     renderDetails({
       ...recipe,
@@ -154,6 +165,35 @@ describe('RecipeDetails', () => {
       ['Unnamed', '5', 'mg'],
     ])
   })
+
+  // A count, such as eggs, can come without a unit: the api leaves a missing one out, and '' is covered too. A Calories
+  // nutrient without an amount is why the api can leave a recipe's calories out.
+  it.each<[string, Nutrient]>([
+    ['left out', {}],
+    ['empty', { unit: '' }],
+  ])(
+    "shows - for a missing amount, and stretches an amount whose unit is %s over the unit's column",
+    (_, noUnit) => {
+      renderDetails({
+        ...recipe,
+        nutrition: {
+          ingredients: [
+            ...recipe.nutrition.ingredients,
+            { ...noUnit, id: 1123, name: 'egg', amount: 2 },
+          ],
+          nutrients: [{ name: 'Calories', unit: 'kcal' }],
+        },
+      })
+
+      expect(rows().slice(-4)).toEqual([
+        ['egg', '2'],
+        ['honey', '2', 'tbsp'],
+        ['oats', '80', 'g'],
+        ['Calories', '-', 'kcal'],
+      ])
+      expect(ingredientRow('egg')?.cells[1]).toHaveAttribute('colspan', '2')
+    },
+  )
 
   it('lists the nutrients of a recipe without an ingredient list', () => {
     renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: undefined } })

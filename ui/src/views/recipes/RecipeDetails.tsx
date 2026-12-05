@@ -29,15 +29,15 @@ const recalculationFailures: FailureWords = {
   otherwise: 'Calculated calories could not be updated. Please try again.',
 }
 
-// Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
-// has neither list. Given onToggle, each name is a checkbox that excludes the ingredient, struck through while it is
-// excluded; an ingredient without a name can't be.
 interface NutritionRowsProps {
   items?: Nutrient[]
   excluded?: Set<string>
   onToggle?: (name: string) => void
 }
 
+// Ingredients and nutrients alike: a name, an amount and a unit, which some don't have. A recipe without nutrition data
+// has neither list. Given onToggle, each name is a checkbox that excludes the ingredient, struck through while it is
+// excluded; an ingredient without a name can't be.
 const NutritionRows = ({ items, excluded, onToggle }: NutritionRowsProps) =>
   items?.length ? (
     sortedByName(items).map((item, index) => {
@@ -58,8 +58,9 @@ const NutritionRows = ({ items, excluded, onToggle }: NutritionRowsProps) =>
               name
             )}
           </Table.Th>
-          <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount}</Table.Td>
-          <Table.Td>{item.unit}</Table.Td>
+          {/* Without a unit, the amount takes the unit's column too, so every row has three. */}
+          <Table.Td colSpan={item.unit ? 1 : 2}>{item.amount ?? '-'}</Table.Td>
+          {item.unit ? <Table.Td>{item.unit}</Table.Td> : null}
         </Table.Tr>
       )
     })
@@ -180,14 +181,17 @@ const RecipeDetails = ({ model }: { model: Recipe }) => {
             <Table.Tr>
               <Table.Th scope="row">Gluten Free</Table.Th>
               <Table.Td colSpan={2}>
-                {model.glutenFree ? (
+                {/* - where the api doesn't say: no answer isn't a No. */}
+                {model.glutenFree === undefined && '-'}
+                {model.glutenFree === true && (
                   <IconCircleCheck
                     size={24}
                     color="var(--mantine-color-green-filled)"
                     role="img"
                     aria-label="Yes"
                   />
-                ) : (
+                )}
+                {model.glutenFree === false && (
                   <IconCircleX
                     size={24}
                     color="var(--mantine-color-red-filled)"
