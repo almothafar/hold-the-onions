@@ -4,7 +4,7 @@ status: accepted
 
 # Mantine replaces CoreUI as the UI library
 
-The UI was built on the CoreUI free React admin template. CoreUI's free tier lacks the components a recipe search form is most likely to need next (multi-select, autocomplete, range slider are Pro), and the project is effectively one maintainer putting Pro first. We are moving to Mantine 9: everything the app needs, including those components, an app shell and dark mode, is free under MIT, it styles with CSS modules rather than runtime CSS-in-JS, and it is far more active. Decided by the maintainer in [#33](https://github.com/almothafar/yum-controller/issues/33#issuecomment-6991735279), from [the research there](https://github.com/almothafar/yum-controller/issues/33#issuecomment-6990471923); the migration is [#57](https://github.com/almothafar/yum-controller/issues/57).
+The UI was built on the CoreUI free React admin template. CoreUI's free tier lacks the components a recipe search form is most likely to need next (multi-select, autocomplete, range slider are Pro), and the project is effectively one maintainer putting Pro first. We are moving to Mantine 9: everything the app needs, including those components, an app shell and dark mode, is free under MIT, it styles with CSS modules rather than runtime CSS-in-JS, and it is far more active. Decided by the maintainer in [#33](https://github.com/almothafar/hold-the-onions/issues/33#issuecomment-6991735279), from [the research there](https://github.com/almothafar/hold-the-onions/issues/33#issuecomment-6990471923); the migration is [#57](https://github.com/almothafar/hold-the-onions/issues/57).
 
 ## Considered options
 
