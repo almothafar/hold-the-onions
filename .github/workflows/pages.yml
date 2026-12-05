@@ -1,7 +1,9 @@
 name: Pages
 
-# Publishes the API reference (rendered from the OpenAPI spec springdoc generates) and the JUnit reports of api and gateway.
-# The site is also built on pull requests that touch it, so a broken build shows up before merge; only main deploys.
+# Publishes the API reference (rendered from the OpenAPI spec springdoc generates), the JUnit reports of api and gateway, and the demo of the UI
+# (pnpm run build:demo) under demo/.
+# The site is also built on pull requests that touch it, so a broken build shows up before merge; a pull request builds only the parts it changes,
+# so a change to the UI alone doesn't build api and gateway. Only main deploys, and it builds every part, since a deploy replaces the whole site.
 #
 # Prerequisite for the deploy job: Pages enabled with source "GitHub Actions" (Settings -> Pages, or
 # `gh api repos/<owner>/<repo>/pages -X POST -f build_type=workflow`). GITHUB_TOKEN cannot create a Pages site.
@@ -9,10 +11,10 @@ name: Pages
 on:
   push:
     branches: [ main ]
-    paths: [ 'api/**', 'gateway/**', 'docs/site/**', '.github/workflows/pages.yml' ]
+    paths: [ 'api/**', 'gateway/**', 'ui/**', 'docs/site/**', '.github/workflows/pages.yml' ]
   # Any base branch, so stacked PRs are checked too; only main deploys.
   pull_request:
-    paths: [ 'api/**', 'gateway/**', 'docs/site/**', '.github/workflows/pages.yml' ]
+    paths: [ 'api/**', 'gateway/**', 'ui/**', 'docs/site/**', '.github/workflows/pages.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -30,14 +32,30 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # A PR checks out its merge commit; its first parent is the base, so HEAD^1..HEAD is exactly what the PR changes.
+          fetch-depth: 2
+
+      - name: Pick the parts to build
+        id: parts
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Pushes to main and manual runs build every part.
+          if [ "$EVENT" = pull_request ]; then changed=$(git diff --name-only HEAD^1 HEAD); fi
+          changes() { [ "$EVENT" != pull_request ] || grep -q -e "$1" -e '^\.github/workflows/pages\.yml$' <<< "$changed"; }
+          if changes '^api/' || changes '^gateway/'; then echo reference=true; else echo reference=false; fi | tee -a "$GITHUB_OUTPUT"
+          if changes '^ui/'; then echo demo=true; else echo demo=false; fi | tee -a "$GITHUB_OUTPUT"
 
       - name: Set up JDK 25
+        if: steps.parts.outputs.reference == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
+        if: steps.parts.outputs.reference == 'true'
         uses: gradle/actions/setup-gradle@v6
         with:
           # The default 'enhanced' provider is Gradle's proprietary cache service; 'basic' is the open-source one on the GitHub Actions cache.
@@ -45,6 +63,7 @@ jobs:
           cache-read-only: true
 
       - name: Build and test
+        if: steps.parts.outputs.reference == 'true'
         run: |
           (cd api && ./gradlew build --stacktrace)
           (cd gateway && ./gradlew build --stacktrace)
@@ -52,6 +71,7 @@ jobs:
       # springdoc serves the spec at runtime only, so boot the jar and fetch it. The api doesn't start without a Spoonacular key, and serving the
       # spec never calls Spoonacular, so any value will do.
       - name: Generate OpenAPI spec
+        if: steps.parts.outputs.reference == 'true'
         env:
           SPOONACULAR_API_KEY: not-a-real-key
         run: |
@@ -65,20 +85,44 @@ jobs:
           kill "$APP_PID"
           test -s _site/api/openapi.json || { cat api.log; exit 1; }
 
+      # Runs before setup-node, whose pnpm cache asks pnpm where the store is.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ui/package.json
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '26'
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
 
       # Pinned: build-docs writes a single self-contained HTML file.
       - name: Render API reference
+        if: steps.parts.outputs.reference == 'true'
         run: npx --yes @redocly/cli@2.79.0 build-docs _site/api/openapi.json --output _site/api/index.html
 
-      - name: Assemble site
+      # The demo loads its files relative to its page and routes by hash, so it works under demo/ as it is built.
+      - name: Build demo
+        if: steps.parts.outputs.demo == 'true'
+        working-directory: ui
         run: |
-          mkdir -p _site/reports
-          cp -r api/build/reports/tests/test _site/reports/api
-          cp -r gateway/build/reports/tests/test _site/reports/gateway
+          pnpm install --frozen-lockfile
+          pnpm run build:demo
+
+      - name: Assemble site
+        env:
+          REFERENCE: ${{ steps.parts.outputs.reference }}
+          DEMO: ${{ steps.parts.outputs.demo }}
+        run: |
+          mkdir -p _site
+          if [ "$REFERENCE" = true ]; then
+            mkdir -p _site/reports
+            cp -r api/build/reports/tests/test _site/reports/api
+            cp -r gateway/build/reports/tests/test _site/reports/gateway
+          fi
+          if [ "$DEMO" = true ]; then cp -r ui/build-demo _site/demo; fi
           sed -e "s/{{SHA}}/${GITHUB_SHA::7}/g" -e "s/{{DATE}}/$(date -u +%Y-%m-%d)/g" docs/site/index.html > _site/index.html
 
       - name: Upload site

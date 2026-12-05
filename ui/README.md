@@ -38,7 +38,7 @@ $ pnpm run build
 
 #### Demo
 
-The demo build needs no gateway, api or Spoonacular key: in it, `apiService`'s calls are answered in the page, from made-up recipes in `src/demo/`, and the username and password are filled in. Its answers are the gateway's and the api's, so when theirs change, the demo's change with them. It builds to `build-demo/`. Every recipe has salt in it, so a search for salt shows the pages.
+The demo build needs no gateway, api or Spoonacular key: in it, `apiService`'s calls are answered in the page, from made-up recipes in `src/demo/`, and the username and password are filled in. Its answers are the gateway's and the api's, so when theirs change, the demo's change with them. It builds to `build-demo/`, loads its files relative to its page and routes by hash, so it works under any path: Pages publishes it at https://almothafar.github.io/hold-the-onions/demo/. Every recipe has salt in it, so a search for salt shows the pages.
 
 ```bash
 # build the demo, then serve it at http://localhost:3000

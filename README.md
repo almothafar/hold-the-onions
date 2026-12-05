@@ -9,6 +9,8 @@
 
 ![Recipe search results for "pasta", sorted by healthiness](assets/screenshots/search.webp)
 
+**[Try the demo](https://almothafar.github.io/hold-the-onions/demo/)**: the UI in your browser, answering from made-up recipes, with no server behind it.
+
 </div>
 
 ## What it does
@@ -132,7 +134,7 @@ GitHub Actions runs on every pull request:
 
 - **Backend CI** and **UI CI** compile, test and build the Docker image of each part the pull request touches.
 - **PR Title** checks that the title is a [Conventional Commit](https://www.conventionalcommits.org/), since it becomes the squash-merged commit.
-- **Pages** renders the API reference from the OpenAPI spec and puts it on a GitHub Pages site with the test reports; it deploys from `main` once Pages is turned on for the repo.
+- **Pages** renders the API reference from the OpenAPI spec and puts it on a GitHub Pages site with the test reports and the [demo](https://almothafar.github.io/hold-the-onions/demo/) of the UI; it deploys from `main` once Pages is turned on for the repo. A pull request builds only the parts it changes.
 
 Dependabot opens grouped minor and patch updates every week, and one pull request per major.
 

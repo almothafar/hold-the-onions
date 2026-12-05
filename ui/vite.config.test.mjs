@@ -26,6 +26,21 @@ describe('the built UI', { timeout: 30_000 }, () => {
     expect(paths.filter((path) => !path.startsWith('/assets/'))).toEqual([])
   })
 
+  it('loads the demo assets from beside its page, so it works under any path, such as /demo/ on Pages', async () => {
+    const { output } = await build({
+      root: import.meta.dirname,
+      logLevel: 'silent',
+      mode: 'demo',
+      build: { write: false },
+    })
+    const html = output.find((file) => file.fileName === 'index.html').source
+
+    const paths = assetPathsSeenFrom('/hold-the-onions/demo/', html)
+
+    expect(paths).not.toEqual([])
+    expect(paths.filter((path) => !path.startsWith('/hold-the-onions/demo/assets/'))).toEqual([])
+  })
+
   it('carries the demo, its made-up recipes and their photos only in the demo build', async () => {
     const built = async (mode) =>
       (
