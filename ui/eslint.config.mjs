@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint'
 // ESLint's and typescript-eslint's recommended rules plus React's official preset (Rules of Hooks and the React Compiler rules),
 // formatted by Prettier.
 export default defineConfig([
-  { ignores: ['build/'] },
+  { ignores: ['build/', 'build-demo/'] },
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [

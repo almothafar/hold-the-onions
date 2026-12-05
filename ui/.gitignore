@@ -9,6 +9,7 @@ yarn.lock
 
 # production
 /build
+/build-demo
 
 # misc
 .eslintcache

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import {
   ActionIcon,
   Anchor,
+  Badge,
   Button,
   Group,
   Menu,
@@ -14,6 +15,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconCheck, IconContrast, IconLogout, IconMoon, IconSun } from '@tabler/icons-react'
 
+import { isDemo } from 'src/demo/mode'
 import { userLogout } from 'src/services/authService'
 
 const colorSchemes: { value: MantineColorScheme; label: string; icon: ReactNode }[] = [
@@ -40,6 +42,12 @@ const AppHeader = () => {
         <Anchor component={Link} to="/recipes" visibleFrom="sm">
           Search
         </Anchor>
+        {/* The footer says what the demo is. */}
+        {isDemo && (
+          <Badge variant="light" tt="none">
+            Demo
+          </Badge>
+        )}
         {/* ml="auto" keeps these on the right when the Search link is hidden on phones. */}
         <Group gap="xs" wrap="nowrap" ml="auto">
           <Menu position="bottom-end">

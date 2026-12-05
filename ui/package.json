@@ -15,8 +15,10 @@
   "author": "Al-Mothafar Al-Hasan",
   "scripts": {
     "build": "tsc && vite build",
+    "build:demo": "tsc && vite build --mode demo",
     "lint": "eslint .",
     "serve": "vite preview",
+    "serve:demo": "vite preview --mode demo",
     "start": "vite",
     "test": "vitest run"
   },

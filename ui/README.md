@@ -36,6 +36,16 @@ Run `build` to build the project. `tsc` checks the types first, since Vite strip
 $ pnpm run build
 ```
 
+#### Demo
+
+The demo build needs no gateway, api or Spoonacular key: in it, `apiService`'s calls are answered in the page, from made-up recipes in `src/demo/`, and the username and password are filled in. Its answers are the gateway's and the api's, so when theirs change, the demo's change with them. It builds to `build-demo/`. Every recipe has salt in it, so a search for salt shows the pages.
+
+```bash
+# build the demo, then serve it at http://localhost:3000
+$ pnpm run build:demo
+$ pnpm run serve:demo
+```
+
 ## Layout
 
 ```
@@ -44,8 +54,9 @@ ui
 ├── src/
 │   ├── assets/        # images bundled by Vite
 │   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards
+│   ├── demo/          # the demo build's stand-in for the gateway and the api (transport), its made-up recipes, and their photos with CREDITS.md
 │   ├── layout/        # DefaultLayout, the shell around every page after login
-│   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401), authService (logging in and out, and the access token, kept in memory) and types (what the api answers, and the search options sent to it)
+│   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401), authService (logging in and out, and the access token, kept in memory), paths (the gateway's paths, which the demo's transport answers too) and types (what the api answers, and the search options sent to it)
 │   ├── test/          # Vitest setup (stubs for the browser APIs Mantine needs) and the helpers tests share: failedWith, held
 │   ├── views/         # pages: login, recipes, 404
 │   ├── _nav.tsx       # the sidebar's links
@@ -56,5 +67,5 @@ ui
 ├── eslint.config.mjs
 ├── tsconfig.json          # type checks only: tsc emits nothing, Vite builds
 ├── vite.config.mjs        # build, dev server, the /api proxy to the gateway, Vitest
-└── vite.config.test.mjs   # the build test: assets load from /assets/ on a nested page
+└── vite.config.test.mjs   # the build test: assets load from /assets/ on a nested page, and only the demo build carries the demo
 ```

@@ -5,13 +5,14 @@ import autoprefixer from 'autoprefixer'
 import postcssPresetMantine from 'postcss-preset-mantine'
 import postcssSimpleVars from 'postcss-simple-vars'
 
-export default defineConfig(() => {
+export default defineConfig(({ command, mode }) => {
   const env = process.env
   const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`
 
   return {
     build: {
-      outDir: 'build',
+      // The demo build (pnpm run build:demo) goes beside the others, so neither replaces the other.
+      outDir: mode === 'demo' ? 'build-demo' : 'build',
     },
     css: {
       postcss: {
@@ -37,6 +38,16 @@ export default defineConfig(() => {
     plugins: [react()],
     resolve: {
       alias: [
+        // Every build but the demo build reads a transport that isn't there, so it never reads the demo's recipes and
+        // photos (src/demo/noTransport.ts).
+        ...(command === 'build' && mode !== 'demo'
+          ? [
+              {
+                find: /^src\/demo\/transport$/,
+                replacement: path.resolve(import.meta.dirname, 'src/demo/noTransport.ts'),
+              },
+            ]
+          : []),
         {
           find: 'src/',
           replacement: `${path.resolve(import.meta.dirname, 'src')}/`,
