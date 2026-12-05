@@ -43,7 +43,8 @@ jobs:
           echo "services=[$(IFS=,; echo "${services[*]}")]" | tee -a "$GITHUB_OUTPUT"
 
   build:
-    name: Build & test (${{ matrix.service }})
+    # GitHub adds the service to the name, "Build & test (api)". A skipped job never expands its matrix, so ${{ matrix.service }} here would show as written.
+    name: Build & test
     needs: changes
     if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-latest
