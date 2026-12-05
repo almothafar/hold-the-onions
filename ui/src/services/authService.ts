@@ -1,4 +1,5 @@
 import { connectLogin, login, logout, refresh } from 'src/services/apiService'
+import { statusOf } from 'src/services/failureMessage'
 
 // Earlier versions kept the whole login response under 'user', password included, and then the access token under
 // 'token'. Runs once, when the app loads.
@@ -6,18 +7,18 @@ localStorage.removeItem('user')
 localStorage.removeItem('token')
 
 // The access token lives in memory only, so a reload loses it; the refresh cookie gets a new one.
-let accessToken = null
+let accessToken: string | null = null
 // Whether the login ended on its own, its refresh refused, so that the login page can say so.
 let loginEnded = false
-let refreshing = null
+let refreshing: Promise<boolean> | null = null
 // The logout on its way to the gateway, if there is one.
-let loggingOut = null
+let loggingOut: Promise<void> | null = null
 // How many times the login has changed here, so that a refresh can tell whether it changed while the refresh was on its
 // way.
 let changes = 0
-const listeners = new Set()
+const listeners = new Set<() => void>()
 
-const changeLogin = (token, ended = false) => {
+const changeLogin = (token: string | null, ended = false) => {
   changes += 1
   accessToken = token
   loginEnded = ended
@@ -29,11 +30,13 @@ const changeLogin = (token, ended = false) => {
 // overwrite or clear what another tab's set meanwhile. Where the browser has no Web Locks (outside HTTPS and localhost),
 // they go one at a time within the tab.
 const TURNS = 'yum-controller-login'
-let lastInTab = Promise.resolve()
+let lastInTab: Promise<unknown> = Promise.resolve()
 
-const inTurn = (call) => {
-  if (navigator.locks) {
-    return navigator.locks.request(TURNS, () => call())
+const inTurn = <T>(call: () => Promise<T>): Promise<T> => {
+  // Missing outside a secure context, though the DOM's types always declare it.
+  const locks: LockManager | undefined = navigator.locks
+  if (locks) {
+    return locks.request(TURNS, () => call())
   }
   const turn = lastInTab.then(() => call())
   lastInTab = turn.catch(() => {})
@@ -41,18 +44,19 @@ const inTurn = (call) => {
 }
 
 // The access token in the gateway's answer. Anything else, such as a page that a proxy answered in its place, fails.
-const tokenIn = (answer) => {
-  if (typeof answer?.accessToken !== 'string') {
+const tokenIn = (answer: unknown): string => {
+  const token = (answer as { accessToken?: unknown } | null | undefined)?.accessToken
+  if (typeof token !== 'string') {
     throw new Error('The answer carries no access token')
   }
-  return answer.accessToken
+  return token
 }
 
 // One refresh at a time, however many ask. Answers whether the gateway refused to refresh the login that is still here,
 // and fails as the refresh did when it failed some other way, such as a timeout, a 502 or a 429, which says nothing about
 // the login. A logout, or a login, while the refresh is on its way stands, and the refresh's answer is dropped, so that it
 // can't log you back in; while a logout is on its way, nothing is refreshed at all.
-const refreshLogin = () => {
+const refreshLogin = (): Promise<boolean> => {
   if (loggingOut) {
     return Promise.resolve(false)
   }
@@ -67,8 +71,8 @@ const refreshLogin = () => {
           }
           return false
         },
-        (error) => {
-          if (error.response?.status !== 401) {
+        (error: unknown) => {
+          if (statusOf(error) !== 401) {
             throw error
           }
           return unchanged()
@@ -83,7 +87,7 @@ const refreshLogin = () => {
 
 // A new access token for one the gateway refused. A refused refresh ends the login; one that fails otherwise fails the
 // same way here, for the caller to show.
-const renewLogin = async () => {
+const renewLogin = async (): Promise<boolean> => {
   const refused = await refreshLogin()
   if (refused) {
     changeLogin(null, true)
@@ -94,14 +98,14 @@ const renewLogin = async () => {
 connectLogin({ accessToken: () => accessToken, renew: renewLogin })
 
 // Fails as the gateway's answer does: a 401 for a wrong username or password.
-export const userLogin = async (username, password) => {
+export const userLogin = async (username: string, password: string): Promise<void> => {
   const answer = await inTurn(() => login(username, password))
   changeLogin(tokenIn(answer))
 }
 
 // Logged out here at once, whatever the gateway answers and however long it takes to, so nothing needs to wait for it.
 // Without its answer, the refresh cookie keeps working until its login runs out. Settles once the gateway has answered.
-export const userLogout = () => {
+export const userLogout = (): Promise<void> => {
   changeLogin(null)
   if (!loggingOut) {
     loggingOut = inTurn(logout)
@@ -118,7 +122,7 @@ export const userLogout = () => {
 // With an access token in memory, or with one a refresh gets: after a reload, the refresh cookie restores the login,
 // unless the gateway refuses it. A refresh that fails some other way, such as a 429 or a timeout, says nothing about the
 // login, so this fails as the refresh did, and says why in the console.
-export const isLoggedIn = async () => {
+export const isLoggedIn = async (): Promise<boolean> => {
   if (accessToken === null) {
     try {
       await refreshLogin()
@@ -131,9 +135,9 @@ export const isLoggedIn = async () => {
 }
 
 // For useSyncExternalStore: whether the login has ended on its own, and a way to hear when that changes.
-export const hasLoginEnded = () => loginEnded
+export const hasLoginEnded = (): boolean => loginEnded
 
-export const subscribe = (listener) => {
+export const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }

@@ -29,7 +29,7 @@ $ pnpm test
 
 #### Build
 
-Run `build` to build the project. The build artifacts will be stored in the `build/` directory.
+Run `build` to build the project. `tsc` checks the types first, since Vite strips them without checking them, so a type error fails the build. The build artifacts will be stored in the `build/` directory.
 
 ```bash
 # build for production with minification
@@ -45,7 +45,7 @@ ui
 │   ├── assets/        # images bundled by Vite
 │   ├── components/    # the shell: header, sidebar, footer, error boundary, route guards
 │   ├── layout/        # DefaultLayout, the shell around every page after login
-│   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401) and authService (logging in and out, and the access token, kept in memory)
+│   ├── services/      # apiService (the axios instance, every call to the gateway, and one refresh and retry after a 401), authService (logging in and out, and the access token, kept in memory) and types (what the api answers, and the search options sent to it)
 │   ├── test/          # Vitest setup: stubs for the browser APIs Mantine needs
 │   ├── views/         # pages: login, recipes, 404
 │   ├── _nav.jsx       # the sidebar's links
@@ -54,6 +54,7 @@ ui
 │   └── routes.js      # the pages under /recipes, behind the login
 ├── index.html
 ├── eslint.config.mjs
+├── tsconfig.json          # type checks only: tsc emits nothing, Vite builds
 ├── vite.config.mjs        # build, dev server, the /api proxy to the gateway, Vitest
 └── vite.config.test.mjs   # the build test: assets load from /assets/ on a nested page
 ```

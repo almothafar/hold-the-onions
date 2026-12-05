@@ -66,7 +66,7 @@ updates:
         patterns: [ react, react-dom, react-router ]
         update-types: [ minor, patch ]
       tooling:
-        patterns: [ vite, "@vitejs/*", postcss, autoprefixer, eslint, "eslint-*", prettier ]
+        patterns: [ vite, "@vitejs/*", postcss, autoprefixer, eslint, "eslint-*", prettier, typescript, typescript-eslint ]
         update-types: [ minor, patch ]
 
   # Base images of the three Dockerfiles.

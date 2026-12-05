@@ -1,0 +1,26 @@
+{
+  // Type checks only: Vite builds the app, stripping the types without checking them, so `pnpm run build` runs tsc first.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "strict": true,
+    // Vite transforms one file at a time: a type-only import must say so, and nothing may need types to compile.
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "skipLibCheck": true,
+    // The JavaScript files left are read for their types but not checked, until each moves to TypeScript.
+    "allowJs": true,
+    // CSS modules, images and import.meta.env, as Vite serves them.
+    "types": ["vite/client"],
+    "paths": {
+      "src/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}

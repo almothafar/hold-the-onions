@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { connectLogin, login, logout, refresh } from 'src/services/apiService'
 import {
   hasLoginEnded,
@@ -20,19 +20,25 @@ vi.mock('src/services/apiService', () => ({
 
 // What authService handed apiService when it loaded: how a call that needs a login gets the access token, and a new one
 // after a 401. Taken now, because mockReset forgets the call before each test.
-const apiServiceAsks = connectLogin.mock.lastCall[0]
+const apiServiceAsks = vi.mocked(connectLogin).mock.lastCall![0]
 
 // Has the gateway hold its next answer to the call until the test releases it.
-const held = (call) => {
-  let release
+const held = (call: Mock<() => Promise<void>>) => {
+  let release = () => {}
   call.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
   return () => release()
+}
+
+// The gateway's answer to a call, for the test to give when it likes.
+interface HeldAnswer {
+  resolve: (answer: unknown) => void
+  reject: (failure: unknown) => void
 }
 
 // Everything the browser keeps between visits, as one string.
 const storedValues = () =>
   Array.from({ length: localStorage.length }, (_, index) =>
-    localStorage.getItem(localStorage.key(index)),
+    localStorage.getItem(localStorage.key(index)!),
   ).join('\n')
 
 describe('authService', () => {
@@ -63,8 +69,8 @@ describe('authService', () => {
   })
 
   it('stays logged out when the gateway refuses the login', async () => {
-    login.mockRejectedValueOnce(failedWith(401))
-    refresh.mockRejectedValue(failedWith(401))
+    vi.mocked(login).mockRejectedValueOnce(failedWith(401))
+    vi.mocked(refresh).mockRejectedValue(failedWith(401))
 
     await expect(userLogin('tester', 'wrong-password')).rejects.toMatchObject({
       response: { status: 401 },
@@ -82,7 +88,7 @@ describe('authService', () => {
   })
 
   it('is logged out when the gateway refuses the refresh', async () => {
-    refresh.mockRejectedValueOnce(failedWith(401))
+    vi.mocked(refresh).mockRejectedValueOnce(failedWith(401))
 
     expect(await isLoggedIn()).toBe(false)
     expect(hasLoginEnded()).toBe(false)
@@ -108,7 +114,7 @@ describe('authService', () => {
     const heard = vi.fn()
     const stopListening = subscribe(heard)
     await userLogin('tester', 'secret1')
-    refresh.mockRejectedValue(failedWith(401))
+    vi.mocked(refresh).mockRejectedValue(failedWith(401))
 
     expect(await apiServiceAsks.renew()).toBe(false)
 
@@ -120,7 +126,7 @@ describe('authService', () => {
   })
 
   it('starts afresh when you log in again after the login ended', async () => {
-    refresh.mockRejectedValueOnce(failedWith(401))
+    vi.mocked(refresh).mockRejectedValueOnce(failedWith(401))
     await apiServiceAsks.renew()
 
     await userLogin('tester', 'secret1')
@@ -139,7 +145,7 @@ describe('authService', () => {
   })
 
   // A refresh still on its way when you log out; the gateway answers it only once you have.
-  it.each([
+  it.each<[string, (answer: HeldAnswer) => void]>([
     [
       'swaps the cookie',
       (answer) => answer.resolve({ accessToken: 'token-from-refresh', expiresIn: 900 }),
@@ -149,8 +155,8 @@ describe('authService', () => {
     'stays logged out when you log out during a refresh and the gateway then %s',
     async (_, answerWith) => {
       await userLogin('tester', 'secret1')
-      const answer = {}
-      refresh.mockImplementationOnce(
+      const answer = {} as HeldAnswer
+      vi.mocked(refresh).mockImplementationOnce(
         () =>
           new Promise((resolve, reject) => {
             Object.assign(answer, { resolve, reject })
@@ -172,7 +178,7 @@ describe('authService', () => {
   // A call that was sent before the logout, and refused, would otherwise refresh the login the logout is ending.
   it('asks for no refresh while a logout is on its way', async () => {
     await userLogin('tester', 'secret1')
-    const logoutAnswered = held(logout)
+    const logoutAnswered = held(vi.mocked(logout))
 
     const loggingOut = userLogout()
 
@@ -187,7 +193,7 @@ describe('authService', () => {
   // Answered after the login, the logout's Set-Cookie would clear the new login's cookie.
   it('logs in only once the logout before it has been answered', async () => {
     await userLogin('tester', 'secret1')
-    const logoutAnswered = held(logout)
+    const logoutAnswered = held(vi.mocked(logout))
     userLogout()
 
     const loggingIn = userLogin('tester', 'secret1')
@@ -210,7 +216,7 @@ describe('authService', () => {
     ['answers 429', failedWith(429, { 'retry-after': '30' })],
   ])('keeps the login when the refresh %s', async (_, failure) => {
     await userLogin('tester', 'secret1')
-    refresh.mockRejectedValueOnce(failure)
+    vi.mocked(refresh).mockRejectedValueOnce(failure)
 
     await expect(apiServiceAsks.renew()).rejects.toBe(failure)
 
@@ -226,7 +232,7 @@ describe('authService', () => {
     'fails, and says why in the console, when the refresh after a reload %s',
     async (_, failure) => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-      refresh.mockRejectedValueOnce(failure)
+      vi.mocked(refresh).mockRejectedValueOnce(failure)
 
       await expect(isLoggedIn()).rejects.toBe(failure)
 
@@ -241,7 +247,7 @@ describe('authService', () => {
     ['a page', '<html>Please sign in to the Wi-Fi</html>'],
   ])('takes no login from a refresh that answers %s', async (_, answer) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    refresh.mockResolvedValue(answer)
+    vi.mocked(refresh).mockResolvedValue(answer)
 
     await expect(isLoggedIn()).rejects.toThrow('no access token')
     await userLogin('tester', 'secret1')
@@ -250,8 +256,8 @@ describe('authService', () => {
   })
 
   it('takes no login from a login that answers without an access token', async () => {
-    login.mockResolvedValueOnce('<html>Please sign in to the Wi-Fi</html>')
-    refresh.mockRejectedValue(failedWith(401))
+    vi.mocked(login).mockResolvedValueOnce('<html>Please sign in to the Wi-Fi</html>')
+    vi.mocked(refresh).mockRejectedValue(failedWith(401))
 
     await expect(userLogin('tester', 'secret1')).rejects.toThrow('no access token')
 
@@ -261,20 +267,14 @@ describe('authService', () => {
   // The tabs share the refresh cookie: a tab that refreshed at the same time as another would send the cookie the other
   // just swapped, and the gateway would end the login.
   it('logs in, refreshes and logs out in turn with the app’s other tabs', async () => {
-    const turns = []
+    const turns: { name: string; grant: () => void }[] = []
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: {
-        request: (name, call) => {
-          const turn = { name, granted: false }
-          turns.push(turn)
-          return new Promise((resolve) => {
-            turn.grant = () => {
-              turn.granted = true
-              resolve(call())
-            }
-          })
-        },
+        request: (name: string, call: () => unknown) =>
+          new Promise((resolve) => {
+            turns.push({ name, grant: () => resolve(call()) })
+          }),
       },
     })
     try {
@@ -296,13 +296,13 @@ describe('authService', () => {
       expect(login).toHaveBeenCalledOnce()
       expect(new Set(turns.map((turn) => turn.name)).size).toBe(1)
     } finally {
-      delete navigator.locks
+      Reflect.deleteProperty(navigator, 'locks')
     }
   })
 
   it('logs out here even when the gateway does not answer', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    logout.mockRejectedValueOnce(new Error('Network Error'))
+    vi.mocked(logout).mockRejectedValueOnce(new Error('Network Error'))
     await userLogin('tester', 'secret1')
 
     await userLogout()
