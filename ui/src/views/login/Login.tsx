@@ -25,7 +25,7 @@ import {
   IconLock,
   IconUser,
 } from '@tabler/icons-react'
-import { DEMO_PASSWORD, DEMO_PHOTO_CREDITS, DEMO_USERNAME, isDemo } from 'src/demo/mode'
+import { DEMO_PASSWORD, DEMO_USERNAME, isDemo } from 'src/demo/mode'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
 import { failureMessage, type FailureWords } from 'src/services/failureMessage'
@@ -42,7 +42,7 @@ const loginFailures: FailureWords = {
 const LOGIN_ENDED = 'Your login has ended. Please log in again.'
 
 const Login = () => {
-  // The demo build fills in its own login.
+  // The demo build fills in its own username and password.
   const [username, setUsername] = useState(isDemo ? DEMO_USERNAME : '')
   const [password, setPassword] = useState(isDemo ? DEMO_PASSWORD : '')
   const [loggingIn, setLoggingIn] = useState(false)
@@ -114,10 +114,8 @@ const Login = () => {
                 {isDemo && (
                   <Alert icon={<IconInfoCircle />} title="This is a demo" mb="lg">
                     The recipes are made up, and there is no server: everything answers in this
-                    page. The login is filled in for you.{' '}
-                    <Anchor href={DEMO_PHOTO_CREDITS} target="_blank" rel="noreferrer" inherit>
-                      Photo credits
-                    </Anchor>
+                    page. Log in as <strong>{DEMO_USERNAME}</strong> with the password{' '}
+                    <strong>{DEMO_PASSWORD}</strong>, already filled in for you.
                   </Alert>
                 )}
                 <Stack gap="md">

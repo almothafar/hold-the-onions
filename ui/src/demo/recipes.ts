@@ -32,7 +32,7 @@ interface Facts {
   servings: number
   preparationMinutes: number
   cookingMinutes: number
-  // Longer than preparing and cooking when the dish also has to wait, such as a mousse setting in the fridge.
+  // Longer than preparing and cooking when the recipe also has to wait, such as a mousse setting in the fridge.
   readyInMinutes?: number
   healthScore: number
   rating: number
@@ -41,8 +41,10 @@ interface Facts {
   glutenFree: boolean
 }
 
-// The recipe's own nutrients: its calories, which add up its ingredients', then fat, carbohydrates, protein and sugar.
-const made = (
+// A made-up recipe. Its calories are the total of its ingredients' calories, so they start out the same as its
+// calculated calories; excluding an ingredient changes only the calculated calories, as it does for Spoonacular's
+// recipes. Its other nutrients are given as fat, carbohydrates, protein and sugar.
+const recipe = (
   id: number,
   title: string,
   mealType: string,
@@ -60,7 +62,11 @@ const made = (
     readyInMinutes: facts.readyInMinutes ?? facts.preparationMinutes + facts.cookingMinutes,
     nutrition: {
       nutrients: [
-        { name: 'Calories', amount: items.reduce((sum, item) => sum + item[3], 0), unit: 'kcal' },
+        {
+          name: 'Calories',
+          amount: items.reduce((sum, [, , , calories]) => sum + calories, 0),
+          unit: 'kcal',
+        },
         { name: 'Fat', amount: fat, unit: 'g' },
         { name: 'Carbohydrates', amount: carbohydrates, unit: 'g' },
         { name: 'Protein', amount: protein, unit: 'g' },
@@ -78,7 +84,7 @@ const made = (
 })
 
 export const demoRecipes: DemoRecipe[] = [
-  made(
+  recipe(
     1,
     'Red Onion Shakshuka',
     'breakfast',
@@ -100,10 +106,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['olive oil', 1, 'tbsp', 119],
       ['cumin', 0.5, 'tsp', 4],
       ['coriander leaves', 5, 'g', 1],
+      ['salt', 1, 'g', 0],
     ],
     [23, 18, 16, 11],
   ),
-  made(
+  recipe(
     2,
     'Honey Oat Porridge with Blueberries',
     'breakfast',
@@ -122,10 +129,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['milk', 200, 'ml', 122],
       ['honey', 1, 'tbsp', 64],
       ['blueberries', 50, 'g', 29],
+      ['salt', 0.5, 'g', 0],
     ],
     [8, 68, 14, 33],
   ),
-  made(
+  recipe(
     3,
     'Red Lentil Soup with Caramelised Onions',
     'main course',
@@ -147,10 +155,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['vegetable stock', 300, 'ml', 15],
       ['cumin', 1, 'tsp', 8],
       ['lemon juice', 1, 'tbsp', 3],
+      ['salt', 1, 'g', 0],
     ],
     [15, 52, 18, 7],
   ),
-  made(
+  recipe(
     4,
     'Chicken, Potato and Red Onion Traybake',
     'main course',
@@ -171,10 +180,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['olive oil', 1, 'tbsp', 119],
       ['garlic', 2, 'cloves', 9],
       ['rosemary', 1, 'g', 1],
+      ['salt', 1, 'g', 0],
     ],
     [40, 39, 38, 4],
   ),
-  made(
+  recipe(
     5,
     'Mushroom Risotto',
     'main course',
@@ -196,10 +206,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['parmesan', 20, 'g', 79],
       ['vegetable stock', 250, 'ml', 13],
       ['dry white wine', 40, 'ml', 33],
+      ['salt', 1, 'g', 0],
     ],
     [18, 70, 16, 3],
   ),
-  made(
+  recipe(
     6,
     'Cheeseburger with Red Onion',
     'main course',
@@ -221,10 +232,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['lettuce', 10, 'g', 2],
       ['tomato', 30, 'g', 5],
       ['ketchup', 1, 'tbsp', 17],
+      ['salt', 1, 'g', 0],
     ],
     [38, 36, 40, 9],
   ),
-  made(
+  recipe(
     7,
     'Greek Salad',
     'side dish',
@@ -246,10 +258,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['kalamata olives', 20, 'g', 46],
       ['olive oil', 1, 'tbsp', 119],
       ['dried oregano', 1, 'tsp', 3],
+      ['salt', 1, 'g', 0],
     ],
     [31, 12, 10, 7],
   ),
-  made(
+  recipe(
     8,
     'Rosemary Roast Potatoes',
     'side dish',
@@ -272,7 +285,7 @@ export const demoRecipes: DemoRecipe[] = [
     ],
     [14, 46, 5, 2],
   ),
-  made(
+  recipe(
     9,
     'Crispy Onion Rings',
     'side dish',
@@ -293,10 +306,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['breadcrumbs', 30, 'g', 119],
       ['sunflower oil', 15, 'ml', 124],
       ['paprika', 0.5, 'tsp', 3],
+      ['salt', 1, 'g', 0],
     ],
     [19, 55, 10, 5],
   ),
-  made(
+  recipe(
     10,
     'Lemon Drizzle Cake',
     'dessert',
@@ -316,10 +330,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['butter', 22, 'g', 158],
       ['eggs', 20, 'g', 29],
       ['lemon', 15, 'g', 4],
+      ['salt', 0.5, 'g', 0],
     ],
     [19, 54, 4, 33],
   ),
-  made(
+  recipe(
     11,
     'Dark Chocolate Mousse',
     'dessert',
@@ -339,10 +354,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['eggs', 50, 'g', 72],
       ['double cream', 40, 'ml', 179],
       ['caster sugar', 10, 'g', 39],
+      ['salt', 0.5, 'g', 0],
     ],
     [41, 30, 7, 25],
   ),
-  made(
+  recipe(
     12,
     'Mango Lassi',
     'drink',
@@ -362,10 +378,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['milk', 60, 'ml', 37],
       ['honey', 1, 'tsp', 21],
       ['cardamom', 0.2, 'g', 1],
+      ['salt', 0.5, 'g', 0],
     ],
     [6, 35, 8, 33],
   ),
-  made(
+  recipe(
     13,
     'Mint Lemonade',
     'drink',
@@ -384,10 +401,11 @@ export const demoRecipes: DemoRecipe[] = [
       ['sugar', 25, 'g', 97],
       ['mint leaves', 3, 'g', 2],
       ['water', 250, 'ml', 0],
+      ['salt', 0.5, 'g', 0],
     ],
     [0, 29, 0, 27],
   ),
-  made(
+  recipe(
     14,
     'French Onion Soup',
     'main course',
@@ -409,6 +427,7 @@ export const demoRecipes: DemoRecipe[] = [
       ['gruyère', 40, 'g', 165],
       ['plain flour', 5, 'g', 18],
       ['thyme', 1, 'g', 1],
+      ['salt', 1, 'g', 0],
     ],
     [30, 50, 22, 12],
   ),

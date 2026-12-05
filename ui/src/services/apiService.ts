@@ -2,17 +2,18 @@ import axios from 'axios'
 import { isDemo } from 'src/demo/mode'
 import { demoTransport } from 'src/demo/transport'
 import { statusOf } from 'src/services/failureMessage'
+import {
+  LOGIN_URL,
+  LOGOUT_URL,
+  RANDOM_JOKE_URL,
+  RANDOM_TRIVIA_URL,
+  RECIPE_DETAILS_URL,
+  REFRESH_URL,
+  SEARCH_RECIPE_URL,
+} from 'src/services/paths'
 import type { PaginatedResponse, Recipe, SearchOptions } from 'src/services/types'
 
 const API_BASE_URL = '/api'
-
-const RANDOM_JOKE_URL = '/jokes/random'
-const RANDOM_TRIVIA_URL = '/trivia/random'
-const SEARCH_RECIPE_URL = '/recipes'
-const RECIPE_DETAILS_URL = (id: number) => `/recipes/${id}`
-const LOGIN_URL = '/auth/login'
-const REFRESH_URL = '/auth/refresh'
-const LOGOUT_URL = '/auth/logout'
 
 const apiService = axios.create({
   baseURL: API_BASE_URL,

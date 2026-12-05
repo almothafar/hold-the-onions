@@ -42,12 +42,10 @@ const AppHeader = () => {
         <Anchor component={Link} to="/recipes" visibleFrom="sm">
           Search
         </Anchor>
+        {/* The footer says what the demo is. */}
         {isDemo && (
           <Badge variant="light" tt="none">
             Demo
-            <Text span inherit visibleFrom="sm">
-              : made-up recipes, no server
-            </Text>
           </Badge>
         )}
         {/* ml="auto" keeps these on the right when the Search link is hidden on phones. */}

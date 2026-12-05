@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
 
@@ -34,15 +36,31 @@ describe('the built UI', { timeout: 30_000 }, () => {
           build: { write: false },
         })
       ).output
-    // A recipe's title, the transport's stand-in for the refresh cookie, and the header's words.
-    const demoOnly = ['Mango Lassi', 'hold-the-onions-demo-login', 'made-up recipes, no server']
-    const demoIn = (output) =>
-      [
-        ...output.map((file) => file.code ?? String(file.source)),
-        ...output.map((file) => file.fileName),
-      ].filter((text) => demoOnly.some((marker) => text.includes(marker)) || text.endsWith('.webp'))
+    // A recipe's title, the transport's stand-in for the refresh cookie, the notice on every page, and the login page's.
+    const demoOnly = [
+      'Mango Lassi',
+      'hold-the-onions-demo-login',
+      'made-up recipes, no server',
+      'This is a demo',
+    ]
+    const photos = readdirSync(join(import.meta.dirname, 'src/demo/photos')).filter((name) =>
+      name.endsWith('.webp'),
+    )
+    const markersIn = (output) => {
+      const code = output
+        .map((file) => file.code ?? (typeof file.source === 'string' ? file.source : ''))
+        .join('\n')
+      return demoOnly.filter((marker) => code.includes(marker))
+    }
+    const photosIn = (output) =>
+      output.map((file) => file.fileName).filter((name) => name.endsWith('.webp'))
 
-    expect(demoIn(await built('production'))).toEqual([])
-    expect(demoIn(await built('demo'))).not.toEqual([])
+    const production = await built('production')
+    expect(markersIn(production)).toEqual([])
+    expect(photosIn(production)).toEqual([])
+
+    const demo = await built('demo')
+    expect(markersIn(demo)).toEqual(demoOnly)
+    expect(photosIn(demo)).toHaveLength(photos.length)
   })
 })

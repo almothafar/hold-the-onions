@@ -1,5 +1,8 @@
 import { Center, Group, Text, Title } from '@mantine/core'
+import DemoNotice from 'src/demo/DemoNotice'
+import { isDemo } from 'src/demo/mode'
 
+// No footer here, so the demo build says it is one under the message.
 const Page404 = () => (
   <Center mih="100dvh" p="md">
     <Group gap="lg" wrap="nowrap">
@@ -11,6 +14,7 @@ const Page404 = () => (
           Oops! You&apos;re lost.
         </Title>
         <Text c="dimmed">The page you are looking for was not found.</Text>
+        {isDemo && <DemoNotice />}
       </div>
     </Group>
   </Center>
