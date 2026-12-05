@@ -10,6 +10,9 @@ export default defineConfig(({ command, mode }) => {
   const API_URL = `${env.GATEWAY_API_URL ?? 'http://127.0.0.1:9000'}`
 
   return {
+    // The demo loads its files relative to its page, so it works wherever it is put, such as under /demo/ on Pages; it
+    // routes by hash, so its page is always the one index.html.
+    base: mode === 'demo' ? './' : '/',
     build: {
       // The demo build (pnpm run build:demo) goes beside the others, so neither replaces the other.
       outDir: mode === 'demo' ? 'build-demo' : 'build',
