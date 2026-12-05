@@ -1,29 +1,30 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { searchRecipe } from 'src/services/apiService'
 import { failedWith } from 'src/test/failedWith'
 import RecipeSearch from 'src/views/recipes/RecipeSearch'
+import type { PaginatedResponse, Recipe } from 'src/services/types'
 
 // The gateway is the boundary: everything up to the searchRecipe call is real. The refresh cookie holds a login, so the
 // page opens logged in, as after a reload.
 vi.mock('src/services/apiService', async (importOriginal) => ({
-  ...(await importOriginal()),
+  ...(await importOriginal<typeof import('src/services/apiService')>()),
   refresh: vi.fn(async () => ({ accessToken: 'token-from-gateway', expiresIn: 900 })),
   searchRecipe: vi.fn(),
 }))
 
 // The search as the gateway receives it: axios leaves out undefined params and sends the rest as strings.
 const sentSearch = () => {
-  const [query, options] = searchRecipe.mock.lastCall
+  const [query, options] = vi.mocked(searchRecipe).mock.lastCall!
   const params = Object.entries({ query, ...options }).filter(([, value]) => value !== undefined)
   return Object.fromEntries(params.map(([name, value]) => [name, String(value)]))
 }
 
 // A search result as the api returns it: search always includes nutrition.
-const recipe = (id) => ({
+const recipe = (id: number): Recipe => ({
   id,
   title: `Recipe ${id}`,
   calories: 250,
@@ -35,39 +36,45 @@ const recipe = (id) => ({
 
 // The gateway answers as if the query found `total` recipes, with the page that was asked for. The last page is the one
 // with the last result, unless `lastPageNo` comes before it, as the api sends when Spoonacular can't reach that far.
-const searchFinds = (total, lastPageNo) =>
-  searchRecipe.mockImplementation(async (query, { pageNo, pageSize }) => {
+const searchFinds = (total: number, lastPageNo?: number) =>
+  vi.mocked(searchRecipe).mockImplementation(async (query, options = {}) => {
+    const { pageNo = 1, pageSize = 12 } = options
     const first = (pageNo - 1) * pageSize
     const count = Math.max(0, Math.min(pageSize, total - first))
     const result = Array.from({ length: count }, (_, index) => recipe(first + index + 1))
     const last = lastPageNo ?? Math.max(1, Math.ceil(total / pageSize))
-    return { result, total, pageSize, pageNo: Number(pageNo), lastPageNo: last }
+    return { result, total, pageSize, pageNo, lastPageNo: last }
   })
 
 // Holds the gateway's answer back until the test lets it through, or fails it.
 const searchWaits = () => {
-  let answer
-  let fail
-  searchRecipe.mockImplementationOnce(
+  let answer: (response: PaginatedResponse<Recipe>) => void = () => {}
+  let fail: (error: unknown) => void = () => {}
+  vi.mocked(searchRecipe).mockImplementationOnce(
     () =>
       new Promise((resolve, reject) => {
         answer = resolve
         fail = reject
       }),
   )
-  const respond = (response) => answer(response)
-  respond.fail = (error) => fail(error)
+  const respond = (response: PaginatedResponse<Recipe>) => answer(response)
+  respond.fail = (error: unknown) => fail(error)
   return respond
 }
 
 // Chrome takes focus off a control once it is disabled and leaves it on the page; jsdom keeps it where it was. The
 // tests drop it as Chrome does, while the search is on its way.
-const browserDropsFocus = () => act(() => document.activeElement.blur())
+const browserDropsFocus = () =>
+  act(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+  })
 
 const queryInput = () => screen.getByRole('textbox', { name: 'Query' })
 const searchButton = () => screen.getByRole('button', { name: 'Search' })
 const resultsHeading = () => screen.getByText('Result')
-const selectField = (name) => screen.getByRole('combobox', { name })
+const selectField = (name: string) => screen.getByRole('combobox', { name })
 
 const pagination = () => screen.getByRole('navigation', { name: 'Pages' })
 // The page numbers, then Previous and Next by their labels, in the order they show.
@@ -75,7 +82,7 @@ const pageControlLabels = () =>
   within(pagination())
     .getAllByRole('button')
     .map((control) => control.getAttribute('aria-label') ?? control.textContent)
-const pageControl = (name) => within(pagination()).getByRole('button', { name })
+const pageControl = (name: string) => within(pagination()).getByRole('button', { name })
 const currentPage = () => within(pagination()).getByRole('button', { current: 'page' })
 
 const renderSearchPage = async () => {
@@ -89,7 +96,7 @@ const renderSearchPage = async () => {
   return user
 }
 
-const search = async (user, query) => {
+const search = async (user: UserEvent, query: string) => {
   await user.type(queryInput(), query)
   await user.click(screen.getByRole('button', { name: 'Search' }))
 }
@@ -323,7 +330,7 @@ describe('RecipeSearch', () => {
 
   describe('when the search fails', () => {
     it('says so', async () => {
-      searchRecipe.mockRejectedValue(new Error('Request failed with status code 500'))
+      vi.mocked(searchRecipe).mockRejectedValue(new Error('Request failed with status code 500'))
       const user = await renderSearchPage()
 
       await search(user, 'honey')
@@ -333,7 +340,7 @@ describe('RecipeSearch', () => {
     })
 
     it('says the daily quota is used up, and when it resets, when the api answers 503', async () => {
-      searchRecipe.mockRejectedValue(failedWith(503))
+      vi.mocked(searchRecipe).mockRejectedValue(failedWith(503))
       const user = await renderSearchPage()
 
       await search(user, 'honey')
@@ -353,7 +360,7 @@ describe('RecipeSearch', () => {
     ])(
       'says when searching works again after a 429 with Retry-After: %s',
       async (retryAfter, when) => {
-        searchRecipe.mockRejectedValue(failedWith(429, { 'retry-after': retryAfter }))
+        vi.mocked(searchRecipe).mockRejectedValue(failedWith(429, { 'retry-after': retryAfter }))
         const user = await renderSearchPage()
 
         await search(user, 'honey')
@@ -366,7 +373,7 @@ describe('RecipeSearch', () => {
 
     // Spoonacular's own limit, which the api passes on, counts a minute's requests.
     it('says to wait about a minute after a 429 without Retry-After', async () => {
-      searchRecipe.mockRejectedValue(failedWith(429))
+      vi.mocked(searchRecipe).mockRejectedValue(failedWith(429))
       const user = await renderSearchPage()
 
       await search(user, 'honey')
@@ -382,7 +389,7 @@ describe('RecipeSearch', () => {
       ['504, a timeout', failedWith(504)],
       ['no answer at all', new AxiosError('Network Error', AxiosError.ERR_NETWORK)],
     ])('asks to try again after %s', async (_, error) => {
-      searchRecipe.mockRejectedValue(error)
+      vi.mocked(searchRecipe).mockRejectedValue(error)
       const user = await renderSearchPage()
 
       await search(user, 'honey')
@@ -397,7 +404,7 @@ describe('RecipeSearch', () => {
       const user = await renderSearchPage()
       await search(user, 'honey')
       await within(pagination()).findByRole('button', { name: '3' })
-      searchRecipe.mockRejectedValueOnce(new Error('timeout of 10000ms exceeded'))
+      vi.mocked(searchRecipe).mockRejectedValueOnce(new Error('timeout of 10000ms exceeded'))
 
       await user.click(pageControl('2'))
 
@@ -407,7 +414,7 @@ describe('RecipeSearch', () => {
     })
 
     it('stops saying so once a search succeeds', async () => {
-      searchRecipe.mockRejectedValueOnce(new Error('Network Error'))
+      vi.mocked(searchRecipe).mockRejectedValueOnce(new Error('Network Error'))
       const user = await renderSearchPage()
       await search(user, 'honey')
       await screen.findByRole('alert')

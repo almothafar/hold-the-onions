@@ -5,10 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { fetchRecipeDetails } from 'src/services/apiService'
 import { failedWith } from 'src/test/failedWith'
 import RecipeDetails from 'src/views/recipes/RecipeDetails'
+import type { Nutrient, Recipe } from 'src/services/types'
 
 // The gateway is the boundary: everything up to the fetchRecipeDetails call is real.
 vi.mock('src/services/apiService', async (importOriginal) => ({
-  ...(await importOriginal()),
+  ...(await importOriginal<typeof import('src/services/apiService')>()),
   fetchRecipeDetails: vi.fn(),
 }))
 
@@ -25,17 +26,17 @@ const recipe = {
   glutenFree: true,
   nutrition: {
     ingredients: [
-      { name: 'oats', amount: 80, unit: 'g' },
-      { name: 'honey', amount: 2, unit: 'tbsp' },
+      { id: 8121, name: 'oats', amount: 80, unit: 'g' },
+      { id: 19296, name: 'honey', amount: 2, unit: 'tbsp' },
     ],
     nutrients: [
       { name: 'Sugar', amount: 31, unit: 'g' },
       { name: 'Calories', amount: 428, unit: 'kcal' },
     ],
   },
-}
+} satisfies Recipe
 
-const renderDetails = (model = recipe) =>
+const renderDetails = (model: Recipe = recipe) =>
   render(
     <MantineProvider env="test">
       <RecipeDetails model={model} />
@@ -44,13 +45,17 @@ const renderDetails = (model = recipe) =>
 
 // Every table row, as the text of its cells.
 const rows = () =>
-  screen.getAllByRole('row').map((row) => [...row.cells].map((cell) => cell.textContent))
+  screen
+    .getAllByRole<HTMLTableRowElement>('row')
+    .map((row) => [...row.cells].map((cell) => cell.textContent))
 
 const calculatedRow = () => rows().find(([header]) => header === 'Calculated')
-const excludeBox = (name) => screen.getByRole('checkbox', { name: `Exclude ${name}` })
+const excludeBox = (name: string) => screen.getByRole('checkbox', { name: `Exclude ${name}` })
 const recalculateButton = () => screen.getByRole('button', { name: 'Recalculate' })
 // The row an ingredient's checkbox sits in: rows have no name of their own.
-const ingredientRow = (name) => excludeBox(name).closest('tr')
+const ingredientRow = (name: string) => excludeBox(name).closest('tr')
+// The photo has no accessible name on purpose, so it is found by its tag.
+const recipePhoto = (container: HTMLElement) => container.querySelector('img')
 
 describe('RecipeDetails', () => {
   it('shows the recipe, then its ingredients and nutrients sorted by name', () => {
@@ -86,41 +91,65 @@ describe('RecipeDetails', () => {
     expect(within(row).getByRole('img', { name: answer })).toBeInTheDocument()
   })
 
+  it("shows - for gluten free when the api doesn't say", () => {
+    renderDetails({ ...recipe, glutenFree: undefined })
+
+    const row = screen.getByRole('row', { name: /Gluten Free/ })
+
+    expect(rows()).toContainEqual(['Gluten Free', '-'])
+    expect(within(row).queryByRole('img')).not.toBeInTheDocument()
+  })
+
   it('leaves the photo unnamed, since the title below it names the recipe', () => {
     const { container } = renderDetails()
 
-    expect(container.querySelector('img')).toHaveAttribute('alt', '')
+    expect(recipePhoto(container)).toHaveAttribute('alt', '')
   })
 
   it('leaves the order of the recipe it was given alone', () => {
     renderDetails()
 
-    const names = (items) => items.map((item) => item.name)
+    const names = (items: Nutrient[]) => items.map((item) => item.name)
     expect(names(recipe.nutrition.ingredients)).toEqual(['oats', 'honey'])
     expect(names(recipe.nutrition.nutrients)).toEqual(['Sugar', 'Calories'])
   })
 
-  it('says there are no ingredients or nutrients for a recipe without nutrition data', () => {
-    // The api sends what a recipe lacks as null.
-    renderDetails({ ...recipe, nutrition: null, calories: null, calculatedCalories: null })
+  it('shows - for calories and calculated calories, and no ingredients or nutrients, for a recipe without nutrition data', () => {
+    // The api leaves out what a recipe lacks.
+    renderDetails({
+      ...recipe,
+      nutrition: undefined,
+      calories: undefined,
+      calculatedCalories: undefined,
+    })
 
+    expect(rows().slice(1, 3)).toEqual([
+      ['Calories', '-', 'kcal'],
+      ['Calculated', '-', 'kcal'],
+    ])
     expect(rows().slice(-2)).toEqual([['None listed'], ['None listed']])
   })
 
-  // The api leaves a missing name out of its answer; null and '' are covered too. A nameless last item is the case
-  // that used to throw.
-  it.each([
+  // Spoonacular's score, which it doesn't give every recipe.
+  it('shows - for a rating the api leaves out', () => {
+    renderDetails({ ...recipe, rating: undefined })
+
+    expect(rows()).toContainEqual(['Rating', '-'])
+  })
+
+  // The api leaves a missing name out of its answer; '' is covered too. A nameless last item is the case that used to
+  // throw.
+  it.each<[string, Nutrient]>([
     ['left out', {}],
-    ['null', { name: null }],
     ['empty', { name: '' }],
   ])('lists ingredients and nutrients whose name is %s last, as Unnamed', (_, noName) => {
     renderDetails({
       ...recipe,
       nutrition: {
         ingredients: [
-          { ...noName, amount: 1, unit: 'pinch' },
+          { ...noName, id: 1, amount: 1, unit: 'pinch' },
           ...recipe.nutrition.ingredients,
-          { ...noName, amount: 3, unit: 'g' },
+          { ...noName, id: 2, amount: 3, unit: 'g' },
         ],
         nutrients: [...recipe.nutrition.nutrients, { ...noName, amount: 5, unit: 'mg' }],
       },
@@ -137,8 +166,37 @@ describe('RecipeDetails', () => {
     ])
   })
 
+  // A count, such as eggs, can come without a unit: the api leaves a missing one out, and '' is covered too. A Calories
+  // nutrient without an amount is why the api can leave a recipe's calories out.
+  it.each<[string, Nutrient]>([
+    ['left out', {}],
+    ['empty', { unit: '' }],
+  ])(
+    "shows - for a missing amount, and stretches an amount whose unit is %s over the unit's column",
+    (_, noUnit) => {
+      renderDetails({
+        ...recipe,
+        nutrition: {
+          ingredients: [
+            ...recipe.nutrition.ingredients,
+            { ...noUnit, id: 1123, name: 'egg', amount: 2 },
+          ],
+          nutrients: [{ name: 'Calories', unit: 'kcal' }],
+        },
+      })
+
+      expect(rows().slice(-4)).toEqual([
+        ['egg', '2'],
+        ['honey', '2', 'tbsp'],
+        ['oats', '80', 'g'],
+        ['Calories', '-', 'kcal'],
+      ])
+      expect(ingredientRow('egg')?.cells[1]).toHaveAttribute('colspan', '2')
+    },
+  )
+
   it('lists the nutrients of a recipe without an ingredient list', () => {
-    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: null } })
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: undefined } })
 
     expect(rows().slice(-3)).toEqual([
       ['None listed'],
@@ -151,7 +209,7 @@ describe('RecipeDetails', () => {
 describe('RecipeDetails excluding ingredients', () => {
   it('asks the api only on Recalculate, once, for the ticked names, and shows its calculated calories', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
+    vi.mocked(fetchRecipeDetails).mockResolvedValue({ ...recipe, calculatedCalories: 300 })
     renderDetails()
 
     await user.click(excludeBox('honey'))
@@ -171,8 +229,11 @@ describe('RecipeDetails excluding ingredients', () => {
   // The api excludes by name, ignoring case, as Spoonacular can list one ingredient twice.
   it('ticks ingredients named alike but for case together, and sends the name once', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
-    const honeyTwice = [...recipe.nutrition.ingredients, { name: 'Honey', amount: 1, unit: 'tsp' }]
+    vi.mocked(fetchRecipeDetails).mockResolvedValue({ ...recipe, calculatedCalories: 300 })
+    const honeyTwice = [
+      ...recipe.nutrition.ingredients,
+      { id: 19296, name: 'Honey', amount: 1, unit: 'tsp' },
+    ]
     renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: honeyTwice } })
 
     await user.click(excludeBox('Honey'))
@@ -186,7 +247,7 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('shows the search result’s own value again, without asking, once nothing is ticked', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: 300 })
+    vi.mocked(fetchRecipeDetails).mockResolvedValue({ ...recipe, calculatedCalories: 300 })
     renderDetails()
     await user.click(excludeBox('honey'))
     await user.click(recalculateButton())
@@ -201,7 +262,7 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('shows - when the api can’t add calculated calories up', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails.mockResolvedValue({ ...recipe, calculatedCalories: null })
+    vi.mocked(fetchRecipeDetails).mockResolvedValue({ ...recipe, calculatedCalories: undefined })
     renderDetails()
     await user.click(excludeBox('honey'))
 
@@ -212,7 +273,7 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('shows a value the api gave before without asking again', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails
+    vi.mocked(fetchRecipeDetails)
       .mockResolvedValueOnce({ ...recipe, calculatedCalories: 300 })
       .mockResolvedValueOnce({ ...recipe, calculatedCalories: 0 })
     renderDetails()
@@ -233,8 +294,8 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('keeps an answer for the names it was asked for, though the ticks changed while it came', async () => {
     const user = userEvent.setup()
-    let answer
-    fetchRecipeDetails.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    let answer: (details: Recipe) => void = () => {}
+    vi.mocked(fetchRecipeDetails).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     renderDetails()
     await user.click(excludeBox('honey'))
     await user.click(recalculateButton())
@@ -265,7 +326,7 @@ describe('RecipeDetails excluding ingredients', () => {
     'says what a %i means, and lets Recalculate be pressed again',
     async (status, headers, message) => {
       const user = userEvent.setup()
-      fetchRecipeDetails.mockRejectedValue(failedWith(status, headers))
+      vi.mocked(fetchRecipeDetails).mockRejectedValue(failedWith(status, headers))
       renderDetails()
       await user.click(excludeBox('honey'))
 
@@ -279,7 +340,7 @@ describe('RecipeDetails excluding ingredients', () => {
 
   it('drops a failure’s message once the ticks change', async () => {
     const user = userEvent.setup()
-    fetchRecipeDetails.mockRejectedValue(failedWith(429, { 'retry-after': '6' }))
+    vi.mocked(fetchRecipeDetails).mockRejectedValue(failedWith(429, { 'retry-after': '6' }))
     renderDetails()
     await user.click(excludeBox('honey'))
     await user.click(recalculateButton())
@@ -292,7 +353,7 @@ describe('RecipeDetails excluding ingredients', () => {
   })
 
   it('can’t exclude an ingredient without a name', () => {
-    const withNameless = [...recipe.nutrition.ingredients, { amount: 1, unit: 'pinch' }]
+    const withNameless = [...recipe.nutrition.ingredients, { id: 1, amount: 1, unit: 'pinch' }]
     renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: withNameless } })
 
     expect(screen.getByRole('checkbox', { name: 'Unnamed' })).toBeDisabled()
@@ -300,7 +361,7 @@ describe('RecipeDetails excluding ingredients', () => {
   })
 
   it('offers nothing to exclude for a recipe without an ingredient list', () => {
-    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: null } })
+    renderDetails({ ...recipe, nutrition: { ...recipe.nutrition, ingredients: undefined } })
 
     expect(screen.queryByRole('button', { name: 'Recalculate' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()

@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { describe, expect, it } from 'vitest'
 import RecipeSearchCard from 'src/views/recipes/RecipeSearchCard'
+import type { Recipe } from 'src/services/types'
 
 // A search result as the api returns it: search always includes nutrition.
-const recipe = {
+const recipe: Recipe = {
   id: 7,
   title: 'Honey Oat Porridge',
   image: 'https://img.example/7.jpg',
@@ -25,11 +26,11 @@ const renderCard = (model = recipe) =>
   )
 
 // The photo has no accessible name on purpose, so it is found by its tag.
-const recipePhoto = (container) => container.querySelector('img')
+const recipePhoto = (container: HTMLElement) => container.querySelector('img')
 
 // The text of each data cell in the row whose header matches.
-const cellsOf = (header) =>
-  within(screen.getByRole('rowheader', { name: header }).closest('tr'))
+const cellsOf = (header: string | RegExp) =>
+  within(screen.getByRole('rowheader', { name: header }).closest('tr')!)
     .getAllByRole('cell')
     .map((cell) => cell.textContent)
 
@@ -48,6 +49,20 @@ describe('RecipeSearchCard', () => {
 
     expect(rating).toHaveAttribute('aria-valuenow', '81.6')
     expect(rating).toHaveTextContent('82%')
+  })
+
+  // Spoonacular's score, which it doesn't give every recipe.
+  it('shows a dash for a rating the api leaves out', () => {
+    renderCard({ ...recipe, rating: undefined })
+
+    expect(cellsOf('Rating')).toEqual(['-'])
+  })
+
+  it('gives a rating too low for its bar as text, not as unknown', () => {
+    renderCard({ ...recipe, rating: 2.47 })
+
+    expect(cellsOf('Rating')).toEqual(['2%'])
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
   it('explains calculated calories when the info button gets keyboard focus', async () => {
@@ -74,8 +89,8 @@ describe('RecipeSearchCard', () => {
   })
 
   it("shows a dash for calories the api doesn't know", () => {
-    // The api sends null when a recipe has no nutrition data, or a calories nutrient without an amount.
-    renderCard({ ...recipe, calories: null, calculatedCalories: null })
+    // The api leaves them out when a recipe has no nutrition data, or a calories nutrient without an amount.
+    renderCard({ ...recipe, calories: undefined, calculatedCalories: undefined })
 
     expect(cellsOf('Calories')).toEqual(['- kcal'])
     expect(cellsOf(/^Calculated/)).toEqual(['- kcal'])
