@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- The app's mark, as src/components/AppLogo.tsx draws it, in grape 7: the light-mode brand colour. favicon.ico holds it at 16, 32 and 48 pixels. -->
+  <rect width="32" height="32" rx="8" fill="#ae3ec9"/>
+  <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+    <path d="M12.5 12.5c-1.3-1.1-1.3-2.4 0-3.5s1.3-2.4 0-3.5"/>
+    <path d="M19.5 12.5c-1.3-1.1-1.3-2.4 0-3.5s1.3-2.4 0-3.5"/>
+  </g>
+  <path fill="#fff" d="M5.5 15.5h21a1 1 0 0 1 1 1v.2a10.5 9 0 0 1-23 0v-.2a1 1 0 0 1 1-1z"/>
+</svg>

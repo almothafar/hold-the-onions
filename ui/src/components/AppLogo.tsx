@@ -1,4 +1,5 @@
-// The app's mark: a bowl of soup. It leaves the name out, so it survives a new name (#70).
+// The app's mark: a bowl of soup. public/favicon.svg draws the same in the light-mode brand colour, and favicon.ico is made
+// from it: change them together.
 // The badge is Mantine's primary colour, so it follows the theme's brand colour.
 const AppLogo = () => (
   <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">

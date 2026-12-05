@@ -14,7 +14,8 @@ const CalculatedCaloriesLabel = () => (
       events={{ hover: true, focus: true, touch: false }}
     >
       <ActionIcon variant="transparent" size="xs" aria-label="About calculated calories">
-        <IconInfoCircle size={16} color="var(--mantine-color-blue-filled)" />
+        {/* The link colour: the brand's, lighter in dark mode, where the filled shade is too dark for the card. */}
+        <IconInfoCircle size={16} color="var(--mantine-color-anchor)" />
       </ActionIcon>
     </Tooltip>
   </Group>

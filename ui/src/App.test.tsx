@@ -131,7 +131,7 @@ describe('the app shell', () => {
     await renderAppAt('/recipes/list')
 
     const navbar = screen.getByRole('navigation', { name: 'Main' })
-    const logo = within(navbar).getByRole('link', { name: 'YUM Controller' })
+    const logo = within(navbar).getByRole('link', { name: 'Hold the Onions' })
 
     expect(logo).toHaveAttribute('href', '/recipes')
   })

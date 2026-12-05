@@ -1,4 +1,4 @@
-# YUM Controller — agent guide
+# Hold the Onions — agent guide
 
 Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api/docs) API, built as a full-stack assignment: a Spring Boot API behind a Spring Cloud gateway, with a React UI. This file is the rulebook for anyone changing the repo, human or agent. Nothing in it is tool-specific.
 
@@ -68,6 +68,7 @@ Say in the PR what you ran and what you did not: "not tried against a live Spoon
 - HTTP goes through `src/services/` and its axios instance. Components do not call axios.
 - Routing comes from `react-router` (v8). `react-router-dom` no longer exists.
 - **Build UI from Mantine 9** components and `@tabler/icons-react` icons ([ADR 0001](docs/adr/0001-ui-library.md)). Read Mantine's docs through https://mantine.dev/llms.txt (v9). Styles beyond Mantine's props go in a CSS module next to the component; `postcss-preset-mantine` handles `light-dark()` and the breakpoint variables. Raise any other UI or state library in an issue before adding it.
+- **The brand colour is the theme's**: Mantine's `grape`, set in `src/index.tsx` at shades where white text passes WCAG AA. Take it from the theme (`var(--mantine-primary-color-filled)` and the like) rather than naming a colour, so it stays one. Red and yellow keep their meanings: an error or a warning, and a poor rating.
 - **Never render remote content with `dangerouslySetInnerHTML`.** Text from Spoonacular is untrusted.
 - **Lint is React's recommended preset** (`eslint-plugin-react-hooks`: the Rules of Hooks plus the React Compiler rules) on top of `@eslint/js` recommended, with `typescript-eslint`'s recommended rules on TypeScript files, and Prettier formats (no semicolons, single quotes, 100 columns). Lint must show 0 problems. Do not disable a rule to get there: fix the code, or raise it in the PR.
 - Async work in an effect sets state in its promise callbacks, not through a helper called from the effect body (`react-hooks/set-state-in-effect`).

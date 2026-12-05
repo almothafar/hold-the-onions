@@ -1,4 +1,4 @@
-# Copilot instructions — YUM Controller
+# Copilot instructions — Hold the Onions
 
 Recipe search on the Spoonacular API: Spring Boot 4 API (`api/`) behind a Spring Cloud gateway (`gateway/`), React 19 UI (`ui/`). Java 25, Gradle 9 (one wrapper per service), Node 26.
 

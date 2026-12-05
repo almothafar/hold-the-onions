@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🍲 YUM Controller
+# 🍲 Hold the Onions
 
 **Recipe search on top of the [Spoonacular](https://spoonacular.com/food-api) food API: a React UI, a Spring Cloud gateway and a Spring Boot API, small enough to read in an afternoon and complete enough to learn from.**
 
