@@ -29,6 +29,10 @@ public class RecipeDetailsDTO extends RecipeDTO {
     private BigDecimal price;
     private NutritionDTO nutrition;
     private Boolean glutenFree;
+    // Where the recipe comes from: the website's name and the recipe's page there, which Spoonacular's terms ask the app to credit as Spoonacular
+    // does. Passed on as they come: the UI decides what it links to.
+    private String sourceName;
+    private String sourceUrl;
 
     // Calories are Spoonacular's own Calories nutrient. Calculated calories are added up from the recipe's ingredients each time they are read, so
     // they always match its ingredient list, whatever has removed ingredients from it. Both stay getters rather than stored values, which a later

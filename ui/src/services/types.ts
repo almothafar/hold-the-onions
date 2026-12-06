@@ -38,6 +38,9 @@ export interface Recipe {
   rating?: number
   price?: number
   glutenFree?: boolean
+  // The website the recipe comes from, and the recipe's page there.
+  sourceName?: string
+  sourceUrl?: string
   nutrition?: Nutrition
   calories?: number
   calculatedCalories?: number

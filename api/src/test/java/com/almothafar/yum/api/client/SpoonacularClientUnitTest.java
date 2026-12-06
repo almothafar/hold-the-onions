@@ -124,11 +124,12 @@ class SpoonacularClientUnitTest {
         return """
                 {"id": %d, "title": "%s", "image": "https://img.spoonacular.com/recipes/%d-556x370.jpg", "servings": 2, "readyInMinutes": 45,
                  "spoonacularScore": 87.5, "pricePerServing": 163.15, "glutenFree": true, "vegan": false,
+                 "sourceName": "Foodista", "sourceUrl": "https://www.foodista.com/recipe/%d",
                  "nutrition": {
                    "nutrients": [{"name": "Calories", "amount": 584.46, "unit": "kcal", "percentOfDailyNeeds": 29.22}],
                    "ingredients": [{"id": 20081, "name": "flour", "amount": 0.5, "unit": "cups", "nutrients": [{"name": "Calories", "amount": 227.5, "unit": "kcal"}]}]
                  }}
-                """.formatted(id, title, id);
+                """.formatted(id, title, id, id);
     }
 
     // An answer Spoonacular charged for, which says how many points of the day's quota are left.
@@ -314,6 +315,8 @@ class SpoonacularClientUnitTest {
         assertThat(recipe.getPrice()).isEqualByComparingTo("163.15");
         assertThat(recipe.getCalories()).isEqualByComparingTo("584.46");
         assertThat(recipe.getCalculatedCalories()).isEqualByComparingTo("227.5");
+        assertThat(recipe.getSourceName()).isEqualTo("Foodista");
+        assertThat(recipe.getSourceUrl()).isEqualTo("https://www.foodista.com/recipe/716429");
     }
 
     @Test

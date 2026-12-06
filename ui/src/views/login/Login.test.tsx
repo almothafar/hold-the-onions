@@ -91,6 +91,15 @@ describe('Login', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
+  it('links back to Spoonacular, where its trivia and jokes come from', async () => {
+    renderLoginPage()
+
+    expect(await screen.findByRole('link', { name: 'Spoonacular' })).toHaveAttribute(
+      'href',
+      'https://spoonacular.com/food-api',
+    )
+  })
+
   it('shows trivia and asks for no joke when it opens', async () => {
     vi.mocked(fetchTrivia).mockResolvedValue('Honey never spoils.')
 

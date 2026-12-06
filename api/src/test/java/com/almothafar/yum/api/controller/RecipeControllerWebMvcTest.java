@@ -1,5 +1,6 @@
 package com.almothafar.yum.api.controller;
 
+import com.almothafar.yum.api.dto.RecipeDetailsDTO;
 import com.almothafar.yum.api.model.MealType;
 import com.almothafar.yum.api.model.PaginatedResponse;
 import com.almothafar.yum.api.model.SearchParams;
@@ -155,6 +156,19 @@ class RecipeControllerWebMvcTest {
                 .bodyJson()
                 .isLenientlyEqualTo("""
                         {"id": 1, "title": "First Recipe"}
+                        """);
+    }
+
+    @Test
+    void retrieveRecipeDetailsAnswersTheRecipesSource() {
+        final RecipeDetailsDTO recipe = getSingleSample(1, "First Recipe").setSourceName("Foodista").setSourceUrl("https://www.foodista.com/recipe/1");
+        when(recipeService.recipeDetails(1, Set.of())).thenReturn(recipe);
+
+        assertThat(mvc.get().uri("/recipes/1"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id": 1, "sourceName": "Foodista", "sourceUrl": "https://www.foodista.com/recipe/1"}
                         """);
     }
 

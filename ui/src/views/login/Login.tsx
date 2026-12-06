@@ -25,6 +25,7 @@ import {
   IconLock,
   IconUser,
 } from '@tabler/icons-react'
+import SpoonacularLink from 'src/components/SpoonacularLink'
 import { DEMO_PASSWORD, DEMO_USERNAME, isDemo } from 'src/demo/mode'
 import { fetchJoke, fetchTrivia } from 'src/services/apiService'
 import { hasLoginEnded, subscribe, userLogin } from 'src/services/authService'
@@ -186,6 +187,11 @@ const Login = () => {
                   {showingJoke ? 'Back to the trivia' : 'Tell me a joke'}
                 </Button>
               </Group>
+              {!isDemo && (
+                <Text size="xs" ta="center" mt="md">
+                  Trivia and jokes from <SpoonacularLink inherit c="inherit" underline="always" />
+                </Text>
+              )}
             </Box>
           </SimpleGrid>
         </Paper>
