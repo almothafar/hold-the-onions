@@ -182,8 +182,8 @@ importers:
         specifier: ^9.8.1
         version: 9.8.1(react@19.3.1)
       '@tabler/icons-react':
-        specifier: ^3.54.0
-        version: 3.54.0(react@19.3.1)
+        specifier: ^3.56.0
+        version: 3.56.0(react@19.3.1)
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3)
@@ -595,13 +595,13 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@tabler/icons-react@3.54.0':
-    resolution: {integrity: sha512-KK6d4X2kBMma9IQ3MpVM6tTw/va3Zq0m1sG4ZvjnlhBNY8oQ9Slx8DmYf9AQbrG2B4f27LlR4tLM1T0sKopeHA==}
+  '@tabler/icons-react@3.56.0':
+    resolution: {integrity: sha512-YIzr33dLNf1o7z1nOa+m53BbW7bHmI4V2BnKiTBmBadHk5YlSmMfcDsnbrtGlL0ZkwhAjwltN4rLtG6o6COZxg==}
     peerDependencies:
       react: '>= 16'
 
-  '@tabler/icons@3.54.0':
-    resolution: {integrity: sha512-Qak+rt5Q89k2fa5yQOE8IulUDoUJneuzEHMJ3NOQf5mvSnmlCY5xARiCi60ba4Doxqv+KbYOhzWtCauehEitBA==}
+  '@tabler/icons@3.56.0':
+    resolution: {integrity: sha512-kQ5lou/qy7PxE6DekLxGWC/DV9F2OXEwDBQ/RhSc7NbB/XvZijZBLFGLHvPJRcKabqjKgCkR3VhbasZe1eaM9w==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -2111,12 +2111,12 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@tabler/icons-react@3.54.0(react@19.3.1)':
+  '@tabler/icons-react@3.56.0(react@19.3.1)':
     dependencies:
-      '@tabler/icons': 3.54.0
+      '@tabler/icons': 3.56.0
       react: 19.3.1
 
-  '@tabler/icons@3.54.0': {}
+  '@tabler/icons@3.56.0': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:
